@@ -1,0 +1,172 @@
+// 保護者ゲートの奥: 見守り記録・なかま写真スロット・設定。大人向け画面（漢字可）。
+import { useMemo, useRef, useState } from 'react';
+import { CATEGORY_LABEL, HOME_IDEA, wordById, WORDS } from '../logic/catalog';
+import { COUNT_WORDS } from '../logic/feed';
+import type { Crowd, NextUp, Save, SessionLimit, Settings } from '../logic/save';
+import type { LevelSetting } from '../logic/zpd';
+import { SLOT_COUNT } from '../photo/photoStore';
+
+export type PhotoSlot = { slot: number; url: string };
+
+const KIND_LABEL = { word: 'ことばタッチ', feed: 'パンをどうぞ', peek: 'いないいないばあ' } as const;
+
+function Choice<T extends string | number>({ value, options, onChange, name }: {
+  value: T; options: readonly (readonly [T, string])[]; onChange: (v: T) => void; name: string;
+}) {
+  return (
+    <div className="choice" role="radiogroup" aria-label={name}>
+      {options.map(([v, label]) => (
+        <button key={String(v)} type="button" role="radio" aria-checked={v === value} className={v === value ? 'on' : ''}
+          onClick={() => onChange(v)} data-choice={`${name}:${v}`}>{label}</button>
+      ))}
+    </div>
+  );
+}
+
+export function homeIdea(save: Save): string {
+  const last = save.today.words.length ? wordById(save.today.words[save.today.words.length - 1]) : undefined;
+  if (last) return HOME_IDEA[last.cat](last);
+  if (save.today.plays.feed) return 'おやつを「ひとつ どうぞ」「ふたつ どうぞ」と一つずつ手渡しして、「いち、に」と一緒に数えてみましょう。';
+  if (save.today.plays.peek) return 'タオルやハンカチで「いないいない…ばあ！」。おもちゃを布の下に隠して「どこかな？」も喜びます。';
+  return 'おさんぽ中に見つけたものを指さして、名前を言ってあげるだけで十分なことばあそびになります。';
+}
+
+export function Parent({ save, photos, onSettings, onWake, onClose, onAddPhoto, onRemovePhoto, onClearPhotos, photoError }: {
+  save: Save; photos: PhotoSlot[];
+  onSettings: (s: Partial<Settings>) => void; onWake: () => void; onClose: () => void;
+  onAddPhoto: (file: File) => void; onRemovePhoto: (slot: number) => void; onClearPhotos: () => void; photoError?: string;
+}) {
+  const s = save.settings;
+  const t = save.today;
+  const file = useRef<HTMLInputElement>(null);
+  const [confirmClear, setConfirmClear] = useState(false);
+  const words = t.words.map((id) => wordById(id)).filter(Boolean);
+  const counts = useMemo(() => [...new Set(t.counts)].sort(), [t.counts]);
+  const label = s.nickname.trim() || 'いお';
+  const asleepOrDone = t.asleep || (s.sessionsPerDay !== 0 && t.sessions >= s.sessionsPerDay);
+
+  return (
+    <div className="parent screen" data-adult="" role="dialog" aria-label="保護者メニュー" data-testid="parent">
+      <header className="p-head">
+        <div>
+          <p className="p-kicker">保護者メニュー</p>
+          <h1><span data-testid="nickname">{label}</span> くんの きょう</h1>
+        </div>
+        <button type="button" className="p-close" onClick={onClose} data-testid="parent-close">とじる</button>
+      </header>
+
+      <section className="p-card" aria-label="きょうの見守り">
+        <h2>きょうの見守り</h2>
+        <div className="p-stats">
+          {(Object.keys(KIND_LABEL) as (keyof typeof KIND_LABEL)[]).map((k) => (
+            <div key={k} className="p-stat"><b>{t.plays[k]}</b><span>{KIND_LABEL[k]}</span></div>
+          ))}
+          <div className="p-stat"><b>{t.sessions}</b><span>カプセル</span></div>
+        </div>
+        <p className="p-row"><b>ふれたことば</b>{words.length ? words.map((w) => <span key={w!.id} className="chip">{w!.name}<small>{CATEGORY_LABEL[w!.cat]}</small></span>) : <span className="mut">まだありません</span>}</p>
+        <p className="p-row"><b>かず</b>{counts.length ? counts.map((n) => <span key={n} className="chip">{COUNT_WORDS[n - 1]} どうぞ</span>) : <span className="mut">まだありません</span>}</p>
+        <p className="p-row"><b>みつけた</b><span className="chip">{t.found} かい</span></p>
+        <div className="p-idea"><b>おうちで試すこと</b><p data-testid="home-idea">{homeIdea(save)}</p></div>
+        <p className="mut sm">点数・正答率・ランキング・発達の判定は記録しません。記録はこの端末の中だけにあります。</p>
+        {save.history.length > 0 && (
+          <details className="p-hist"><summary>これまで（{save.history.length}日）</summary>
+            <ul>{[...save.history].reverse().map((d) => (
+              <li key={d.day}>{d.day}：ことば{d.plays.word}・パン{d.plays.feed}・ばあ{d.plays.peek}（ことば{d.words.length}語）</li>
+            ))}</ul>
+          </details>
+        )}
+        {asleepOrDone && <button type="button" className="p-main" onClick={onWake} data-testid="wake">あさにする（もう一度あそべるようにする）</button>}
+      </section>
+
+      <section className="p-card" aria-label="なかま写真スロット" data-testid="photo-slots">
+        <h2>なかま写真スロット（{photos.length}/{SLOT_COUNT}）</h2>
+        <p className="sm">ご家庭で撮った写真や、自作のイラストを登録すると、ひろばに「写真スタンド」として登場し、あそびの丸いバッジにもなります。</p>
+        <ul className="sm p-notes">
+          <li>写真は正方形に切り抜いて縮小・再保存し、位置情報などの付帯情報（EXIF）を消してから、この端末の IndexedDB にだけ保存します。</li>
+          <li>外部への送信・同期・バックアップ書き出しはしません。端末を替えたら登録し直してください。</li>
+          <li>画面の写真やスクリーンショットを SNS などに載せると家庭内の利用を超えてしまうので、控えてください。使ってよいか迷う素材は登録しないでください。</li>
+        </ul>
+        <div className="slots">
+          {Array.from({ length: SLOT_COUNT }, (_, i) => {
+            const p = photos.find((x) => x.slot === i);
+            return (
+              <div key={i} className={`slot${p ? ' filled' : ''}`} data-slot={i}>
+                {p ? (
+                  <>
+                    <img src={p.url} alt={`写真 ${i + 1}`} />
+                    <button type="button" className="slot-del" onClick={() => onRemovePhoto(i)} data-testid={`slot-del-${i}`}>けす</button>
+                  </>
+                ) : <span className="slot-empty">{i + 1}</span>}
+              </div>
+            );
+          })}
+        </div>
+        <input ref={file} type="file" accept="image/*" hidden data-testid="photo-input"
+          onChange={(e) => { const f = e.target.files?.[0]; if (f) onAddPhoto(f); e.target.value = ''; }} />
+        <div className="p-actions">
+          <button type="button" className="p-main" disabled={photos.length >= SLOT_COUNT} onClick={() => file.current?.click()} data-testid="photo-add">写真をえらぶ</button>
+          {photos.length > 0 && (confirmClear
+            ? <button type="button" className="p-danger" onClick={() => { setConfirmClear(false); onClearPhotos(); }} data-testid="photo-clear-yes">本当にすべて消す</button>
+            : <button type="button" className="p-sub" onClick={() => setConfirmClear(true)} data-testid="photo-clear">すべて消去</button>)}
+        </div>
+        {photoError && <p className="p-err" role="alert">{photoError}</p>}
+      </section>
+
+      <section className="p-card" aria-label="設定">
+        <h2>設定</h2>
+        <label className="p-field">保護者画面の呼び名
+          <input type="text" maxLength={12} value={s.nickname} onChange={(e) => onSettings({ nickname: e.target.value })} data-testid="nickname-input" />
+          <small className="mut">この端末の中だけに保存します（声で読み上げたり送信したりはしません）。</small>
+        </label>
+        <label className="p-field">音量
+          <input type="range" min={0} max={1} step={0.05} value={s.volume} onChange={(e) => onSettings({ volume: Number(e.target.value) })} />
+        </label>
+        <div className="p-field">こえ<Choice name="voice" value={s.voice ? 1 : 0} options={[[1, 'ON'], [0, 'OFF']]} onChange={(v) => onSettings({ voice: v === 1 })} /></div>
+        <div className="p-field">おんがく<Choice name="music" value={s.music ? 1 : 0} options={[[1, 'ON'], [0, 'OFF']]} onChange={(v) => onSettings({ music: v === 1 })} /></div>
+        <div className="p-field">1回のおやすみまでのカプセル数
+          <Choice<SessionLimit> name="sessions" value={s.sessionsPerDay} options={[[1, '1回'], [2, '2回'], [3, '3回'], [5, '5回'], [0, '制限なし']]} onChange={(v) => onSettings({ sessionsPerDay: v })} />
+          <small className="mut">1回 = あそび4問（約2〜3分）＋カプセル1個。既定は1回です。</small>
+        </div>
+        <div className="p-field">ひろばのにぎやかさ
+          <Choice<Crowd> name="crowd" value={s.crowd} options={[[4, '4体'], [8, '8体'], [12, '12体']]} onChange={(v) => onSettings({ crowd: v })} />
+        </div>
+        <div className="p-field">あそびの段階
+          <Choice<LevelSetting> name="level" value={s.level} options={[['auto', '自動'], [0, 'L0'], [1, 'L1'], [2, 'L2'], [3, 'L3']]} onChange={(v) => onSettings({ level: v })} />
+          <small className="mut">自動：別の日にも1回目でできたら1段上げ、迷いが続いたら1段下げます。ことば L0図鑑→L1 2枚→L2 3枚→L3 同じ仲間。パンは ひとつ→ふたつ→みっつ→3個中2個。ばあ L0布1枚→2か所→3か所→2人から指名。</small>
+        </div>
+        <div className="p-field">おやすみの あとに出す絵
+          <Choice<NextUp> name="nextUp" value={s.nextUp} options={[['none', 'なし'], ['bath', 'おふろ'], ['meal', 'ごはん'], ['bed', 'ねんね']]} onChange={(v) => onSettings({ nextUp: v })} />
+        </div>
+        <p className="sm mut">iPhone / iPad では「アクセスガイド」（設定 › アクセシビリティ）を併用すると、ホーム画面へ出てしまう事故を防げます。</p>
+        <p className="sm mut">収録語彙 {WORDS.length} 語・キャラクターはすべてオリジナルです。</p>
+      </section>
+    </div>
+  );
+}
+
+/** 長押しのあとに出る、大人向けの簡単な計算ゲート。 */
+export function MathGate({ onPass, onCancel }: { onPass: () => void; onCancel: () => void }) {
+  const make = () => {
+    const a = 3 + Math.floor(Math.random() * 7);
+    const b = 4 + Math.floor(Math.random() * 6);
+    const ans = a + b;
+    const opts = new Set([ans]);
+    while (opts.size < 4) opts.add(ans + Math.floor(Math.random() * 9) - 4 || ans + 5);
+    return { a, b, ans, opts: [...opts].sort((x, y) => x - y) };
+  };
+  const [q, setQ] = useState(make);
+  return (
+    <div className="gate screen" data-adult="" role="dialog" aria-label="保護者の確認" data-testid="math-gate">
+      <div className="gate-box">
+        <p>保護者の方へ：答えをえらんでください</p>
+        <p className="gate-q" data-testid="gate-q" data-answer={q.ans}>{q.a} ＋ {q.b} ＝ ？</p>
+        <div className="gate-opts">
+          {q.opts.map((n) => (
+            <button key={n} type="button" data-gate-opt={n} onClick={() => (n === q.ans ? onPass() : setQ(make()))}>{n}</button>
+          ))}
+        </div>
+        <button type="button" className="p-sub" onClick={onCancel}>もどる</button>
+      </div>
+    </div>
+  );
+}

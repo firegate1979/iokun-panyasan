@@ -1,0 +1,164 @@
+// Device-local progress and settings (localStorage). Photos are never stored
+// here: they live only in the separate IndexedDB store in src/photo.
+import { initialLevel, record, type GameKind, type LevelSetting, type LevelState, type Outcome } from './zpd';
+
+export const ROUNDS_PER_SESSION = 4;
+export type SessionLimit = 1 | 2 | 3 | 5 | 0; // 0 = no limit
+export type Crowd = 4 | 8 | 12;
+export type NextUp = 'none' | 'bath' | 'meal' | 'bed';
+
+export type Settings = {
+  nickname: string;
+  volume: number;
+  voice: boolean;
+  music: boolean;
+  sessionsPerDay: SessionLimit;
+  crowd: Crowd;
+  level: LevelSetting;
+  nextUp: NextUp;
+};
+
+export type DayLog = {
+  day: string;
+  sessions: number;
+  asleep: boolean;
+  plays: Record<GameKind, number>;
+  words: string[];
+  counts: number[];
+  found: number;
+};
+
+export type Save = {
+  v: 1;
+  settings: Settings;
+  opened: number;
+  zpd: Record<GameKind, LevelState>;
+  recentWords: string[];
+  today: DayLog;
+  history: DayLog[];
+};
+
+export const DEFAULT_SETTINGS: Settings = {
+  nickname: 'いお',
+  volume: 0.8,
+  voice: true,
+  music: true,
+  sessionsPerDay: 1,
+  crowd: 8,
+  level: 'auto',
+  nextUp: 'none',
+};
+
+export const KINDS: readonly GameKind[] = ['word', 'feed', 'peek'];
+
+/** Local calendar day, e.g. 2026-12-19. */
+export function dayKey(now = new Date()): string {
+  const p = (n: number) => String(n).padStart(2, '0');
+  return `${now.getFullYear()}-${p(now.getMonth() + 1)}-${p(now.getDate())}`;
+}
+
+export const emptyDay = (day: string): DayLog => ({
+  day, sessions: 0, asleep: false, plays: { word: 0, feed: 0, peek: 0 }, words: [], counts: [], found: 0,
+});
+
+export function freshSave(day = dayKey()): Save {
+  return {
+    v: 1,
+    settings: { ...DEFAULT_SETTINGS },
+    opened: 0,
+    zpd: { word: initialLevel('word'), feed: initialLevel('feed'), peek: initialLevel('peek') },
+    recentWords: [],
+    today: emptyDay(day),
+    history: [],
+  };
+}
+
+/** A new calendar day wakes the bakery up again; yesterday moves to history. */
+export function rollDay(save: Save, day = dayKey()): Save {
+  if (save.today.day === day) return save;
+  const history = [...save.history, save.today].filter((d) => d.sessions || d.words.length || d.counts.length || d.found).slice(-14);
+  return { ...save, today: emptyDay(day), history };
+}
+
+export const sessionsLeft = (save: Save): number =>
+  save.settings.sessionsPerDay === 0 ? Infinity : Math.max(0, save.settings.sessionsPerDay - save.today.sessions);
+
+export const canPlay = (save: Save): boolean => !save.today.asleep && sessionsLeft(save) > 0;
+
+export function finishSession(save: Save, kind: GameKind): Save {
+  const plays = { ...save.today.plays, [kind]: save.today.plays[kind] + 1 };
+  return { ...save, today: { ...save.today, sessions: save.today.sessions + 1, plays } };
+}
+
+/** The capsule count set by the parent has been reached: time for おやすみ. */
+export const bedtimeDue = (save: Save): boolean => sessionsLeft(save) <= 0;
+
+export const sleep = (save: Save): Save => ({ ...save, today: { ...save.today, asleep: true } });
+
+/** Only the parent gate can wake the bakery up on the same day. */
+export const wake = (save: Save): Save => ({ ...save, today: { ...save.today, asleep: false, sessions: 0 } });
+
+export function openCapsule(save: Save): Save {
+  return { ...save, opened: save.opened + 1 };
+}
+
+export function recordOutcome(save: Save, kind: GameKind, firstTry: boolean): Save {
+  const outcome: Outcome = { day: save.today.day, firstTry };
+  return { ...save, zpd: { ...save.zpd, [kind]: record(kind, save.zpd[kind], outcome) } };
+}
+
+export function noteWord(save: Save, id: string): Save {
+  const words = save.today.words.includes(id) ? save.today.words : [...save.today.words, id];
+  const recentWords = [...save.recentWords.filter((w) => w !== id), id].slice(-30);
+  return { ...save, recentWords, today: { ...save.today, words } };
+}
+
+export function noteCount(save: Save, n: number): Save {
+  return { ...save, today: { ...save.today, counts: [...save.today.counts, n].slice(-50) } };
+}
+
+export function noteFound(save: Save): Save {
+  return { ...save, today: { ...save.today, found: save.today.found + 1 } };
+}
+
+const KEY = 'iokun-panyasan-v1';
+
+function sanitize(raw: unknown, day: string): Save {
+  const base = freshSave(day);
+  if (!raw || typeof raw !== 'object' || (raw as Save).v !== 1) return base;
+  const r = raw as Partial<Save>;
+  const s = { ...base.settings, ...(r.settings ?? {}) };
+  if (![1, 2, 3, 5, 0].includes(s.sessionsPerDay)) s.sessionsPerDay = 1;
+  if (![4, 8, 12].includes(s.crowd)) s.crowd = 8;
+  if (!['auto', 0, 1, 2, 3].includes(s.level as never)) s.level = 'auto';
+  s.volume = Math.min(1, Math.max(0, Number(s.volume) || 0));
+  s.nickname = String(s.nickname ?? '').slice(0, 12);
+  return rollDay({
+    v: 1,
+    settings: s,
+    opened: Math.max(0, Number(r.opened) || 0),
+    zpd: { ...base.zpd, ...(r.zpd ?? {}) },
+    recentWords: Array.isArray(r.recentWords) ? r.recentWords.slice(-30) : [],
+    today: r.today && typeof r.today.day === 'string' ? { ...emptyDay(r.today.day), ...r.today } : base.today,
+    history: Array.isArray(r.history) ? r.history.slice(-14) : [],
+  }, day);
+}
+
+export function loadSave(storage: Pick<Storage, 'getItem'> | undefined = globalThis.localStorage, day = dayKey()): Save {
+  try {
+    const text = storage?.getItem(KEY);
+    return sanitize(text ? JSON.parse(text) : undefined, day);
+  } catch {
+    return freshSave(day);
+  }
+}
+
+export function storeSave(save: Save, storage: Pick<Storage, 'setItem'> | undefined = globalThis.localStorage) {
+  try {
+    storage?.setItem(KEY, JSON.stringify(save));
+  } catch {
+    /* Private mode or full storage: play continues in memory. */
+  }
+}
+
+export const SAVE_KEY = KEY;

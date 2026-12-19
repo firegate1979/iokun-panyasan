@@ -1,0 +1,148 @@
+// 🥐 パンを どうぞ (1・2・3): tap a bun, or pinch it and let go anywhere — it flies
+// to the mouth. The friend stops by itself when full: giving too many cannot happen.
+import { useEffect, useRef, useState } from 'react';
+import { LINES } from '../audio/lines';
+import { sound } from '../audio/sound';
+import { feedLines, give, makeFeedRound, startFeed, type FeedPlay } from '../logic/feed';
+import { guard } from '../input/guard';
+import { Bun, Plate } from '../ui/art';
+import { Friend, friendName, type FriendKey } from '../ui/Friend';
+import { anim, burst, speak } from '../ui/fx';
+import type { RoundResult } from './WordGame';
+
+export function FeedGame({ level, eater, first, onRound }: {
+  level: number; eater: FriendKey; first: boolean; onRound: (r: RoundResult) => void;
+}) {
+  const [round] = useState(() => makeFeedRound(level));
+  const play = useRef<FeedPlay>(startFeed(round));
+  const [eaten, setEaten] = useState(0);
+  const [gone, setGone] = useState<number[]>([]);
+  const [open, setOpen] = useState(false);
+  const busy = useRef(true);
+  const flying = useRef(0);
+  const root = useRef<HTMLDivElement>(null);
+  const mouth = useRef<HTMLSpanElement>(null);
+  const name = friendName(eater);
+
+  useEffect(() => {
+    let live = true;
+    (async () => {
+      await speak([...(first ? [LINES.intro.feed] : []), feedLines.hungry(name), feedLines.ask(round.need)], 300);
+      if (live) busy.current = false;
+    })();
+    sound.prefetch([feedLines.count(1), feedLines.count(2), feedLines.count(3), feedLines.more, feedLines.full, feedLines.leftover]);
+    return () => { live = false; };
+  }, [first, name, round.need]);
+
+  const send = (i: number, el: HTMLElement) => {
+    if (busy.current || gone.includes(i) || play.current.done) return false;
+    if (play.current.eaten + flying.current >= play.current.need) {
+      anim(el, 'wobble');
+      return false;
+    }
+    flying.current++;
+    setGone((g) => [...g, i]);
+    setOpen(true);
+    const a = el.getBoundingClientRect();
+    const b = mouth.current?.getBoundingClientRect();
+    const dx = (Number(el.dataset.tx) || 0) + (b ? b.left + b.width / 2 - (a.left + a.width / 2) : 0);
+    const dy = (Number(el.dataset.ty) || 0) + (b ? b.top + b.height * 0.66 - (a.top + a.height / 2) : -200);
+    el.style.transition = 'transform .5s cubic-bezier(.3,.7,.3,1), opacity .2s .45s';
+    el.style.transform = `translate(${dx}px, ${dy}px) scale(.35)`;
+    el.style.opacity = '0';
+    setTimeout(() => void eat(), 520);
+    return true;
+  };
+
+  const eat = async () => {
+    flying.current--;
+    const [next, res] = give(play.current);
+    if (res.kind !== 'eat') return;
+    play.current = next;
+    setEaten(next.eaten);
+    setOpen(false);
+    const face = root.current?.querySelector('.eater .friend') ?? null;
+    anim(face, 'chomp');
+    sound.effect('chomp');
+    if (!res.full) {
+      void sound.say(feedLines.count(res.count), feedLines.more);
+      return;
+    }
+    busy.current = true;
+    burst(face);
+    sound.effect('sparkle');
+    await speak([feedLines.count(res.count), feedLines.full, ...(res.leftover ? [feedLines.leftover] : [])], 2000);
+    onRound({ firstTry: true, count: round.need });
+  };
+
+  // drag support: pinch a bun and release anywhere — it still flies to the mouth
+  const drag = (i: number) => {
+    let sx = 0;
+    let sy = 0;
+    let on = false;
+    return {
+      onPointerDown: (e: React.PointerEvent<HTMLElement>) => {
+        if (!e.isPrimary || busy.current || gone.includes(i)) return;
+        sound.unlock();
+        sound.effect('puni');
+        on = true;
+        sx = e.clientX;
+        sy = e.clientY;
+        e.currentTarget.classList.add('is-down');
+        try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* ignore */ }
+      },
+      onPointerMove: (e: React.PointerEvent<HTMLElement>) => {
+        if (!on) return;
+        const el = e.currentTarget;
+        el.dataset.tx = String(e.clientX - sx);
+        el.dataset.ty = String(e.clientY - sy);
+        el.style.transition = 'none';
+        el.style.transform = `translate(${el.dataset.tx}px, ${el.dataset.ty}px)`;
+      },
+      onPointerUp: (e: React.PointerEvent<HTMLElement>) => {
+        if (!on) return;
+        on = false;
+        const el = e.currentTarget;
+        el.classList.remove('is-down');
+        // released with another finger on the screen, or from the edge: back to the plate
+        if (!guard.allow(performance.now()) || !send(i, el)) {
+          el.dataset.tx = el.dataset.ty = '0';
+          el.style.transition = 'transform .3s';
+          el.style.transform = '';
+        }
+      },
+      onPointerCancel: (e: React.PointerEvent<HTMLElement>) => {
+        on = false;
+        const el = e.currentTarget;
+        el.classList.remove('is-down');
+        el.dataset.tx = el.dataset.ty = '0';
+        el.style.transform = '';
+      },
+    };
+  };
+
+  return (
+    <div className="game feed" ref={root} data-level={round.level} data-need={round.need}>
+      <div className="eater">
+        <span ref={mouth} className="mouth-target">
+          <Friend k={eater} size={168} className={`bob${open ? ' open' : ''}`} />
+        </span>
+        <div className="wish" aria-hidden="true">
+          {Array.from({ length: round.need }, (_, i) => <i key={i} className={i < eaten ? 'on' : ''} />)}
+        </div>
+      </div>
+      <div className="plate-wrap">
+        <div className="plate-art"><Plate /></div>
+        <div className="buns">
+          {Array.from({ length: round.plate }, (_, i) => (
+            <button key={i} type="button" className={`bun${gone.includes(i) ? ' gone' : ''}${eaten >= round.need && !gone.includes(i) ? ' rest' : ''}`}
+              aria-label="ぱん" data-bun={i} {...drag(i)}
+              onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); send(i, e.currentTarget); } }}>
+              <Bun glaze={['#f0bd76', '#f3c886', '#eab56a'][i % 3]} />
+            </button>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}

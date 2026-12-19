@@ -1,0 +1,66 @@
+import react from '@vitejs/plugin-react';
+import { defineConfig, type Plugin } from 'vitest/config';
+import { VitePWA } from 'vite-plugin-pwa';
+
+// Strict Content-Security-Policy for the built app: no third-party origins,
+// network only to this site (voice clips), images only from the site or from
+// in-memory blobs (device-only photo slots).
+export const CSP = [
+  "default-src 'self'",
+  "script-src 'self'",
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' blob: data:",
+  "media-src 'self' blob:",
+  "connect-src 'self'",
+  "font-src 'self'",
+  "worker-src 'self'",
+  "manifest-src 'self'",
+  "object-src 'none'",
+  "frame-src 'none'",
+  "base-uri 'self'",
+  "form-action 'none'",
+].join('; ');
+
+function csp(): Plugin {
+  return {
+    name: 'iokun-csp',
+    apply: 'build',
+    transformIndexHtml(html) {
+      return html.replace('<meta charset="UTF-8">', `<meta charset="UTF-8">\n  <meta http-equiv="Content-Security-Policy" content="${CSP}">`);
+    },
+  };
+}
+
+export default defineConfig({
+  base: './',
+  build: { chunkSizeWarningLimit: 900 },
+  plugins: [react(), csp(), VitePWA({
+    registerType: 'autoUpdate',
+    injectRegister: false,
+    includeAssets: ['icons/icon.svg', 'icons/apple-touch-icon.png'],
+    manifest: {
+      name: 'いおくんのパンやさん',
+      short_name: 'いおくんのパンやさん',
+      description: '2さいの こどもと いっしょに あそぶ、どうぶつの パンやさん',
+      lang: 'ja', start_url: './', scope: './', display: 'standalone', orientation: 'any',
+      theme_color: '#ffd9a0', background_color: '#bfe6ff',
+      icons: [
+        { src: 'icons/icon.svg', sizes: 'any', type: 'image/svg+xml' },
+        { src: 'icons/icon-192.png', sizes: '192x192', type: 'image/png' },
+        { src: 'icons/icon-512.png', sizes: '512x512', type: 'image/png' },
+        { src: 'icons/icon-maskable.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+      ],
+    },
+    workbox: {
+      clientsClaim: true,
+      cleanupOutdatedCaches: true,
+      maximumFileSizeToCacheInBytes: 3 * 1024 * 1024,
+      navigateFallback: 'index.html',
+      // App shell + every voice clip, so it works offline from the first launch.
+      // Photo slots are never URLs: they stay in IndexedDB and are not cached here.
+      globPatterns: ['**/*.{js,css,html,svg,png,webmanifest,mp3}'],
+      runtimeCaching: [],
+    },
+  })],
+  test: { include: ['src/**/*.test.{ts,tsx}'], environment: 'node' },
+});
