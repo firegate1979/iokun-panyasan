@@ -1,6 +1,6 @@
 // 見える カプセル: the next prize is always visible in the window. No odds, no
 // rarity, no duplicates, no currency. The order is fixed.
-import { castName, type CastId } from '../characters';
+import type { CastId } from '../characters';
 
 export type DecoId = 'croissant' | 'donut' | 'melonpan' | 'baguette' | 'pretzel' | 'cupcake';
 export type Prize = { type: 'friend'; id: CastId } | { type: 'deco'; id: DecoId } | { type: 'parade' };
@@ -31,11 +31,6 @@ export const PRIZES: readonly Prize[] = [
 /** What the capsule window shows (and what will come out) after `opened` capsules. */
 export const prizeAt = (opened: number): Prize => PRIZES[opened] ?? { type: 'parade' };
 
-export function prizeLine(p: Prize): string {
-  if (p.type === 'friend') return `ぽん！ ${castName(p.id)}が ひろばに やってきた！`;
-  if (p.type === 'deco') return `${DECO_NAME[p.id]}の かざりが ついたよ！`;
-  return 'みんなで ぱれーど！';
-}
 
 export function friendsUnlocked(opened: number): CastId[] {
   return PRIZES.slice(0, opened).flatMap((p) => (p.type === 'friend' ? [p.id] : []));

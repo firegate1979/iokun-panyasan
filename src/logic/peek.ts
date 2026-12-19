@@ -47,13 +47,3 @@ export function touchSpot(play: PeekPlay, spot: number): [PeekPlay, PeekTouch] {
   return [next, other ? { kind: 'other', friend: other } : { kind: 'butterfly' }];
 }
 
-export const peekLines = {
-  watch: 'かくれるよ。みててね。',
-  where: (name: string) => `${name}、どこかな？`,
-  inai: 'いない いない。',
-  baa: 'ばあ！',
-  found: 'ばあ！ みーつけた！',
-  butterfly: 'ちょうちょさん だったね。',
-  pyoko: 'あ、ぴょこっ！',
-  hello: (name: string) => `${name}も いたね。`,
-};

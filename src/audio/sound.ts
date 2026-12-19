@@ -1,6 +1,8 @@
 // One Web Audio graph for the whole app: soft xylophone / acoustic BGM,
 // squishy sound effects and the pre-recorded voice. Nothing here buzzes:
 // a "miss" only gets a gentle wobble.
+import type { Step } from './lines';
+import { EFFECT_LEAD } from './timing';
 import { VoicePlayer } from './voice';
 
 export type Effect =
@@ -96,11 +98,11 @@ export class Sound {
   private step = 0;
   private nextAt = 0;
   readonly voice = new VoicePlayer();
-  /** sentences queued before the first tap unlocked audio */
+  /** clip ids asked for (also before the first tap unlocked audio): test & diagnostics log */
   spoken: string[] = [];
 
   constructor() {
-    this.voice.onSpeaking = (on) => this.duck(on);
+    this.voice.onSpeaking = (on, hushed) => this.duck(on, hushed);
   }
 
   get context() {
@@ -147,15 +149,17 @@ export class Sound {
     const v = this.settings.volume;
     const t = g.ctx.currentTime;
     g.master.gain.setTargetAtTime(this.hidden ? 0 : v, t, 0.02);
-    g.music.gain.setTargetAtTime(this.settings.music ? 0.16 : 0, t, 0.05);
+    g.music.gain.setTargetAtTime(this.settings.music ? (this.music === 'night' ? 0.12 : 0.16) : 0, t, 0.05);
     g.sfx.gain.setTargetAtTime(0.5, t, 0.02);
     g.voice.gain.setTargetAtTime(this.settings.voice ? 1 : 0, t, 0.02);
   }
 
-  private duck(on: boolean) {
+  /** Music steps back while someone speaks; much further back for the soft bedtime voice. */
+  private duck(on: boolean, hushed = false) {
     const g = this.g;
     if (!g) return;
-    g.music.gain.setTargetAtTime(this.settings.music ? (on ? 0.07 : 0.16) : 0, g.ctx.currentTime, on ? 0.05 : 0.4);
+    const level = !this.settings.music ? 0 : on ? (hushed ? 0.025 : 0.07) : this.music === 'night' ? 0.12 : 0.16;
+    g.music.gain.setTargetAtTime(level, g.ctx.currentTime, on ? 0.05 : 0.5);
   }
 
   configure(s: SoundSettings) {
@@ -188,21 +192,25 @@ export class Sound {
     } else if (this.unlocked) void this.g.ctx.resume().catch(() => {});
   }
 
-  /** Speak pre-recorded sentences in order. Resolves when done (or skipped). */
-  say(...sentences: string[]): Promise<boolean> {
-    this.spoken.push(...sentences);
-    if (this.spoken.length > 40) this.spoken.splice(0, this.spoken.length - 40);
+  /**
+   * Play a cue of pre-recorded clips (ids and pauses). With an effect, the effect sounds
+   * first and the voice answers it a beat later. Resolves when done (or skipped).
+   */
+  say(steps: readonly Step[], effect?: Effect): Promise<boolean> {
+    if (effect) this.effect(effect);
+    this.spoken.push(...steps.filter((s): s is string => typeof s === 'string'));
+    if (this.spoken.length > 60) this.spoken.splice(0, this.spoken.length - 60);
     const g = this.g;
     if (!g || !this.settings.voice || !this.running) return Promise.resolve(false);
-    return this.voice.play(g.ctx, g.voice, sentences);
+    return this.voice.play(g.ctx, g.voice, steps, effect ? EFFECT_LEAD[effect] : 0);
   }
 
   hush() {
     this.voice.stop();
   }
 
-  prefetch(sentences: readonly string[]) {
-    this.voice.prefetch(sentences, this.g?.ctx);
+  prefetch(ids: readonly string[]) {
+    this.voice.prefetch(ids, this.g?.ctx);
   }
 
   /** Haptic tick where the platform offers one (Android). iOS uses the switch control in <Tap>. */
@@ -281,6 +289,7 @@ export class Sound {
     this.music = m;
     this.step = 0;
     this.nextAt = 0;
+    this.mix();
     this.startMusic();
   }
 

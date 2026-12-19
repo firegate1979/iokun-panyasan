@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { goodnight, greet, LINES } from './audio/lines';
+import { cues } from './audio/lines';
 import { sound } from './audio/sound';
 import { STARTERS, type CastId } from './characters';
-import { decosUnlocked, friendsUnlocked, prizeAt, prizeLine, type Prize } from './logic/gacha';
+import { decosUnlocked, friendsUnlocked, prizeAt, type Prize } from './logic/gacha';
 import {
   bedtimeDue, canPlay, dayKey, finishSession, loadSave, noteCount, noteFound, noteWord, openCapsule,
   recordOutcome, rollDay, ROUNDS_PER_SESSION, sessionsLeft, sleep, storeSave, wake, type Save, type Settings,
@@ -76,12 +76,11 @@ export default function App() {
   const finishNight = useCallback(async () => {
     setSave(sleep);
     setNight('asleep');
-    sound.effect('chime');
-    await speak([LINES.allAsleep], 1500);
+    await speak(cues.allAsleep(), 1500, 'chime');
     const next = saveRef.current.settings.nextUp;
     if (next !== 'none') {
       setShowNext(true);
-      await speak([LINES.nextUp[next]], 1200);
+      await speak(cues.nextUp(next), 1200);
     }
     sound.setMusic('off');
   }, [setSave]);
@@ -98,7 +97,7 @@ export default function App() {
     setSky('evening');
     plaza.current?.setPhase('evening');
     sound.setMusic('night');
-    await speak([LINES.sunset], 2800);
+    await speak(cues.sunset(), 2800);
     setSky('night');
     plaza.current?.setPhase('night');
     const names = plaza.current?.startBedtime(4) ?? [];
@@ -109,7 +108,7 @@ export default function App() {
       return;
     }
     await wait(400);
-    void sound.say(LINES.tuckIn);
+    void sound.say(cues.tuckIn());
   }, [finishNight]);
 
   const wakeUp = useCallback(() => {
@@ -122,7 +121,7 @@ export default function App() {
     setScreen('plaza');
     setGate('none');
     sound.setMusic('day');
-    void sound.say(LINES.morning);
+    void sound.say(cues.morning());
   }, [setSave]);
 
   // ---------------------------------------------------------------- plaza
@@ -132,14 +131,13 @@ export default function App() {
     try {
       p = new Plaza(canvas.current, {
         tap: (a) => {
-          sound.effect('boing');
-          void sound.say(greet(a.name));
+          // ぽよん → the friend answers in its own voice
+          void sound.say(cues.greet(a.id as CastId | 'photo'), 'boing');
         },
         landed: (prize) => {
-          sound.effect('pop');
           setShownOpened(saveRef.current.opened);
           void (async () => {
-            await speak([prizeLine(prize)], 1800);
+            await speak(cues.prize(prize), 1800, 'pop');
             if (bedtimeDue(saveRef.current) && screenRef.current === 'plaza') {
               await wait(1200);
               void beginNight();
@@ -147,10 +145,10 @@ export default function App() {
           })();
         },
         tucked: (a, remaining) => {
-          sound.effect('whoosh');
-          if (remaining > 0) void sound.say(goodnight(a.name));
+          // ふわっ → おねえさん「こむぎ、おやすみー。とんとん。」→ こむぎ「むにゃむにゃ……」
+          if (remaining > 0) void sound.say(cues.goodnight(a.id, false), 'whoosh');
           else void (async () => {
-            await speak([goodnight(a.name)], 900);
+            await speak(cues.goodnight(a.id, true), 900, 'whoosh');
             await finishNight();
           })();
         },
@@ -203,7 +201,7 @@ export default function App() {
       greeted.current = true;
       if (screenRef.current === 'plaza') {
         if (bedtimeDue(saveRef.current)) void beginNight();
-        else void sound.say(LINES.welcome);
+        else void sound.say(cues.welcome());
       }
     };
     const vis = () => {

@@ -26,10 +26,10 @@ test('@live 3D plaza: WebGL2 on the real GPU, friends walk, a tap makes them jum
   // a tap answers with a jump and the friend's name
   await page.waitForFunction(() => window.__iokun.plaza()!.grounded.length >= 6);
   const i = (await debug(page)).grounded[0];
-  let name = '';
+  const id = (await debug(page)).ids[i];
   await expect.poll(async () => {
-    name = await tapActor(page, i);
-    return (await spoken(page)).some((s) => s.startsWith(name));
+    await tapActor(page, i);
+    return (await spoken(page)).some((s) => s === `${id}.greet1` || s === `${id}.greet2`);
   }, { timeout: 15000 }).toBe(true);
   // child UI: big icon buttons, no text
   await expectBigAndVisible(page, '.dock-btn');
@@ -54,11 +54,11 @@ test('ことば session → capsule → new 3D friend → bedtime ritual → loc
     expect(overlap, `round tokens overlap ${id}`).toBe(false);
   }
   // a wrong card first: it is named, the answer glows, nothing negative
-  await page.waitForFunction(() => window.__iokun.spoken().some((s) => s.endsWith('どれかな？')));
+  await page.waitForFunction(() => window.__iokun.spoken().some((s) => /^word\.\w+\.ask\d$/.test(s)));
   const wrong = page.locator('.card:not([data-target])').first();
   await tapUntil(page, '.card:not([data-target])', async () => (await page.locator('.card.glow').count()) > 0);
   await expect(page.locator('.card.glow[data-target]')).toHaveCount(1);
-  expect((await spoken(page)).some((s) => s.startsWith('それは '))).toBe(true);
+  expect((await spoken(page)).some((s) => s.endsWith('.that'))).toBe(true);
   void wrong;
   for (let r = 4; r >= 1; r--) {
     await tapUntil(page, '.card[data-target]', async () => (await roundsLeft(page)) < r || (await screen(page)) !== 'word');
@@ -122,7 +122,9 @@ test('パンを どうぞ is errorless and stops by itself', async ({ page }) =>
     expect(await page.locator('.wish i.on').count()).toBeLessThanOrEqual(need);
     await expect.poll(async () => (await roundsLeft(page)) < r || (await screen(page)) !== 'feed', { timeout: 20000 }).toBe(true);
   }
-  expect((await spoken(page)).some((s) => s.includes('ごちそうさま'))).toBe(true);
+  // the friend answers in its own voice, おねえさん counts
+  expect((await spoken(page)).some((s) => s.endsWith('.full'))).toBe(true);
+  expect((await spoken(page)).some((s) => s.startsWith('feed.count'))).toBe(true);
   await expect(page.getByTestId('gacha')).toBeVisible();
   await tapUntil(page, '[data-testid=gacha-handle]', async () => page.getByTestId('gacha-capsule').isVisible());
   await tapUntil(page, '[data-testid=gacha-capsule]', async () => (await screen(page)) === 'plaza');
@@ -139,11 +141,12 @@ test('いない いない ばあ: butterflies instead of "wrong", always found',
     const empty = page.locator('.hide-spot:not([data-target])');
     if (r === 4 && (await empty.count())) {
       await tapUntil(page, '.hide-spot:not([data-target])', async () => (await page.locator('.butterfly, .hider.up:not([data-x])').count()) > 0
-        && (await spoken(page)).some((s) => s.includes('ちょうちょ') || s.endsWith('いたね。')), 25000);
+        && (await spoken(page)).some((s) => s === 'peek.butterfly' || s.endsWith('.hello')), 25000);
     }
     await tapUntil(page, '.hide-spot[data-target]', async () => (await roundsLeft(page)) < r || (await screen(page)) !== 'peek');
   }
-  expect((await spoken(page)).some((s) => s.includes('みーつけた') || s === 'ばあ！')).toBe(true);
+  expect((await spoken(page)).some((s) => s.endsWith('.baa'))).toBe(true);
+  expect((await spoken(page)).some((s) => s.startsWith('peek.found') || s === 'io.found')).toBe(true);
   await expect(page.getByTestId('gacha')).toBeVisible();
   expect(errors).toEqual([]);
 });
@@ -151,7 +154,7 @@ test('いない いない ばあ: butterflies instead of "wrong", always found',
 test('several fingers or a palm never advance a round', async ({ page }) => {
   const errors = await boot(page, unlimited());
   await page.getByTestId('go-word').click();
-  await page.waitForFunction(() => window.__iokun.spoken().some((s) => s.endsWith('どれかな？')));
+  await page.waitForFunction(() => window.__iokun.spoken().some((s) => /^word\.\w+\.ask\d$/.test(s)));
   await page.waitForTimeout(2500);
   const target = await page.locator('.card[data-target]').boundingBox();
   const other = await page.locator('.card:not([data-target])').first().boundingBox();
@@ -212,7 +215,7 @@ test('photo slot: EXIF removed, IndexedDB only, appears as a 3D photo stand and 
   const idx = (await debug(page)).ids.indexOf('photo');
   await expect.poll(async () => {
     await tapActor(page, idx);
-    return (await spoken(page)).includes('だいすきな なかまだよ！');
+    return (await spoken(page)).some((s) => s.startsWith('photo.greet'));
   }, { timeout: 15000 }).toBe(true);
   // the photo friend appears as the round badge in パンを どうぞ (4th round of the first session)
   await page.getByTestId('go-feed').click();

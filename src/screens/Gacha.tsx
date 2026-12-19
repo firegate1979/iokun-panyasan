@@ -1,11 +1,10 @@
 // 見える カプセル ガチャ: the prize is already visible in the window. One big
 // handle tap = one turn; the capsule rolls out; a tap opens it.
 import { useEffect, useRef, useState } from 'react';
-import { LINES } from '../audio/lines';
-import { sound } from '../audio/sound';
+import { cues } from '../audio/lines';
 import type { Prize } from '../logic/gacha';
 import { DecoArt, FaceArt } from '../ui/art';
-import { anim, burst, speak, wait } from '../ui/fx';
+import { anim, burst, speak } from '../ui/fx';
 import { Tap } from '../ui/Tap';
 
 export function PrizeArt({ prize }: { prize: Prize }) {
@@ -22,7 +21,7 @@ export function Gacha({ prize, onOpened }: { prize: Prize; onOpened: () => void 
   useEffect(() => {
     let live = true;
     (async () => {
-      await speak([LINES.sessionDone, LINES.gachaIntro], 600);
+      await speak(cues.gachaStart(), 600);
       if (live) busy.current = false;
     })();
     return () => { live = false; };
@@ -32,12 +31,9 @@ export function Gacha({ prize, onOpened }: { prize: Prize; onOpened: () => void 
     if (busy.current || stage !== 'ready') return;
     busy.current = true;
     setStage('turning');
-    sound.effect('crank');
-    void sound.say(LINES.gachaTurn);
-    await wait(1150);
+    await speak(cues.gachaTurn(), 1150, 'crank');
     setStage('out');
-    sound.effect('roll');
-    await speak([LINES.gachaOut], 500);
+    await speak(cues.gachaOut(), 500, 'roll');
     busy.current = false;
   };
 
@@ -45,9 +41,8 @@ export function Gacha({ prize, onOpened }: { prize: Prize; onOpened: () => void 
     if (busy.current || stage !== 'out') return;
     busy.current = true;
     setStage('open');
-    sound.effect('open');
     burst(root.current?.querySelector('.prize-pop') ?? null);
-    await speak([LINES.gachaOpen], 1500);
+    await speak(cues.gachaOpen(), 1500, 'open');
     onOpened();
   };
 

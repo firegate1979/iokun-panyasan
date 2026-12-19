@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
-import { voiceSentences } from './audio/lines';
+import { SCRIPT } from './audio/script';
 import { EFFECTS, Sound } from './audio/sound';
 import { allCastNames } from './characters';
 
@@ -31,8 +31,15 @@ describe('child screens', () => {
   });
 
   it('nothing spoken is negative (errorless): no ちがう / ざんねん / だめ / ぶー', () => {
-    const all = voiceSentences().join('\n');
-    for (const bad of ['ちがう', 'ちがい', 'ざんねん', 'だめ', 'ぶぶー', 'はずれ', 'まちがい', 'ばつ']) expect(all).not.toContain(bad);
+    const all = SCRIPT.map((l) => `${l.show}\n${l.say}`).join('\n');
+    for (const bad of ['ちがう', 'ちがい', '違', 'ざんねん', '残念', 'だめ', 'ダメ', 'ぶぶー', 'はずれ', 'まちがい', '間違', 'ばつ']) expect(all).not.toContain(bad);
+  });
+
+  it('the script keeps a hiragana label for every clip (kanji / katakana only in the engine text)', () => {
+    for (const l of SCRIPT) {
+      expect(KANJI.test(l.show), l.show).toBe(false);
+      expect(KATAKANA.test(l.show), l.show).toBe(false);
+    }
   });
 
   it('there is no buzzer sound effect', () => {

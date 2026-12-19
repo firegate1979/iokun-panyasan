@@ -95,10 +95,3 @@ export function touchWord(play: WordPlay, wordId: string): [WordPlay, WordTouch]
   const faded = misses >= 2 ? play.round.cards.filter((w) => w.id !== target.id).map((w) => w.id) : play.faded;
   return [{ ...play, misses, faded, hinted: true }, { kind: 'teach', touched: word, target }];
 }
-
-export const wordLines = (w: Word) => ({
-  ask: `${w.name}、どれかな？`,
-  name: `${w.name}！ ${w.sound}`,
-  thatIs: `それは ${w.name} だね。`,
-  here: `${w.name}は、こっち！`,
-});

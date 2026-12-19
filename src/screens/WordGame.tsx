@@ -1,12 +1,12 @@
 // 🍎 ことばタッチ「どれかな？」 — no text, no buzzer, always ends in success.
 import { useEffect, useRef, useState } from 'react';
-import { LINES } from '../audio/lines';
+import { cues } from '../audio/lines';
 import { sound } from '../audio/sound';
 import type { Word } from '../logic/catalog';
-import { makeWordRound, startWord, touchWord, wordLines, type WordPlay } from '../logic/word';
+import { makeWordRound, startWord, touchWord, type WordPlay } from '../logic/word';
 import { Swatch } from '../ui/art';
 import { Friend } from '../ui/Friend';
-import { anim, burst, pickOne, speak, wait } from '../ui/fx';
+import { anim, burst, speak, wait } from '../ui/fx';
 import { Tap } from '../ui/Tap';
 
 export type RoundResult = { firstTry: boolean; words?: string[]; count?: number };
@@ -24,56 +24,62 @@ export function WordGame({ level, recent, first, onRound }: {
   const setPlay = (p: WordPlay) => { playRef.current = p; setPlayState(p); };
   const busy = useRef(true);
   const root = useRef<HTMLDivElement>(null);
-  const ask = round.target ? wordLines(round.target).ask : LINES.bookIntro;
+  const [ask] = useState(() => (round.target ? cues.ask(round.target.id) : cues.book()));
+  const lastTouch = useRef(performance.now());
 
   useEffect(() => {
     let live = true;
     (async () => {
-      const intro: string[] = first ? [LINES.intro.word] : [];
-      await speak([...intro, ask], 300);
+      await speak([...(first ? cues.wordIntro() : []), ask], 300);
       if (live) busy.current = false;
+      lastTouch.current = performance.now();
     })();
-    sound.prefetch(round.cards.flatMap((w) => Object.values(wordLines(w))));
-    return () => { live = false; };
+    sound.prefetch(round.cards.flatMap((w) => [`word.${w.id}.name`, `word.${w.id}.that`, `word.${w.id}.here`]));
+    // the child's turn: if nothing happens for a while, ask once more in other words
+    const nudge = setInterval(() => {
+      if (!live || busy.current || playRef.current.done || !round.target || performance.now() - lastTouch.current < 9000) return;
+      lastTouch.current = performance.now();
+      anim(root.current?.querySelector('.guide') ?? null, 'hop');
+      void sound.say([cues.askAgain(round.target.id)]);
+    }, 1000);
+    return () => { live = false; clearInterval(nudge); };
   }, [ask, first, round]);
 
   const repeat = () => {
+    lastTouch.current = performance.now();
     anim(root.current?.querySelector('.guide') ?? null, 'hop');
-    void sound.say(ask);
+    void sound.say([round.target ? cues.askAgain(round.target.id) : cues.book()]);
   };
 
   const touch = async (w: Word) => {
     if (busy.current) return;
     const [next, res] = touchWord(playRef.current, w.id);
     if (res.kind === 'ignored') return;
+    lastTouch.current = performance.now();
     setPlay(next);
     const el = root.current?.querySelector(`[data-word="${w.id}"]`) ?? null;
     if (res.kind === 'name') {
       anim(el, 'win');
-      sound.effect('pop');
       if (next.done) {
         busy.current = true;
         burst(el);
-        sound.effect('sparkle');
-        await speak([wordLines(w).name, pickOne(LINES.praise)], 1600);
+        await speak(cues.bookDone(w.id), 1600, 'sparkle');
         onRound({ firstTry: true, words: next.touched });
-      } else void sound.say(wordLines(w).name);
+      } else void sound.say(cues.named(w.id), 'pop');
       return;
     }
     if (res.kind === 'correct') {
       busy.current = true;
       anim(el, 'win');
       burst(el);
-      sound.effect('sparkle');
-      await speak([wordLines(w).name, pickOne(LINES.praise)], 1800);
+      await speak(cues.correct(w.id), 1800, 'sparkle');
       onRound({ firstTry: res.firstTry, words: [w.id] });
       return;
     }
     // teach: name what was touched, then show where the asked word is
     busy.current = true;
     anim(el, 'wobble');
-    sound.effect('soft');
-    await speak([wordLines(res.touched).thatIs, wordLines(res.target).here], 700);
+    await speak(cues.teach(res.touched.id, res.target.id), 700, 'soft');
     await wait(100);
     busy.current = false;
   };

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { feedLines, give, makeFeedRound, startFeed } from './feed';
+import { COUNT_WORDS, give, makeFeedRound, startFeed } from './feed';
 
 describe('パンを どうぞ: one tap = one bun = one count, stops by itself', () => {
   it.each([[1, 1, 1], [2, 2, 2], [3, 3, 3], [4, 2, 3]])('level %i asks for %i with %i on the plate', (level, need, plate) => {
@@ -32,9 +32,7 @@ describe('パンを どうぞ: one tap = one bun = one count, stops by itself', 
     const [, end] = give(q);
     expect(end).toEqual({ kind: 'eat', count: 2, full: true, leftover: 1 });
   });
-  it('speaks counts as いーち・にーい・さーん and never numerals', () => {
-    expect([1, 2, 3].map(feedLines.count)).toEqual(['ぱくっ、いーち！', 'ぱくっ、にーい！', 'ぱくっ、さーん！']);
-    expect(feedLines.ask(2)).toBe('ぱんを ふたつ どうぞ！');
-    expect(Object.values(feedLines).filter((v) => typeof v === 'string').join('')).not.toMatch(/[0-9０-９]/);
+  it('names amounts in words, never numerals', () => {
+    expect(COUNT_WORDS).toEqual(['ひとつ', 'ふたつ', 'みっつ']);
   });
 });

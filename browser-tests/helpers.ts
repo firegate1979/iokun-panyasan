@@ -33,6 +33,7 @@ export async function boot(page: Page, save?: Save) {
   page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('requestfailed', (r) => errors.push(`request failed: ${r.url()}`));
+  page.on('response', (r) => { if (r.status() >= 400) errors.push(`HTTP ${r.status()}: ${r.url()}`); });
   if (save) await page.addInitScript(([k, v]) => { if (!sessionStorage.getItem('seeded')) { localStorage.setItem(k, v); sessionStorage.setItem('seeded', '1'); } }, [SAVE_KEY, JSON.stringify(save)] as const);
   await page.goto('./');
   await page.waitForFunction(() => (window.__iokun?.plaza()?.calls ?? 0) > 0, undefined, { timeout: 30000 });

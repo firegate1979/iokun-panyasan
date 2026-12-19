@@ -1,52 +1,45 @@
-// Records every sentence from src/audio/lines.ts as a neural voice clip:
-//   public/voices/<id>.mp3 + src/audio/voiceManifest.ts + scripts/voice-script.tsv
+// Records every clip of the script (src/audio/script.ts) with local engines:
+//   public/voices/<file>.mp3 + src/audio/voiceManifest.ts + scripts/voice-script.tsv
 //
-//   node scripts/generate-voices.mjs            record missing clips
-//   node scripts/generate-voices.mjs --list     print sentence -> spoken reading
-//   VOICE_PYTHON=<python with edge-tts> node scripts/generate-voices.mjs
-// Keep the python environment outside the repo, e.g. in %TEMP%:
-//   py -m venv %TEMP%\iokun-tts-venv && %TEMP%\iokun-tts-venv\Scripts\pip install edge-tts
+//   node scripts/generate-voices.mjs                 record missing clips
+//   node scripts/generate-voices.mjs --list          print the script
+//   node scripts/generate-voices.mjs --force=a,b     re-record the given clip ids
+//   VOICE_PYTHON=<python with numpy requests soundfile imageio-ffmpeg> node scripts/generate-voices.mjs
+// Start the engines first (both free, local, CPU is fine):
+//   AivisSpeech Engine 1.3.1 on :10101 with the 花音 model (ACML 1.0)
+//   VOICEVOX Engine 0.26.2 on :50021
+// Keep engines, models and the Python environment outside the repo (e.g. %TEMP%).
 import { build } from 'esbuild';
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
-const VOICE = 'ja-JP-NanamiNeural';
-// A little slower and softer for a two-year-old (-8% .. -5%).
-const RATE = '-7%';
-const PITCH = '+2Hz';
-
-// The app keeps hiragana (child screens show no kanji); the recording reads
-// loanwords in katakana so the accent sounds natural.
-const READINGS = [
-  ['ぱんやさん', 'パンやさん'], ['めろんぱん', 'メロンパン'], ['ぱんを', 'パンを'], ['ぱんが', 'パンが'],
-  ['ばななの', 'バナナの'], ['ばなな', 'バナナ'], ['ばす', 'バス'], ['へりこぷたー', 'ヘリコプター'],
-  ['ぴんく', 'ピンク'], ['おれんじ', 'オレンジ'], ['がちゃ', 'ガチャ'], ['はんどる', 'ハンドル'],
-  ['かぷせる', 'カプセル'], ['たっち', 'タッチ'], ['かーど', 'カード'], ['くろわっさん', 'クロワッサン'],
-  ['どーなつ', 'ドーナツ'], ['ばげっと', 'バゲット'], ['ぷれっつぇる', 'プレッツェル'],
-  ['かっぷけーき', 'カップケーキ'], ['ぱれーど', 'パレード'], ['ぎゅうにゅう', '牛乳'],
-];
-const reading = (s) => READINGS.reduce((t, [a, b]) => t.split(a).join(b), s)
-  .replace(/(^|\s)ぱん(?=[、！は\s])/g, '$1パン');
+// Bump when the direction / mastering in voice_render.py changes for every clip.
+const RENDER = 'v1.1-r2';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const outDir = join(root, 'public', 'voices');
 const temp = mkdtempSync(join(tmpdir(), 'iokun-voices-'));
+const force = new Set((process.argv.find((a) => a.startsWith('--force='))?.slice(8) ?? '').split(',').filter(Boolean));
 try {
-  const bundle = join(temp, 'lines.mjs');
-  await build({ entryPoints: [join(root, 'src/audio/lines.ts')], bundle: true, format: 'esm', platform: 'node', outfile: bundle, logLevel: 'error' });
-  const { voiceSentences } = await import(pathToFileURL(bundle).href);
-  const jobs = voiceSentences().map((sentence) => {
-    const text = reading(sentence);
-    const id = createHash('sha1').update([VOICE, RATE, PITCH, text].join('|')).digest('hex').slice(0, 12);
-    return { sentence, text, voice: VOICE, rate: RATE, pitch: PITCH, id, file: join(outDir, id + '.mp3') };
+  const bundle = join(temp, 'script.mjs');
+  await build({
+    stdin: { contents: "export { SCRIPT } from './src/audio/script.ts'; export { voiceOf } from './src/audio/cast.ts';", resolveDir: root, loader: 'ts' },
+    bundle: true, format: 'esm', platform: 'node', outfile: bundle, logLevel: 'error',
+  });
+  const { SCRIPT, voiceOf } = await import(pathToFileURL(bundle).href);
+  const jobs = SCRIPT.map((l) => {
+    const v = voiceOf(l.role);
+    const key = JSON.stringify([RENDER, v.engine, v.styleId, l.role, l.emotion, l.say, l.kana ?? '']);
+    const file = createHash('sha1').update(key).digest('hex').slice(0, 12);
+    return { ...l, engine: v.engine, styleId: v.styleId, credit: v.credit, name: file, file: join(outDir, file + '.mp3') };
   });
   if (process.argv.includes('--list')) {
-    for (const j of jobs) console.log(`${j.id}\t${j.sentence}\t${j.text}`);
-    console.log(jobs.length, 'sentences');
+    for (const j of jobs) console.log(`${j.id}\t${j.credit}\t${j.emotion}\t${j.show}\t${j.say}\t${j.kana ?? ''}`);
+    console.log(jobs.length, 'clips');
   } else generate(jobs);
 } finally {
   rmSync(temp, { recursive: true, force: true });
@@ -54,23 +47,28 @@ try {
 
 function generate(jobs) {
   mkdirSync(outDir, { recursive: true });
-  const todo = [...new Map(jobs.map((j) => [j.id, j])).values()].filter((j) => !existsSync(j.file) || statSync(j.file).size === 0);
+  const todo = jobs.filter((j) => force.has(j.id) || !existsSync(j.file) || statSync(j.file).size === 0);
   if (todo.length) {
-    const python = process.env.VOICE_PYTHON ?? join(tmpdir(), 'iokun-tts-venv', process.platform === 'win32' ? 'Scripts/python.exe' : 'bin/python');
+    const python = process.env.VOICE_PYTHON ?? join(tmpdir(), 'iokun-voice-lab', 'venv', process.platform === 'win32' ? 'Scripts/python.exe' : 'bin/python');
     const list = join(temp, 'jobs.json');
-    const staged = todo.map((j) => ({ ...j, file: join(temp, j.id + '.mp3') }));
-    writeFileSync(list, JSON.stringify(staged.map(({ text, voice, rate, pitch, file }) => ({ text, voice, rate, pitch, file }))));
-    execFileSync(python, ['-I', join(root, 'scripts', 'tts_batch.py'), list], { stdio: 'inherit', env: { ...process.env, PYTHONIOENCODING: 'utf-8' } });
-    for (const j of staged) copyFileSync(j.file, join(outDir, j.id + '.mp3'));
+    const report = join(temp, 'report.json');
+    writeFileSync(list, JSON.stringify(todo.map(({ id, file, engine, styleId, role, emotion, say, kana }) => ({ id, file, engine, styleId, role, emotion, say, kana }))));
+    execFileSync(python, ['-I', join(root, 'scripts', 'voice_render.py'), list, report], { stdio: 'inherit', env: { ...process.env, PYTHONIOENCODING: 'utf-8' } });
+    const reportOut = process.env.VOICE_REPORT;
+    if (reportOut) {
+      const prev = existsSync(reportOut) ? JSON.parse(readFileSync(reportOut, 'utf8')) : {};
+      writeFileSync(reportOut, JSON.stringify({ ...prev, ...JSON.parse(readFileSync(report, 'utf8')) }, null, 1));
+    }
   }
-  const keep = new Set(jobs.map((j) => j.id + '.mp3'));
+  const keep = new Set(jobs.map((j) => j.name + '.mp3'));
   for (const name of readdirSync(outDir)) if (!keep.has(name)) rmSync(join(outDir, name));
-  const entries = jobs.map((j) => `  ${JSON.stringify(j.sentence)}: '${j.id}',`).join('\n');
+  const entries = jobs.map((j) => `  ${JSON.stringify(j.id)}: '${j.name}',`).join('\n');
   writeFileSync(join(root, 'src/audio/voiceManifest.ts'),
     '// Generated by scripts/generate-voices.mjs. Do not edit by hand.\n' +
-    `// sentence -> public/voices/<id>.mp3 (edge-tts ${VOICE}, rate ${RATE}, pitch ${PITCH})\n` +
+    '// clip id (src/audio/script.ts) -> public/voices/<file>.mp3\n' +
+    '// おねえさん: AivisSpeech 花音 / なかま: VOICEVOX (see src/audio/cast.ts)\n' +
     `export const voiceManifest: Record<string, string> = {\n${entries}\n};\n`);
   writeFileSync(join(root, 'scripts/voice-script.tsv'),
-    'id\tsentence\treading\n' + jobs.map((j) => [j.id, j.sentence, j.text].join('\t')).join('\n') + '\n');
-  console.log(`${jobs.length} sentences (${todo.length} recorded)`);
+    'id\tfile\tvoice\tstyleId\temotion\tshow\tsay\tkana\n' + jobs.map((j) => [j.id, j.name, j.credit, j.styleId, j.emotion, j.show, j.say, j.kana ?? ''].join('\t')).join('\n') + '\n');
+  console.log(`${jobs.length} clips (${todo.length} recorded)`);
 }

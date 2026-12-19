@@ -1,9 +1,14 @@
-// Pre-recorded neural voice clips (never the browser text-to-speech), played through Web Audio.
+// Pre-recorded voice clips (never the browser text-to-speech), played through Web Audio.
+// A cue is a list of clip ids and pauses; the "間" between clips depends on who speaks
+// and how (src/audio/timing.ts), and a cue can wait for a sound effect to land first.
+import type { Step } from './lines';
+import { line } from './script';
+import { gapBetween, isHushed } from './timing';
 import { voiceManifest } from './voiceManifest';
 
 const base = (import.meta as ImportMeta & { env?: { BASE_URL?: string } }).env?.BASE_URL ?? './';
-export const voiceUrl = (id: string) => `${base}voices/${id}.mp3`;
-export const voiceId = (sentence: string): string | undefined => voiceManifest[sentence];
+export const voiceUrl = (file: string) => `${base}voices/${file}.mp3`;
+export const voiceFile = (clipId: string): string | undefined => voiceManifest[clipId];
 
 type Clip = { buffer: AudioBuffer; offset: number; duration: number };
 
@@ -28,6 +33,28 @@ function decode(ctx: BaseAudioContext, data: ArrayBuffer) {
   });
 }
 
+export type Planned = { id: string; at: number };
+
+/** Start time (s, relative to the cue start) of every clip in a cue. Pauses replace the default gap. */
+export function plan(steps: readonly Step[], durations: Record<string, number>, lead = 0): Planned[] {
+  const out: Planned[] = [];
+  let at = lead;
+  let prev: string | undefined;
+  let pause: number | undefined;
+  for (const s of steps) {
+    if (typeof s === 'number') {
+      pause = (pause ?? 0) + s;
+      continue;
+    }
+    if (prev !== undefined) at += durations[prev] + (pause ?? gapBetween(line(prev), line(s)));
+    else if (pause) at += pause;
+    out.push({ id: s, at });
+    prev = s;
+    pause = undefined;
+  }
+  return out;
+}
+
 export class VoicePlayer {
   private files = new Map<string, Promise<ArrayBuffer>>();
   private clips = new Map<string, Promise<Clip>>();
@@ -35,42 +62,43 @@ export class VoicePlayer {
   private playing = new Set<{ src: AudioBufferSourceNode; gain: GainNode; done: () => void }>();
   private generation = 0;
   started = 0;
-  onSpeaking?: (on: boolean) => void;
+  /** on: a cue is sounding; hushed: it is bedtime voice (music steps further back). */
+  onSpeaking?: (on: boolean, hushed: boolean) => void;
 
   constructor(private readonly fetchClip = (url: string) => fetch(url).then((r) => {
     if (!r.ok) throw new Error(`${r.status} ${url}`);
     return r.arrayBuffer();
   })) {}
 
-  private file(id: string) {
-    let f = this.files.get(id);
+  private file(name: string) {
+    let f = this.files.get(name);
     if (!f) {
-      f = this.fetchClip(voiceUrl(id));
-      this.files.set(id, f);
-      f.catch(() => this.files.delete(id));
+      f = this.fetchClip(voiceUrl(name));
+      this.files.set(name, f);
+      f.catch(() => this.files.delete(name));
     }
     return f;
   }
 
-  private clip(ctx: BaseAudioContext, id: string) {
+  private clip(ctx: BaseAudioContext, name: string) {
     if (this.ctx !== ctx) {
       this.ctx = ctx;
       this.clips.clear();
     }
-    let c = this.clips.get(id);
+    let c = this.clips.get(name);
     if (!c) {
-      c = this.file(id).then((d) => decode(ctx, d)).then(trimClip);
-      this.clips.set(id, c);
-      c.catch(() => this.clips.delete(id));
+      c = this.file(name).then((d) => decode(ctx, d)).then(trimClip);
+      this.clips.set(name, c);
+      c.catch(() => this.clips.delete(name));
     }
     return c;
   }
 
-  prefetch(sentences: readonly string[], ctx?: BaseAudioContext) {
-    for (const s of sentences) {
-      const id = voiceId(s);
-      if (!id) continue;
-      (ctx ? this.clip(ctx, id) : this.file(id)).catch(() => {});
+  prefetch(ids: readonly string[], ctx?: BaseAudioContext) {
+    for (const id of ids) {
+      const f = voiceFile(id);
+      if (!f) continue;
+      (ctx ? this.clip(ctx, f) : this.file(f)).catch(() => {});
     }
   }
 
@@ -90,25 +118,30 @@ export class VoicePlayer {
       }
     }
     this.playing.clear();
-    this.onSpeaking?.(false);
+    this.onSpeaking?.(false, false);
   }
 
-  /** Plays sentences back to back. Resolves true when all finished naturally. */
-  async play(ctx: BaseAudioContext, bus: AudioNode, sentences: readonly string[]): Promise<boolean> {
+  /** Plays a cue (clip ids and pauses). `lead` delays the first word (an effect plays first). Resolves true when it finished naturally. */
+  async play(ctx: BaseAudioContext, bus: AudioNode, steps: readonly Step[], lead = 0): Promise<boolean> {
     this.stop();
     const gen = this.generation;
-    const ids = sentences.map(voiceId);
-    if (!ids.length || ids.some((i) => !i)) return false;
+    const ids = steps.filter((s): s is string => typeof s === 'string');
+    const files = ids.map(voiceFile);
+    if (!ids.length || files.some((f) => !f)) return false;
     let clips: Clip[];
     try {
-      clips = await Promise.all(ids.map((i) => this.clip(ctx, i!)));
+      clips = await Promise.all(files.map((f) => this.clip(ctx, f!)));
     } catch {
       return false;
     }
     if (gen !== this.generation || ctx.state !== 'running') return false;
-    let at = ctx.currentTime + 0.01;
+    const durations: Record<string, number> = {};
+    ids.forEach((id, i) => { durations[id] = clips[i].duration; });
+    const start = ctx.currentTime + 0.01;
+    const timeline = plan(steps, durations, lead);
     const ends: Promise<void>[] = [];
-    for (const c of clips) {
+    timeline.forEach(({ at }, i) => {
+      const c = clips[i];
       const gain = ctx.createGain();
       const src = ctx.createBufferSource();
       src.buffer = c.buffer;
@@ -117,20 +150,17 @@ export class VoicePlayer {
       ends.push(new Promise<void>((resolve) => { done = resolve; }));
       const entry = { src, gain, done: () => done() };
       this.playing.add(entry);
-      {
-        src.onended = () => {
-          this.playing.delete(entry);
-          src.disconnect();
-          gain.disconnect();
-          if (!this.playing.size) this.onSpeaking?.(false);
-          done();
-        };
-      }
-      src.start(at, c.offset, c.duration);
+      src.onended = () => {
+        this.playing.delete(entry);
+        src.disconnect();
+        gain.disconnect();
+        if (!this.playing.size) this.onSpeaking?.(false, false);
+        done();
+      };
+      src.start(start + at, c.offset, c.duration);
       this.started++;
-      at += c.duration + 0.12;
-    }
-    this.onSpeaking?.(true);
+    });
+    this.onSpeaking?.(true, ids.some((id) => isHushed(line(id))));
     await Promise.all(ends);
     return gen === this.generation;
   }

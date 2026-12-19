@@ -2,7 +2,7 @@
 // of every child screen in every viewport.
 import { expect, test } from '@playwright/test';
 import { join } from 'node:path';
-import { boot, debug, jpegWithExif, openParent, roundsLeft, screen, seed, tapActor, tapUntil } from './helpers';
+import { boot, debug, jpegWithExif, openParent, roundsLeft, screen, seed, spoken, tapActor, tapUntil } from './helpers';
 
 const SHOT_DIR = process.env.SHOT_DIR;
 const review = (name: string) => join('test-results', 'review', name);
@@ -28,7 +28,7 @@ test('3D plaza with the whole first wave', async ({ page }, info) => {
 test('pan douzo and kotoba screens', async ({ page }, info) => {
   const errors = await boot(page, seed((s) => ({ ...s, settings: { ...s.settings, sessionsPerDay: 0, level: 2 } })));
   await page.getByTestId('go-feed').click();
-  await page.waitForFunction(() => window.__iokun.spoken().some((x) => x.includes('どうぞ！')));
+  await page.waitForFunction(() => window.__iokun.spoken().some((x) => x.startsWith('feed.ask')));
   await page.waitForTimeout(3500);
   // feed one bun so the wish bubble shows progress
   await tapUntil(page, '.bun:not(.gone)', async () => (await page.locator('.wish i.on').count()) >= 1);
@@ -37,7 +37,7 @@ test('pan douzo and kotoba screens', async ({ page }, info) => {
   await page.reload();
   await page.waitForFunction(() => (window.__iokun?.plaza()?.calls ?? 0) > 0);
   await page.getByTestId('go-word').click();
-  await page.waitForFunction(() => window.__iokun.spoken().some((x) => x.endsWith('どれかな？')));
+  await page.waitForFunction(() => window.__iokun.spoken().some((x) => /^word\.\w+\.ask\d$/.test(x)));
   await page.waitForTimeout(1500);
   await page.screenshot({ path: review(`word-${info.project.name}.png`) });
   await page.reload();
@@ -90,5 +90,75 @@ test('parent: photo slot, 3D photo stand and today record', async ({ page }, inf
   await page.getByTestId('parent-close').click();
   await page.waitForTimeout(1500);
   await page.screenshot({ path: review(`photo-stand-${info.project.name}.png`) });
+  expect(errors).toEqual([]);
+});
+
+// ---------------------------------------------------------------- v1.1 voices
+const CHAT = process.env.CHAT_DIR;
+const v11 = (name: string, info: { project: { name: string } }) => (CHAT ? join(CHAT, name) : review(`${info.project.name}-${name}`));
+
+/** No element sticks out sideways (no horizontal scroll) on the current screen. */
+async function noSideways(page: import('@playwright/test').Page, what: string) {
+  const o = await page.evaluate(() => {
+    const w = window.innerWidth;
+    const wide = [...document.querySelectorAll<HTMLElement>('body *')].filter((e) => {
+      const r = e.getBoundingClientRect();
+      return r.width > 0 && r.height > 0 && (r.right > w + 1 || r.left < -1) && getComputedStyle(e).position !== 'fixed'
+        && !e.closest('.sky, .plaza-canvas');
+    }).map((e) => `${e.tagName}.${e.className}`);
+    const scroller = [...document.querySelectorAll<HTMLElement>('.parent, body, html')].filter((e) => e.scrollWidth > e.clientWidth + 1).map((e) => e.className || e.tagName);
+    return { wide: wide.slice(0, 5), scroller };
+  });
+  expect(o.scroller, `${what}: horizontal scroll`).toEqual([]);
+  expect(o.wide, `${what}: sticking out`).toEqual([]);
+}
+
+test('v1.1 voices: every cue plays from real files, credits in the parent gate only', async ({ page }, info) => {
+  const fetched: string[] = [];
+  page.on('response', (r) => { if (r.url().includes('/voices/')) fetched.push(`${r.status()} ${r.url()}`); });
+  const errors = await boot(page, seed((s) => ({ ...s, opened: 11, settings: { ...s.settings, crowd: 12, sessionsPerDay: 0, level: 1 } })));
+  // first tap unlocks audio: welcome (いおくん、いらっしゃーい！ / いらっしゃーい！ ...)
+  const g = (await debug(page)).grounded;
+  await tapActor(page, g[0]);
+  await expect.poll(() => page.evaluate(() => window.__iokun.voiceStarted()), { timeout: 15000 }).toBeGreaterThan(0);
+  await page.waitForTimeout(2500);
+  // the child screen shows no credits and no words
+  await expect(page.getByTestId('voice-credits')).toHaveCount(0);
+  expect(await page.locator('.dock').innerText()).not.toMatch(/[぀-ヿ一-鿿A-Za-z0-9]/);
+  await noSideways(page, 'plaza');
+  // friends answer in their own voice
+  await expect.poll(async () => {
+    await tapActor(page, (await debug(page)).grounded[1]);
+    return (await spoken(page)).some((s) => /\.greet[12]$/.test(s));
+  }, { timeout: 15000 }).toBe(true);
+  await page.waitForTimeout(500);
+  if (info.project.name.includes('1024')) await page.screenshot({ path: v11('iokun-v1.1-live-plaza.png', info) });
+  else await page.screenshot({ path: review(`v11-plaza-${info.project.name}.png`) });
+  // a ことば round: ask → (child) → そう！ name → praise
+  await page.getByTestId('go-word').click();
+  await page.waitForFunction(() => window.__iokun.spoken().some((s) => /^word\.\w+\.ask\d$/.test(s)));
+  await noSideways(page, 'word');
+  const before = await page.evaluate(() => window.__iokun.voiceStarted());
+  await tapUntil(page, '.card[data-target]', async () => (await roundsLeft(page)) < 4);
+  const said = await spoken(page);
+  expect(said.some((s) => s.startsWith('found.'))).toBe(true);
+  expect(said.some((s) => s.startsWith('praise.') || s.startsWith('io.'))).toBe(true);
+  await expect.poll(() => page.evaluate(() => window.__iokun.voiceStarted()), { timeout: 10000 }).toBeGreaterThan(before + 1);
+  // parent gate: credits listed cleanly at the bottom
+  await openParent(page);
+  const credits = page.getByTestId('voice-credits');
+  await credits.scrollIntoViewIfNeeded();
+  const text = await credits.innerText();
+  for (const c of ['AivisSpeech 花音', 'VOICEVOX:あんこもん', 'VOICEVOX:春歌ナナ', 'VOICEVOX:玄野武宏', 'VOICEVOX:九州そら', 'VOICEVOX:満別花丸',
+    'VOICEVOX:中国うさぎ', 'VOICEVOX:琴詠ニア', 'VOICEVOX:ブイブイ・コバコ', 'VOICEVOX:小夜/SAYO', 'VOICEVOX:麒ヶ島宗麟',
+    'VOICEVOX:ナースロボ＿タイプＴ', 'VOICEVOX:WhiteCUL']) expect(text).toContain(c);
+  expect(text).not.toMatch(/もち子/);
+  await noSideways(page, 'parent');
+  await page.waitForTimeout(400);
+  if (info.project.name.startsWith('portrait')) await page.screenshot({ path: v11('iokun-v1.1-parent-credits.png', info) });
+  else await page.screenshot({ path: review(`v11-credits-${info.project.name}.png`) });
+  // every voice file the app asked for was served
+  expect(fetched.filter((f) => !f.startsWith('200') && !f.startsWith('304'))).toEqual([]);
+  expect(fetched.length).toBeGreaterThan(3);
   expect(errors).toEqual([]);
 });

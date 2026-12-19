@@ -26,11 +26,3 @@ export function give(play: FeedPlay): [FeedPlay, FeedGive] {
 }
 
 export const COUNT_WORDS = ['ひとつ', 'ふたつ', 'みっつ'] as const;
-export const feedLines = {
-  hungry: (name: string) => `${name}、おなか ぺこぺこ。`,
-  ask: (need: number) => `ぱんを ${COUNT_WORDS[need - 1]} どうぞ！`,
-  count: (n: number) => ['ぱくっ、いーち！', 'ぱくっ、にーい！', 'ぱくっ、さーん！'][n - 1],
-  more: 'もう ひとつ どうぞ。',
-  full: 'おなか いっぱい！ ごちそうさま！',
-  leftover: 'のこりは、また こんどね。',
-};

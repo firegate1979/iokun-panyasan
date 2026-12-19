@@ -1,12 +1,12 @@
 // 🥐 パンを どうぞ (1・2・3): tap a bun, or pinch it and let go anywhere — it flies
 // to the mouth. The friend stops by itself when full: giving too many cannot happen.
 import { useEffect, useRef, useState } from 'react';
-import { LINES } from '../audio/lines';
+import { calleeOf, cues } from '../audio/lines';
 import { sound } from '../audio/sound';
-import { feedLines, give, makeFeedRound, startFeed, type FeedPlay } from '../logic/feed';
+import { give, makeFeedRound, startFeed, type FeedPlay } from '../logic/feed';
 import { guard } from '../input/guard';
 import { Bun, Plate } from '../ui/art';
-import { Friend, friendName, type FriendKey } from '../ui/Friend';
+import { Friend, type FriendKey } from '../ui/Friend';
 import { anim, burst, speak } from '../ui/fx';
 import type { RoundResult } from './WordGame';
 
@@ -22,17 +22,18 @@ export function FeedGame({ level, eater, first, onRound }: {
   const flying = useRef(0);
   const root = useRef<HTMLDivElement>(null);
   const mouth = useRef<HTMLSpanElement>(null);
-  const name = friendName(eater);
+  const who = calleeOf(eater);
 
   useEffect(() => {
     let live = true;
     (async () => {
-      await speak([...(first ? [LINES.intro.feed] : []), feedLines.hungry(name), feedLines.ask(round.need)], 300);
+      await speak(cues.feedStart(who, round.need, first), 300);
       if (live) busy.current = false;
     })();
-    sound.prefetch([feedLines.count(1), feedLines.count(2), feedLines.count(3), feedLines.more, feedLines.full, feedLines.leftover]);
+    sound.prefetch([1, 2, 3].flatMap((n) => cues.bite(who, n, n === round.need).filter((x): x is string => typeof x === 'string'))
+      .concat(`${who}.full`, 'feed.leftover'));
     return () => { live = false; };
-  }, [first, name, round.need]);
+  }, [first, who, round.need]);
 
   const send = (i: number, el: HTMLElement) => {
     if (busy.current || gone.includes(i) || play.current.done) return false;
@@ -63,15 +64,15 @@ export function FeedGame({ level, eater, first, onRound }: {
     setOpen(false);
     const face = root.current?.querySelector('.eater .friend') ?? null;
     anim(face, 'chomp');
-    sound.effect('chomp');
+    // もぐ音 → なかま「あーむっ！」 → おねえさん「いーち！」
     if (!res.full) {
-      void sound.say(feedLines.count(res.count), feedLines.more);
+      void sound.say(cues.bite(who, res.count, false), 'chomp');
       return;
     }
     busy.current = true;
+    await speak(cues.bite(who, res.count, true), 600, 'chomp');
     burst(face);
-    sound.effect('sparkle');
-    await speak([feedLines.count(res.count), feedLines.full, ...(res.leftover ? [feedLines.leftover] : [])], 2000);
+    await speak(cues.fed(who, res.leftover > 0), 2000, 'sparkle');
     onRound({ firstTry: true, count: round.need });
   };
 

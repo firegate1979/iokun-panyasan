@@ -29,7 +29,9 @@
 
 - Vite + React + TypeScript、Three.js (プロシージャル生成のみ。外部 3D モデル・画像素材なし)
 - トゥーンシェーディング 4 段階、焼きたてクリアコート、スカッシュ & ストレッチ
-- 音声はすべて `ja-JP-NanamiNeural` で事前収録した MP3 (`public/voices/`)。音楽・効果音は Web Audio で生成。
+- 音声は v1.1 から多キャラ構成の事前収録 MP3 (`public/voices/`, 44.1kHz / 96kbps, 461 クリップ)。おねえさん役は AivisSpeech「花音」、なかま 12 役は VOICEVOX のキャラクターが 1 役 1 声で担当します。台本は `src/audio/script.ts` (役・感情・表示用ひらがな・合成用テキスト・読み指定)、場面ごとの組み合わせと言い換えは `src/audio/lines.ts`、クリップ間の「間」と効果音→声のタイミングは `src/audio/timing.ts`。
+- 「いおくん」と名前を呼ぶのは、あいさつ・大きなほめ言葉・ガチャ・おやすみの 13 クリップだけです (ひらがなの呼び名のみ。ほかの個人情報は音声・コードとも含みません)。
+- 音楽・効果音は Web Audio で生成。
 - マルチタッチ / 手のひらガード、端 20px の無反応ゾーン、押した瞬間に反応・離して確定
 - vite-plugin-pwa によるオフライン対応
 
@@ -43,9 +45,39 @@ npm run build        # 型チェック + PWA ビルド
 npm run test:browser # Playwright (必ず --workers=1 で 1 本ずつ)
 ```
 
-音声の再収録: `VOICE_PYTHON=<edge-tts を入れた python> npm run voices`
-(Python 環境はリポジトリの外、たとえば一時フォルダに作ってください)
+音声の再収録 (すべてローカル・無料):
+
+1. AivisSpeech Engine 1.3.1 (`:10101`, 音声モデル「花音」) と VOICEVOX Engine 0.26.2 (`:50021`) を起動
+2. `VOICE_PYTHON=<numpy requests soundfile imageio-ffmpeg を入れた python> npm run voices` (無音トリム・極短フェード・ラウドネス -16 LUFS 揃え、おやすみ系のみ -18.5 LUFS)
+3. `python scripts/voice_qa.py . qa.json` で全クリップを Whisper 書き起こし・音量・ピッチ検品 (faster-whisper / praat-parselmouth が必要)
+
+エンジン・音声モデル・Python 環境はリポジトリの外 (一時フォルダなど) に置いてください。
 
 ## ライセンス・権利
 
 キャラクター・アイコン・音声原稿・BGM はすべてこのリポジトリのためのオリジナルです。
+
+### 音声クレジット
+
+保護者メニュー (かぎマーク長押し → 計算) のいちばん下にも同じ一覧を表示しています。子ども向け画面には出しません。
+
+- おねえさん: **AivisSpeech** ／ 音声合成モデル「**花音**」(Aivis Common Model License (ACML) 1.0。商用・非商用利用可、クレジット任意) — https://aivis-project.com/
+- なかま: **VOICEVOX** — https://voicevox.hiroshiba.jp/ (各キャラクターの利用規約に従い「VOICEVOX:キャラ名」を表記)
+
+| 役 | クレジット |
+|---|---|
+| おねえさん (案内・ことば・かぞえる・ほめる・おやすみ) | AivisSpeech 花音 |
+| こむぎ (くま) | VOICEVOX:あんこもん |
+| みみ (うさぎ) | VOICEVOX:春歌ナナ |
+| ぱお (ぞう) | VOICEVOX:玄野武宏 |
+| ぴよ (ひよこ) | VOICEVOX:九州そら |
+| けろ (かえる) | VOICEVOX:満別花丸 |
+| ぺん (ぺんぎん) | VOICEVOX:中国うさぎ |
+| こん (きつね) | VOICEVOX:琴詠ニア |
+| ぷう (ぶた) | VOICEVOX:ブイブイ・コバコ |
+| ちゅう (ねずみ) | VOICEVOX:小夜/SAYO |
+| がお (らいおん) | VOICEVOX:麒ヶ島宗麟 |
+| ごとごと (おーぶんろぼ) | VOICEVOX:ナースロボ＿タイプＴ |
+| くるりごう (ひこうせん) | VOICEVOX:WhiteCUL |
+
+採用した 12 キャラクターはいずれも、エンジン同梱の利用規約で「クレジット表記により商用・非商用で利用可能」とされているものだけです。ゲーム作品等が除外されているキャラクター (例: もち子さん) や、商用・法人利用に事前確認が必要なキャラクターは使っていません。

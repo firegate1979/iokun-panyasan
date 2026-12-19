@@ -1,5 +1,6 @@
 // 保護者ゲートの奥: 見守り記録・なかま写真スロット・設定。大人向け画面（漢字可）。
 import { useMemo, useRef, useState } from 'react';
+import { ENGINE_CREDITS, voiceCredits } from '../audio/cast';
 import { CATEGORY_LABEL, HOME_IDEA, wordById, WORDS } from '../logic/catalog';
 import { COUNT_WORDS } from '../logic/feed';
 import type { Crowd, NextUp, Save, SessionLimit, Settings } from '../logic/save';
@@ -140,6 +141,17 @@ export function Parent({ save, photos, onSettings, onWake, onClose, onAddPhoto, 
         <p className="sm mut">iPhone / iPad では「アクセスガイド」（設定 › アクセシビリティ）を併用すると、ホーム画面へ出てしまう事故を防げます。</p>
         <p className="sm mut">収録語彙 {WORDS.length} 語・キャラクターはすべてオリジナルです。</p>
       </section>
+
+      <footer className="p-credits" aria-label="音声クレジット" data-testid="voice-credits">
+        <h2>音声クレジット</h2>
+        <p className="sm mut">声はすべて事前に収録した合成音声です。おねえさんは AivisSpeech、なかまたちは VOICEVOX のキャラクターが担当しています。</p>
+        <ul className="credit-list">
+          {voiceCredits().map((c) => <li key={c}>{c}</li>)}
+        </ul>
+        <p className="sm mut">
+          {ENGINE_CREDITS.map((e) => `${e.name}：${e.note}`).join(' ／ ')}
+        </p>
+      </footer>
     </div>
   );
 }

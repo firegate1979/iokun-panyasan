@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { WORDS, wordById } from './catalog';
-import { L0_TOUCHES, makeWordRound, nextTarget, startWord, touchWord, wordLines } from './word';
+import { L0_TOUCHES, makeWordRound, nextTarget, startWord, touchWord } from './word';
 
 const seq = (...v: number[]) => { let i = 0; return () => v[i++ % v.length]; };
 
@@ -14,9 +14,6 @@ describe('ことばタッチ: errorless transitions', () => {
     expect(p1.done).toBe(false);
     expect(p1.hinted).toBe(true);
     expect(p1.faded).toEqual([]);
-    const lines = wordLines(wrong);
-    expect(lines.thatIs).toBe(`それは ${wrong.name} だね。`);
-    expect(wordLines(target).here).toBe(`${target.name}は、こっち！`);
   });
   it('after two misses every other card fades, so the round always ends in success', () => {
     const round = makeWordRound(2, [], seq(0.2, 0.4, 0.6, 0.8));

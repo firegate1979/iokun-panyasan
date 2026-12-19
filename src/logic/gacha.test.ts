@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { STARTERS } from '../characters';
-import { decosUnlocked, friendsUnlocked, prizeAt, PRIZES, prizeLine } from './gacha';
+import { decosUnlocked, friendsUnlocked, prizeAt, PRIZES } from './gacha';
 
 describe('見える カプセル', () => {
   it('fixed order, no duplicates, no starter repeated, then a parade', () => {
@@ -18,6 +18,5 @@ describe('見える カプセル', () => {
   });
   it('the window shows exactly what comes out', () => {
     for (let i = 0; i < PRIZES.length; i++) expect(prizeAt(i)).toBe(PRIZES[i]);
-    expect(prizeLine(PRIZES[0])).toBe('ぽん！ ぺんが ひろばに やってきた！');
   });
 });

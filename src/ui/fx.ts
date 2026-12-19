@@ -1,11 +1,12 @@
-import { sound } from '../audio/sound';
+import type { Step } from '../audio/lines';
+import { sound, type Effect } from '../audio/sound';
 
 export const wait = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 
-/** Speak, then resolve after the voice ends (or after `min` ms when muted). */
-export async function speak(lines: string[], min = 900, max = 9000): Promise<void> {
+/** Play a cue (optionally after an effect), then resolve after the voice ends (or after `min` ms when muted). */
+export async function speak(steps: readonly Step[], min = 900, effect?: Effect, max = 15000): Promise<void> {
   const started = performance.now();
-  await Promise.race([sound.say(...lines), wait(max)]);
+  await Promise.race([sound.say(steps, effect), wait(max)]);
   const left = min - (performance.now() - started);
   if (left > 0) await wait(left);
 }
