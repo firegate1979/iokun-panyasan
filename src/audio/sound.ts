@@ -143,13 +143,24 @@ export class Sound {
     return this.g;
   }
 
+  private nap = false;
+
+  setNap(quiet: boolean) {
+    this.nap = quiet;
+    this.duck(this.voice.speaking);
+  }
+
+  private musicLevel() {
+    return this.music === 'night' ? 0.12 : this.nap ? 0.085 : 0.16;
+  }
+
   private mix() {
     const g = this.g;
     if (!g) return;
     const v = this.settings.volume;
     const t = g.ctx.currentTime;
     g.master.gain.setTargetAtTime(this.hidden ? 0 : v, t, 0.02);
-    g.music.gain.setTargetAtTime(this.settings.music ? (this.music === 'night' ? 0.12 : 0.16) : 0, t, 0.05);
+    g.music.gain.setTargetAtTime(this.settings.music ? this.musicLevel() : 0, t, 0.05);
     g.sfx.gain.setTargetAtTime(0.5, t, 0.02);
     g.voice.gain.setTargetAtTime(this.settings.voice ? 1 : 0, t, 0.02);
   }
@@ -158,7 +169,7 @@ export class Sound {
   private duck(on: boolean, hushed = false) {
     const g = this.g;
     if (!g) return;
-    const level = !this.settings.music ? 0 : on ? (hushed ? 0.025 : 0.07) : this.music === 'night' ? 0.12 : 0.16;
+    const level = !this.settings.music ? 0 : on ? (hushed ? 0.025 : 0.07) : this.musicLevel();
     g.music.gain.setTargetAtTime(level, g.ctx.currentTime, on ? 0.05 : 0.5);
   }
 

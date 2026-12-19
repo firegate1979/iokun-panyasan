@@ -6,8 +6,10 @@ import { IDBFactory } from 'fake-indexeddb';
 import { describe, expect, it } from 'vitest';
 import { CloudSave } from './client';
 import { fakeCloud } from './fakeServer';
-import { ioAdapter, ioCard, ioView, toDoc } from './ioCloud';
-import { dayKey, loadSave, noteCount, noteRound, noteWord, openCapsule, recordOutcome, finishSession, SAVE_KEY, storeSave, type Save } from '../logic/save';
+import { isIoView, readIoCard } from './fixtures/ioWorker20f585e';
+import { WORDS } from '../logic/catalog';
+import { fromDoc, ioAdapter, ioCard, ioView, toDoc } from './ioCloud';
+import { dayKey, freshSave, loadSave, rollDay, sleep, wake, noteCount, noteRound, noteWord, openCapsule, recordOutcome, finishSession, SAVE_KEY, storeSave, type Save } from '../logic/save';
 
 function memoryStorage() {
   const m = new Map<string, string>();
@@ -121,6 +123,55 @@ describe('いおくん family cloud', () => {
     const view = ioView(toDoc(a.save));
     expect(JSON.stringify(view).length).toBeLessThan(16 * 1024);
     expect(view.levels).toMatchObject({ word: expect.any(Number) });
+  });
+
+  it('keeps the actual schema-1 push within the production Worker contract at full catalog and history', async () => {
+    const cloud = fakeCloud();
+    const a = ipad(cloud);
+    await a.login();
+    const now = Date.now();
+    const date = (n: number) => dayKey(new Date(now - n * 86_400_000));
+    let full = freshSave(date(14));
+    for (let n = 14; n >= 0; n--) {
+      full = rollDay(full, date(n));
+      for (const w of WORDS) full = noteWord(full, w.id);
+      for (let i = 0; i < 55; i++) full = noteCount(full, (i % 3) + 1);
+      for (const kind of ['word', 'feed', 'peek'] as const) full = openCapsule(round(kind)(full));
+    }
+    a.play(() => ({ ...sleep(wake(full)), pendingCapsule: true, migrationNotice: true,
+      settings: { ...full.settings, timeLimit: 30 } }));
+    expect((await a.client.sync('io')).state).toBe('synced');
+    expect(cloud.pushes).toHaveLength(1);
+    const push = cloud.pushes[0];
+    const body = JSON.parse(push.bytes);
+    expect(Object.keys(body).sort()).toEqual(
+      ['app', 'deviceId', 'slot', 'base', 'opSeq', 'resetEpoch', 'schemaV', 'doc', 'manifest', 'cards', 'view'].sort(),
+    );
+    expect(body.schemaV).toBe(1);
+    expect(Buffer.byteLength(JSON.stringify(body.doc))).toBeLessThanOrEqual(24 * 1024);
+    expect(Buffer.byteLength(JSON.stringify(body.view))).toBeLessThanOrEqual(16 * 1024);
+    expect(push.bytes).not.toMatch(/timeLimit|budgetMs|usedMs|lockGen|wakes|migrationNotice|pendingCapsule|nap/i);
+    expect(isIoView(push.view)).toBe(true);
+    expect(isIoView({ ...push.view as object, timer: 20 })).toBe(false);
+    expect(Object.keys(body.view.words)).toHaveLength(40);
+    expect(Object.keys(body.view.kinds).sort()).toEqual(['feed', 'peek', 'word']);
+    expect(body.view.days).toHaveLength(14);
+    expect(push.cards).toHaveLength(2);
+    for (const card of push.cards) {
+      expect(readIoCard(card)).toMatchObject({ words: 40, events: 3 });
+      expect(readIoCard({ ...card as object, timer: 20 })).toBeNull();
+    }
+  });
+
+  it('keeps a new local time grant when a v1 remote lock arrives late, until local closing', () => {
+    const start = finishSession(freshSave(), 'word');
+    const oldLock = toDoc(sleep(start));
+    const next = fromDoc(oldLock, wake(sleep(start)));
+    expect(next.today.asleep).toBe(false);
+    expect(next.today.sessions).toBe(1);
+    expect(next.playTime.wakes).toBe(1);
+    expect(fromDoc(toDoc(start), sleep(next)).today.asleep).toBe(true);
+    expect(fromDoc(oldLock, freshSave()).today.asleep).toBe(true);
   });
 
   it('stays quiet on an old Worker without v2 (HTTP 404)', async () => {

@@ -55,9 +55,56 @@ export function plan(steps: readonly Step[], durations: Record<string, number>, 
   return out;
 }
 
+class AudioCache<T> {
+  private entries = new Map<string, { value: Promise<T>; bytes: number }>();
+  private bytes = 0;
+
+  constructor(private readonly cap: number, private readonly sizeOf: (value: T) => number) {}
+
+  get(key: string, load: () => Promise<T>) {
+    const cached = this.entries.get(key);
+    if (cached) {
+      this.entries.delete(key);
+      this.entries.set(key, cached);
+      return cached.value;
+    }
+    const entry = { value: load(), bytes: 0 };
+    this.entries.set(key, entry);
+    this.trim();
+    void entry.value.then(value => {
+      if (this.entries.get(key) !== entry) return;
+      entry.bytes = this.sizeOf(value);
+      this.bytes += entry.bytes;
+      if (entry.bytes > this.cap) this.delete(key);
+      this.trim();
+    }, () => {
+      if (this.entries.get(key) === entry) this.delete(key);
+    });
+    return entry.value;
+  }
+
+  private delete(key: string) {
+    this.bytes -= this.entries.get(key)?.bytes ?? 0;
+    this.entries.delete(key);
+  }
+
+  private trim() {
+    while (this.bytes > this.cap || this.entries.size > 128) {
+      const oldest = this.entries.keys().next().value;
+      if (oldest === undefined) break;
+      this.delete(oldest);
+    }
+  }
+
+  clear() {
+    this.entries.clear();
+    this.bytes = 0;
+  }
+}
+
 export class VoicePlayer {
-  private files = new Map<string, Promise<ArrayBuffer>>();
-  private clips = new Map<string, Promise<Clip>>();
+  private files = new AudioCache<ArrayBuffer>(4 * 1024 ** 2, data => data.byteLength);
+  private clips = new AudioCache<Clip>(16 * 1024 ** 2, ({ buffer }) => buffer.length * buffer.numberOfChannels * 4);
   private ctx?: BaseAudioContext;
   private playing = new Set<{ src: AudioBufferSourceNode; gain: GainNode; done: () => void }>();
   private generation = 0;
@@ -71,13 +118,7 @@ export class VoicePlayer {
   })) {}
 
   private file(name: string) {
-    let f = this.files.get(name);
-    if (!f) {
-      f = this.fetchClip(voiceUrl(name));
-      this.files.set(name, f);
-      f.catch(() => this.files.delete(name));
-    }
-    return f;
+    return this.files.get(name, () => this.fetchClip(voiceUrl(name)));
   }
 
   private clip(ctx: BaseAudioContext, name: string) {
@@ -85,13 +126,11 @@ export class VoicePlayer {
       this.ctx = ctx;
       this.clips.clear();
     }
-    let c = this.clips.get(name);
-    if (!c) {
-      c = this.file(name).then((d) => decode(ctx, d)).then(trimClip);
-      this.clips.set(name, c);
-      c.catch(() => this.clips.delete(name));
-    }
-    return c;
+    return this.clips.get(name, () => this.file(name).then(d => decode(ctx, d)).then(trimClip));
+  }
+
+  get speaking() {
+    return this.playing.size > 0;
   }
 
   prefetch(ids: readonly string[], ctx?: BaseAudioContext) {
@@ -113,6 +152,7 @@ export class VoicePlayer {
         gain.gain.setValueAtTime(gain.gain.value, t);
         gain.gain.linearRampToValueAtTime(0, t + 0.03);
         src.stop(t + 0.04);
+        setTimeout(() => { src.disconnect(); gain.disconnect(); }, 50);
       } catch {
         /* already stopped */
       }

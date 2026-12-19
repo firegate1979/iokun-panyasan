@@ -9,7 +9,7 @@ import { CAST, voiceCredits, voiceOf } from './cast';
 import { BAA_HOLD, cues, pickFresh, resetPicks, type Step } from './lines';
 import { CALLEES, GROUND, SCRIPT } from './script';
 import { EFFECT_LEAD, gapBetween } from './timing';
-import { plan } from './voice';
+import { plan, VoicePlayer } from './voice';
 import { voiceManifest } from './voiceManifest';
 
 const dir = join(__dirname, '../../public/voices');
@@ -30,7 +30,7 @@ function everyCue(): Step[][] {
     for (const id of [...chibiIds, 'robot', 'airship', 'photo'] as const) out.push(cues.greet(id));
   }
   out.push(cues.wordIntro(), cues.peekIntro(true), cues.inai(), cues.butterfly(), cues.gachaTurn(), cues.gachaOpen());
-  out.push(cues.sunset(), cues.tuckIn(), cues.allAsleep(), cues.nextUp('bath'), cues.nextUp('meal'), cues.nextUp('bed'));
+  out.push(cues.sunset(), cues.closing(), cues.napMorning(), cues.tuckIn(), cues.allAsleep(), cues.nextUp('bath'), cues.nextUp('meal'), cues.nextUp('bed'));
   for (const p of [...PRIZES, { type: 'parade' } as const]) out.push(cues.prize(p));
   for (const w of WORDS) for (const v of WORDS.slice(0, 3)) out.push(cues.teach(v.id, w.id));
   return out;
@@ -187,5 +187,39 @@ describe('voice pack (pre-recorded, 44.1 kHz / 96 kbps MP3)', () => {
   it('every callee has where / goodnight lines', () => {
     for (const c of CALLEES) for (const k of ['where1', 'where2', 'goodnight']) expect(ids.has(`${k}.${c}`), `${k}.${c}`).toBe(true);
     expect(Object.keys(CHIBI)).toHaveLength(10);
+  });
+});
+
+describe('voice memory limits', () => {
+  const ids = Object.keys(voiceManifest).slice(0, 5);
+  const flush = () => new Promise(resolve => setTimeout(resolve, 0));
+
+  it('evicts compressed audio in least-recently-used order at 4 MiB', async () => {
+    let fetches = 0;
+    const player = new VoicePlayer(async () => { fetches++; return new ArrayBuffer(1024 ** 2); });
+    player.prefetch(ids.slice(0, 4));
+    await flush();
+    player.prefetch([ids[0], ids[4], ids[0]]);
+    await flush();
+    expect(fetches).toBe(5);
+    player.prefetch([ids[1]]);
+    await flush();
+    expect(fetches).toBe(6);
+  });
+
+  it('evicts decoded audio at 16 MiB while retaining its compressed file', async () => {
+    let fetches = 0;
+    let decodes = 0;
+    const player = new VoicePlayer(async () => { fetches++; return new ArrayBuffer(16); });
+    const ctx = { decodeAudioData: async () => {
+      decodes++;
+      return { length: 1024 ** 2, numberOfChannels: 1, duration: 1, getChannelData: () => new Float32Array([0]) };
+    } } as unknown as BaseAudioContext;
+    player.prefetch(ids, ctx);
+    await flush();
+    player.prefetch([ids[4], ids[0]], ctx);
+    await flush();
+    expect(fetches).toBe(5);
+    expect(decodes).toBe(6);
   });
 });

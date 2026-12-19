@@ -1,7 +1,7 @@
 // Big toddler button: squishes the moment a finger lands, confirms on release
 // inside the button (the click). On iPhone it is a native switch control so
 // each confirmed press gives a light haptic tick.
-import { useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { sound } from '../audio/sound';
 import { guard } from '../input/guard';
 
@@ -70,6 +70,7 @@ export function HoldButton({ children, onDone, label, ms, className = '', ...dat
   const [p, setP] = useState(0);
   const timer = useRef<number | undefined>(undefined);
   const start = useRef(0);
+  useEffect(() => () => { if (timer.current) cancelAnimationFrame(timer.current); }, []);
   const stop = () => {
     if (timer.current) cancelAnimationFrame(timer.current);
     timer.current = undefined;
@@ -77,7 +78,7 @@ export function HoldButton({ children, onDone, label, ms, className = '', ...dat
   };
   const tick = () => {
     // a second finger or a palm cancels the hold
-    if (guard.held) return stop();
+    if (guard.held || document.hidden) return stop();
     const v = Math.min(1, (performance.now() - start.current) / ms);
     setP(v);
     if (v >= 1) {
@@ -97,7 +98,16 @@ export function HoldButton({ children, onDone, label, ms, className = '', ...dat
         timer.current = requestAnimationFrame(tick);
       }}
       onPointerUp={stop} onPointerCancel={stop}
-      onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onDone(); } }}
+      onKeyDown={(e) => {
+        if (e.key !== 'Enter' && e.key !== ' ') return;
+        e.preventDefault();
+        if (e.repeat || timer.current) return;
+        sound.unlock();
+        start.current = performance.now();
+        timer.current = requestAnimationFrame(tick);
+      }}
+      onKeyUp={(e) => { if (e.key === 'Enter' || e.key === ' ') stop(); }}
+      onBlur={stop}
       onContextMenu={(e) => e.preventDefault()}>
       <span className="hold-ring" aria-hidden="true" />
       {children}

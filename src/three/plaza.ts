@@ -73,6 +73,12 @@ export class Plaza {
   private puffs: THREE.Mesh[] = [];
   private clouds: THREE.Group[] = [];
   private moon: THREE.Group;
+  private daybed: THREE.Group;
+  private quilt: THREE.Mesh;
+  private shutter: THREE.Group;
+  private shutterMat: THREE.MeshPhysicalMaterial;
+  private shutterGoal = 2.05;
+  private napper?: Actor;
   private stars: THREE.Mesh[] = [];
   private actors: Actor[] = [];
   private bench = new Map<string, Actor>(); // built rigs not currently in the plaza
@@ -107,7 +113,21 @@ export class Plaza {
     this.sun.position.set(5, 10, 7);
     this.scene.add(this.hemi, this.sun);
     this.winMat = this.kit.gloss(0xbfe6ff, 0x000000) as THREE.MeshPhysicalMaterial;
+    this.shutterMat = this.kit.gloss(0xb8845f, 0x000000) as THREE.MeshPhysicalMaterial;
+    this.shutter = this.buildShutter();
+    this.setShutter(false, false, true);
     this.moon = this.buildStage();
+    this.daybed = group(this.scene, [-2.23, 0, 2.0]);
+    const k = this.kit;
+    const pine = k.toon(0xd57e53);
+    k.part(this.daybed, 'rb', pine, [1.9, .34, 1.28], [0, .28, 0]);
+    k.part(this.daybed, 'rb', pine, [.23, .92, 1.37], [-.89, .47, 0]);
+    k.part(this.daybed, 'rb', k.toon(0xfff0c8), [1.68, .22, 1.13], [.06, .48, 0]);
+    k.part(this.daybed, 'rb', k.toon(0xffefd9), [.51, .25, .85], [-.52, .63, 0]);
+    this.quilt = k.part(this.daybed, 'rb', k.gloss(0xf58aac), [1.1, .28, 1.18], [.34, .56, .04]);
+    for (const x of [-.72, .72])
+      for (const z of [-.46, .46])
+        k.part(this.daybed, 's', pine, [.15, .24, .15], [x, .13, z]);
     const ship = this.make('airship');
     ship.state = 'walk';
     this.scene.add(ship.root);
@@ -115,6 +135,60 @@ export class Plaza {
     canvas.addEventListener('pointerdown', this.onDown);
     canvas.addEventListener('click', this.onClick);
     this.raf = requestAnimationFrame(this.frame);
+  }
+
+  private buildShutter() {
+    const g = group(this.scene, [0, this.shutterGoal, -4.33]);
+    for (let i = 0; i < 8; i++) {
+      this.kit.part(g, 'rb', this.shutterMat, [1.36, .2, .16], [0, i * .21, 0]);
+    }
+    const housing = group(this.scene, [0, 1.85, -4.23]);
+    this.kit.part(housing, 'rb', this.shutterMat, [1.54, .31, .32], [0, 0, 0]);
+    return g;
+  }
+
+  setShutter(inviting: boolean, closed = false, restore = false) {
+    this.shutterMat.emissive.set(inviting ? 0xffba45 : 0x000000);
+    this.shutterMat.emissiveIntensity = inviting ? .85 : 0;
+    this.shutterGoal = closed ? .13 : 1.83;
+    if (restore) this.shutter.position.y = this.shutterGoal;
+  }
+
+  objectPosition(which: 'daybed' | 'shutter'): [number, number] {
+    const point = which === 'daybed' ? this.daybed.position.clone().setY(.65) : new THREE.Vector3(0, 1.2, -4.23);
+    return this.project(point);
+  }
+
+  startNap() {
+    const actor = this.ground().find(a => a.id !== 'photo' && (a.state === 'idle' || a.state === 'walk'));
+    if (!actor) return;
+    this.napper = actor;
+    actor.state = 'bed';
+    actor.tx = this.daybed.position.x;
+    actor.tz = this.daybed.position.z + .14;
+  }
+
+  patNap() {
+    const a = this.napper;
+    if (!a) return undefined;
+    if (a.state !== 'asleep') {
+      a.x = a.tx;
+      a.z = a.tz;
+      a.y = a.vy = 0;
+      this.tuck(a, true);
+    }
+    this.quilt.scale.y = .21;
+    return a.id;
+  }
+
+  endNap() {
+    const a = this.napper;
+    if (!a) return;
+    this.napper = undefined;
+    this.clearSleepSprite(a);
+    if (a.blanket) a.blanket.visible = false;
+    this.setEyes(a, 1);
+    a.state = 'idle';
   }
 
   // ---------------------------------------------------------------- stage
@@ -393,6 +467,7 @@ export class Plaza {
 
   /** Bedtime: a few friends stay to be tucked in, the rest go home through the door. */
   startBedtime(maxSleepers = 4): string[] {
+    this.endNap();
     this.bedtime = true;
     const cast = this.ground();
     const friends = cast.filter((a) => a.id !== 'photo' && a.state !== 'home').sort((a, b) => Number(!!b.fresh) - Number(!!a.fresh));
@@ -414,12 +489,11 @@ export class Plaza {
   }
 
   wake() {
+    this.endNap();
     this.bedtime = false;
+    this.setShutter(false);
     for (const a of [...this.actors]) {
-      if (a.zzz) {
-        a.root.remove(a.zzz);
-        a.zzz = undefined;
-      }
+      this.clearSleepSprite(a);
       if (a.blanket) a.blanket.visible = false;
       if (!a.fly) a.state = 'idle';
       this.setEyes(a, 1);
@@ -437,6 +511,13 @@ export class Plaza {
       this.tuck(a, true);
     }
     for (const a of [...this.actors]) if (a.state === 'home') this.leave(a);
+  }
+
+  private clearSleepSprite(a: Actor) {
+    if (!a.zzz) return;
+    a.root.remove(a.zzz);
+    a.zzz.material.dispose();
+    a.zzz = undefined;
   }
 
   private tuck(a: Actor, silent = false) {
@@ -537,6 +618,8 @@ export class Plaza {
     this.cam.lookAt(target);
     this.cam.setViewOffset(ew, eh, 0, 0, w, h);
     this.cam.updateProjectionMatrix();
+    // Object buttons are projected during layout, before the first render updates the camera.
+    this.cam.updateMatrixWorld();
   }
 
   setActive(on: boolean) {
@@ -551,7 +634,7 @@ export class Plaza {
       this.last = now;
       return;
     }
-    const dt = Math.min(0.05, (now - (this.last || now)) / 1000);
+    const dt = Math.max(0, Math.min(0.05, (now - (this.last || now)) / 1000));
     this.last = now;
     this.update(dt, now / 1000);
     this.renderer.render(this.scene, this.cam);
@@ -564,6 +647,9 @@ export class Plaza {
   };
 
   private update(dt: number, t: number) {
+    this.shutter.position.y = THREE.MathUtils.damp(this.shutter.position.y, this.shutterGoal, 5, dt);
+    for (const slat of this.shutter.children) slat.visible = this.shutter.position.y + slat.position.y < 1.85;
+    this.quilt.scale.y = THREE.MathUtils.damp(this.quilt.scale.y, .28, 5, dt);
     const slow = this.reduced ? 0.6 : 1;
     const night = this.phase === 'night';
     for (let i = 0; i < this.actors.length; i++) {
@@ -802,6 +888,7 @@ export class Plaza {
       fps: this.fps,
       phase: this.phase,
       bedtime: this.bedtime,
+      shutterClosed: this.shutter.position.y < .24,
       names: this.actors.filter((a) => a.state !== 'gone').map((a) => a.name),
       ids: this.actors.filter((a) => a.state !== 'gone').map((a) => a.id),
       photos: this.photos.size,
@@ -819,9 +906,13 @@ export class Plaza {
   screenOf(i: number): [number, number, string] | undefined {
     const a = this.actors[i];
     if (!a) return undefined;
-    const v = new THREE.Vector3(a.root.position.x, a.root.position.y + a.hitY, a.root.position.z).project(this.cam);
+    return [...this.project(new THREE.Vector3(a.root.position.x, a.root.position.y + a.hitY, a.root.position.z)), a.name];
+  }
+
+  private project(point: THREE.Vector3): [number, number] {
+    const v = point.project(this.cam);
     const r = this.canvas.getBoundingClientRect();
-    return [r.left + ((v.x + 1) / 2) * r.width, r.top + ((1 - v.y) / 2) * r.height, a.name];
+    return [r.left + ((v.x + 1) / 2) * r.width, r.top + ((1 - v.y) / 2) * r.height];
   }
 
   get count() {

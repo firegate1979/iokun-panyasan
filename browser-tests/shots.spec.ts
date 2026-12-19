@@ -2,12 +2,12 @@
 // of every child screen in every viewport.
 import { expect, test } from '@playwright/test';
 import { join } from 'node:path';
-import { boot, debug, jpegWithExif, openParent, roundsLeft, screen, seed, spoken, tapActor, tapUntil } from './helpers';
+import { boot, debug, hold, jpegWithExif, openParent, roundsLeft, screen, seed, spoken, tapActor, tapUntil } from './helpers';
 
 const SHOT_DIR = process.env.SHOT_DIR;
 const review = (name: string) => join('test-results', 'review', name);
 const save = (name: string) => (SHOT_DIR ? join(SHOT_DIR, name) : review(name));
-const crowded = () => seed((s) => ({ ...s, opened: 11, settings: { ...s.settings, crowd: 12, sessionsPerDay: 0 } }));
+const crowded = () => seed((s) => ({ ...s, opened: 11, settings: { ...s.settings, crowd: 12, timeLimit: 0 } }));
 
 test('3D plaza with the whole first wave', async ({ page }, info) => {
   const errors = await boot(page, crowded());
@@ -26,7 +26,7 @@ test('3D plaza with the whole first wave', async ({ page }, info) => {
 });
 
 test('pan douzo and kotoba screens', async ({ page }, info) => {
-  const errors = await boot(page, seed((s) => ({ ...s, settings: { ...s.settings, sessionsPerDay: 0, level: 2 } })));
+  const errors = await boot(page, seed((s) => ({ ...s, settings: { ...s.settings, timeLimit: 0, level: 2 } })));
   await page.getByTestId('go-feed').click();
   await page.waitForFunction(() => window.__iokun.spoken().some((x) => x.startsWith('feed.ask')));
   await page.waitForTimeout(3500);
@@ -64,6 +64,10 @@ test('capsule and おやすみ ねんね', async ({ page }, info) => {
   await page.screenshot({ path: review(`gacha-open-${info.project.name}.png`) });
   await expect.poll(() => screen(page), { timeout: 15000 }).toBe('plaza');
   await expect.poll(async () => (await debug(page)).names, { timeout: 15000 }).toContain('ちゅう');
+  await expect(page.getByTestId('go-word')).toBeEnabled();
+  await hold(page, '[data-testid=moon]', 1150);
+  await page.getByTestId('moon-confirm').click();
+  await page.getByTestId('shutter').click();
   await expect.poll(async () => (await debug(page)).beds.length, { timeout: 25000 }).toBeGreaterThan(0);
   await page.waitForTimeout(2500);
   // tuck in two friends, the others are still waiting
@@ -78,7 +82,7 @@ test('capsule and おやすみ ねんね', async ({ page }, info) => {
 });
 
 test('parent: photo slot, 3D photo stand and today record', async ({ page }, info) => {
-  const errors = await boot(page, seed((s) => ({ ...s, opened: 3, settings: { ...s.settings, sessionsPerDay: 0 },
+  const errors = await boot(page, seed((s) => ({ ...s, opened: 3, settings: { ...s.settings, timeLimit: 0 },
     today: { ...s.today, sessions: 2, plays: { word: 1, feed: 1, peek: 0 }, words: ['w_apple', 'w_dog', 'w_train', 'w_red'], counts: [1, 2, 2] } })));
   await openParent(page);
   await page.getByTestId('photo-input').setInputFiles({ name: 'toy.jpg', mimeType: 'image/jpeg', buffer: await jpegWithExif(page) });
@@ -116,7 +120,7 @@ async function noSideways(page: import('@playwright/test').Page, what: string) {
 test('v1.1 voices: every cue plays from real files, credits in the parent gate only', async ({ page }, info) => {
   const fetched: string[] = [];
   page.on('response', (r) => { if (r.url().includes('/voices/')) fetched.push(`${r.status()} ${r.url()}`); });
-  const errors = await boot(page, seed((s) => ({ ...s, opened: 11, settings: { ...s.settings, crowd: 12, sessionsPerDay: 0, level: 1 } })));
+  const errors = await boot(page, seed((s) => ({ ...s, opened: 11, settings: { ...s.settings, crowd: 12, timeLimit: 0, level: 1 } })));
   // first tap unlocks audio: welcome (いおくん、いらっしゃーい！ / いらっしゃーい！ ...)
   const g = (await debug(page)).grounded;
   await tapActor(page, g[0]);

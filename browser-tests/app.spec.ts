@@ -3,7 +3,7 @@ import {
   boot, debug, expectBigAndVisible, hold, jpegWithExif, openParent, roundsLeft, screen, seed, spoken, tapActor, tapUntil,
 } from './helpers';
 
-const unlimited = () => seed((s) => ({ ...s, settings: { ...s.settings, sessionsPerDay: 0 } }));
+const unlimited = () => seed((s) => ({ ...s, settings: { ...s.settings, timeLimit: 0 } }));
 
 test('@live 3D plaza: WebGL2 on the real GPU, friends walk, a tap makes them jump and answer', async ({ page }) => {
   const errors = await boot(page);
@@ -71,7 +71,11 @@ test('ことば session → capsule → new 3D friend → bedtime ritual → loc
   await tapUntil(page, '[data-testid=gacha-capsule]', async () => (await screen(page)) === 'plaza');
   // the capsule falls into the 3D plaza and ぺん pops out
   await expect.poll(async () => (await debug(page)).names, { timeout: 15000 }).toContain('ぺん');
-  // one capsule (default) = bedtime: sunset, night, friends wait to be tucked in
+  // A capsule leaves the plaza open. Bedtime is a separate confirmation and shutter.
+  await expect(page.getByTestId('go-word')).toBeEnabled();
+  await hold(page, '[data-testid=moon]', 1150);
+  await page.getByTestId('moon-confirm').click();
+  await page.getByTestId('shutter').click();
   await expect.poll(async () => (await debug(page)).phase, { timeout: 20000 }).toBe('night');
   await expect.poll(async () => (await debug(page)).beds.length, { timeout: 10000 }).toBeGreaterThan(0);
   await expect(page.getByTestId('moon')).toHaveCount(0);
@@ -86,6 +90,7 @@ test('ことば session → capsule → new 3D friend → bedtime ritual → loc
     }, { timeout: 15000, message: `tuck ${k + 1}/${total}: ${(await debug(page)).states.join(' | ')}` }).toBeLessThan(total - k);
   }
   await expect.poll(() => page.evaluate(() => window.__iokun.save().today.asleep), { timeout: 15000 }).toBe(true);
+  await expect(page.getByTestId('next-up')).toBeVisible({ timeout: 15000 });
   // after everyone sleeps, touches do nothing ("もっと！" cannot start)
   const said = (await spoken(page)).length;
   for (const i of (await debug(page)).grounded.slice(0, 2)) await tapActor(page, i);
@@ -243,6 +248,9 @@ test('the moon (press and hold) ends play from anywhere without losing anything'
   await page.waitForTimeout(600);
   expect(await screen(page)).toBe('peek');
   await hold(page, '[data-testid=moon]', 1300);
+  await page.getByTestId('moon-confirm').click();
+  await tapUntil(page, '[data-target=true]', async () => (await screen(page)) !== 'peek');
+  await page.getByTestId('shutter').click();
   await expect.poll(() => screen(page)).toBe('night');
   await expect.poll(async () => (await debug(page)).phase, { timeout: 15000 }).toBe('night');
   expect(errors).toEqual([]);

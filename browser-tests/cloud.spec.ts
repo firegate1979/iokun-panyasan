@@ -7,7 +7,7 @@ import { boot, openParent, roundsLeft, screen, seed, tapUntil } from './helpers'
 // the production CSP (connect-src) is exercised as built.
 const ORIGIN = 'https://mojikazu-family-woff.kichijoji-osaki-clinic.workers.dev';
 const SHOTS = process.env.CLOUD_SHOTS_DIR;
-const unlimited = () => seed((s) => ({ ...s, settings: { ...s.settings, sessionsPerDay: 0 } }));
+const unlimited = () => seed((s) => ({ ...s, settings: { ...s.settings, timeLimit: 0 } }));
 
 async function ipad(browser: Browser, cloud: ReturnType<typeof fakeCloud>, baseURL: string) {
   const ctx = await browser.newContext({ ...devices['iPad Mini landscape'], viewport: { width: 1024, height: 768 }, baseURL });

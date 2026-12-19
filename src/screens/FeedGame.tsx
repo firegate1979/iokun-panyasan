@@ -1,5 +1,6 @@
 // 🥐 パンを どうぞ (1・2・3): tap a bun, or pinch it and let go anywhere — it flies
 // to the mouth. The friend stops by itself when full: giving too many cannot happen.
+import { useIdleAssist } from './useIdleAssist';
 import { useEffect, useRef, useState } from 'react';
 import { calleeOf, cues } from '../audio/lines';
 import { sound } from '../audio/sound';
@@ -10,8 +11,8 @@ import { Friend, type FriendKey } from '../ui/Friend';
 import { anim, burst, speak } from '../ui/fx';
 import type { RoundResult } from './WordGame';
 
-export function FeedGame({ level, eater, first, onRound }: {
-  level: number; eater: FriendKey; first: boolean; onRound: (r: RoundResult) => void;
+export function FeedGame({ level, eater, first, assist, onRound }: {
+  level: number; eater: FriendKey; first: boolean; assist: boolean; onRound: (r: RoundResult) => void;
 }) {
   const [round] = useState(() => makeFeedRound(level));
   const play = useRef<FeedPlay>(startFeed(round));
@@ -73,7 +74,7 @@ export function FeedGame({ level, eater, first, onRound }: {
     await speak(cues.bite(who, res.count, true), 600, 'chomp');
     burst(face);
     await speak(cues.fed(who, res.leftover > 0), 2000, 'sparkle');
-    onRound({ firstTry: true, count: round.need });
+    onRound({ count: round.need });
   };
 
   // drag support: pinch a bun and release anywhere — it still flies to the mouth
@@ -121,6 +122,12 @@ export function FeedGame({ level, eater, first, onRound }: {
       },
     };
   };
+
+  useIdleAssist(assist, () => {
+    const i = Array.from({ length: round.plate }, (_, n) => n).find(n => !gone.includes(n));
+    const bun = root.current?.querySelector<HTMLElement>(`[data-bun="${i}"]`);
+    if (i !== undefined && bun) send(i, bun);
+  });
 
   return (
     <div className="game feed" ref={root} data-level={round.level} data-need={round.need}>

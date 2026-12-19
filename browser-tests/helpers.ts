@@ -2,7 +2,7 @@ import { expect, type Page } from '@playwright/test';
 import { freshSave, SAVE_KEY, type Save } from '../src/logic/save';
 
 export type Debug = {
-  webgl2: boolean; gpu: string; calls: number; triangles: number; fps: number; phase: string; bedtime: boolean;
+  webgl2: boolean; gpu: string; calls: number; triangles: number; fps: number; phase: string; bedtime: boolean; shutterClosed: boolean;
   names: string[]; ids: string[]; photos: number; decos: string[]; sleeping: number; waitingForBed: number;
   dropping: number; beds: number[]; grounded: number[]; states: string[];
 };

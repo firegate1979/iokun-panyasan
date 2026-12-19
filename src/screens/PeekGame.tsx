@@ -1,5 +1,6 @@
 // 🌿 いない いない ばあ・どこかな？ — the hiding moment is always shown; a wrong
 // bush gives a butterfly, then the friend's ears pop up. Always ends in "ばあ！".
+import { useIdleAssist } from './useIdleAssist';
 import { useEffect, useRef, useState } from 'react';
 import { BAA_HOLD, calleeOf, cues } from '../audio/lines';
 import { sound } from '../audio/sound';
@@ -11,8 +12,8 @@ import { anim, burst, speak, wait } from '../ui/fx';
 import { Tap } from '../ui/Tap';
 import type { RoundResult } from './WordGame';
 
-export function PeekGame({ level, friends, first, onRound }: {
-  level: number; friends: FriendKey[]; first: boolean; onRound: (r: RoundResult) => void;
+export function PeekGame({ level, friends, first, assist, onRound }: {
+  level: number; friends: FriendKey[]; first: boolean; assist: boolean; onRound: (r: RoundResult) => void;
 }) {
   const [round] = useState(() => makePeekRound(level, friends, Math.random));
   const [play, setPlayState] = useState<PeekPlay>(() => startPeek(round));
@@ -51,7 +52,7 @@ export function PeekGame({ level, friends, first, onRound }: {
     return () => { live = false; };
   }, [first, round.level, round.target, where]);
 
-  const touch = async (spot: number) => {
+  const touch = async (spot: number, assisted = false) => {
     if (busy.current) return;
     const [next, res] = touchSpot(playRef.current, spot);
     if (res.kind === 'ignored') return;
@@ -68,7 +69,7 @@ export function PeekGame({ level, friends, first, onRound }: {
       setShown((s) => [...s, spot]);
       burst(el);
       await speak(cues.baa(round.target), 1700, 'peek');
-      onRound({ firstTry: res.firstTry });
+      onRound({ firstTry: assisted || round.spots === 1 ? undefined : res.firstTry });
       return;
     }
     busy.current = true;
@@ -84,6 +85,8 @@ export function PeekGame({ level, friends, first, onRound }: {
     }
     busy.current = false;
   };
+
+  useIdleAssist(assist, () => void touch(round.targetSpot, true));
 
   const spots = Array.from({ length: round.spots }, (_, i) => i);
   return (

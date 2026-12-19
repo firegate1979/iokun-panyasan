@@ -75,7 +75,9 @@ export const cues = {
   prize: (p: Prize): Step[] => (p.type === 'friend' ? [`prize.${p.id}`, `${p.id}.greet1`] : p.type === 'deco' ? [`deco.${p.id}`] : ['gacha.parade']),
 
   // おやすみ
-  sunset: (): Step[] => ['night.sunset', 'night.closing'],
+  sunset: (): Step[] => ['night.sunset'],
+  closing: (): Step[] => ['night.closing'],
+  napMorning: (): Step[] => ['morning.hi'],
   tuckIn: (): Step[] => ['night.tuck'],
   goodnight: (friend: string, last: boolean): Step[] => {
     const c = calleeOf(friend);

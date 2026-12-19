@@ -8,7 +8,7 @@ import { allCastNames } from './characters';
 
 const KANJI = /[\u4E00-\u9FFF]/;
 const KATAKANA = /[\u30A1-\u30FA\u30FD-\u30FF]/;
-const childFiles = ['screens/WordGame.tsx', 'screens/FeedGame.tsx', 'screens/PeekGame.tsx', 'screens/Gacha.tsx', 'ui/Tap.tsx', 'ui/Friend.tsx', 'ui/art.tsx'];
+const childFiles = ['App.tsx', 'screens/WordGame.tsx', 'screens/FeedGame.tsx', 'screens/PeekGame.tsx', 'screens/Gacha.tsx', 'ui/Tap.tsx', 'ui/Friend.tsx', 'ui/art.tsx'];
 
 describe('child screens', () => {
   it('labels on child screens are hiragana or symbols only', () => {
@@ -17,6 +17,7 @@ describe('child screens', () => {
     for (const f of childFiles) {
       const src = readFileSync(join(__dirname, f), 'utf8');
       labels.push(...[...src.matchAll(/(?:label|aria-label)="([^"]+)"/g)].map((m) => m[1]));
+      expect(src, f).not.toMatch(/<a\b|href\s*=/);
       // JSX text nodes: child components render no words at all
       // JSX text nodes between tags (e.g. <b>text</b>); child components render no words at all
       const jsxText = [...src.matchAll(/<\/?[a-zA-Z][^<>]*>([^<>{}]*[\u3040-\u30FF\u4E00-\u9FFF][^<>{}]*)<\/?[a-zA-Z]/g)].map((m) => m[1].trim()).filter(Boolean);

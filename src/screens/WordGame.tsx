@@ -1,4 +1,5 @@
 // 🍎 ことばタッチ「どれかな？」 — no text, no buzzer, always ends in success.
+import { useIdleAssist } from './useIdleAssist';
 import { useEffect, useRef, useState } from 'react';
 import { cues } from '../audio/lines';
 import { sound } from '../audio/sound';
@@ -9,14 +10,14 @@ import { Friend } from '../ui/Friend';
 import { anim, burst, speak, wait } from '../ui/fx';
 import { Tap } from '../ui/Tap';
 
-export type RoundResult = { firstTry: boolean; words?: string[]; count?: number };
+export type RoundResult = { firstTry?: boolean; words?: string[]; count?: number };
 
 function Card({ w }: { w: Word }) {
   return w.cat === 'color' ? <Swatch color={w.pic} /> : <span className="emoji">{w.pic}</span>;
 }
 
-export function WordGame({ level, recent, first, onRound }: {
-  level: number; recent: readonly string[]; first: boolean; onRound: (r: RoundResult) => void;
+export function WordGame({ level, recent, first, assist, onRound }: {
+  level: number; recent: readonly string[]; first: boolean; assist: boolean; onRound: (r: RoundResult) => void;
 }) {
   const [round] = useState(() => makeWordRound(level, recent, Math.random));
   const [play, setPlayState] = useState<WordPlay>(() => startWord(round));
@@ -51,7 +52,7 @@ export function WordGame({ level, recent, first, onRound }: {
     void sound.say([round.target ? cues.askAgain(round.target.id) : cues.book()]);
   };
 
-  const touch = async (w: Word) => {
+  const touch = async (w: Word, assisted = false) => {
     if (busy.current) return;
     const [next, res] = touchWord(playRef.current, w.id);
     if (res.kind === 'ignored') return;
@@ -64,7 +65,7 @@ export function WordGame({ level, recent, first, onRound }: {
         busy.current = true;
         burst(el);
         await speak(cues.bookDone(w.id), 1600, 'sparkle');
-        onRound({ firstTry: true, words: next.touched });
+        onRound({ words: next.touched });
       } else void sound.say(cues.named(w.id), 'pop');
       return;
     }
@@ -73,7 +74,7 @@ export function WordGame({ level, recent, first, onRound }: {
       anim(el, 'win');
       burst(el);
       await speak(cues.correct(w.id), 1800, 'sparkle');
-      onRound({ firstTry: res.firstTry, words: [w.id] });
+      onRound({ firstTry: assisted ? undefined : res.firstTry, words: [w.id] });
       return;
     }
     // teach: name what was touched, then show where the asked word is
@@ -83,6 +84,11 @@ export function WordGame({ level, recent, first, onRound }: {
     await wait(100);
     busy.current = false;
   };
+
+  useIdleAssist(assist, () => {
+    const card = round.target ?? round.cards.find(w => !playRef.current.touched.includes(w.id));
+    if (card) void touch(card, true);
+  });
 
   const cols = round.cards.length >= 4 ? 'four' : round.cards.length === 3 ? 'three' : 'two';
   return (

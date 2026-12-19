@@ -39,8 +39,15 @@ export function toDoc(save: Save): IoDoc {
 }
 export function fromDoc(doc: IoDoc, local: Save, day = dayKey()): Save {
   const days = Object.values(doc.days).filter(d => d && typeof d.day === 'string').sort((a, b) => a.day < b.day ? -1 : 1);
-  const today = days.find(d => d.day === day) ?? emptyDay(day);
-  const history = days.filter(d => d.day < day && (d.sessions || d.words.length || d.counts.length || d.found)).slice(-14);
+  const today = { ...(days.find(d => d.day === day) ?? emptyDay(day)) };
+  const history = days.filter(d => d.day < day && (d.sessions || d.words.length || d.counts.length || d.found ||
+    d.rounds?.word || d.rounds?.feed || d.rounds?.peek)).slice(-14);
+  // v1 only carries a boolean. A new local grant cannot identify the generation
+  // of a remote lock, so it owns this device's bedtime for the rest of this day.
+  if (local.playTime.day === day) {
+    if (local.playTime.lockGen === local.playTime.wakes) today.asleep = true;
+    else if (local.playTime.wakes > 0) today.asleep = false;
+  }
   const merged = {...local, v: 1 as const, opened: doc.opened, zpd: doc.zpd, recentWords: doc.recentWords.slice(-30),
     settings: {...local.settings, ...doc.settings}, today, history, stats: doc.stats};
   return sanitizeSave(merged, day);
@@ -103,7 +110,7 @@ export function ioAdapter(hooks: {safe: () => boolean; applied: (save: Save) => 
     validate: (_s, d) => isDoc(d),
     manifest: d => ioManifest(d as unknown as IoDoc),
     cards(_s, d) {
-      const doc = d as unknown as IoDoc, today = dayKey(), y = new Date(); y.setDate(y.getDate() - 1);
+      const doc = d as unknown as IoDoc, today = dayKey(), y = new Date(Date.now() - 86_400_000);
       return [ioCard(doc, dayKey(y)), ioCard(doc, today)].filter(Boolean) as never;
     },
     view: (_s, d) => ioView(d as unknown as IoDoc),

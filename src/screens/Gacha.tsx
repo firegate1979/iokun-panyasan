@@ -1,5 +1,6 @@
 // 見える カプセル ガチャ: the prize is already visible in the window. One big
 // handle tap = one turn; the capsule rolls out; a tap opens it.
+import { useIdleAssist } from './useIdleAssist';
 import { useEffect, useRef, useState } from 'react';
 import { cues } from '../audio/lines';
 import type { Prize } from '../logic/gacha';
@@ -13,7 +14,7 @@ export function PrizeArt({ prize }: { prize: Prize }) {
   return <span className="emoji">🎉</span>;
 }
 
-export function Gacha({ prize, onOpened }: { prize: Prize; onOpened: () => void }) {
+export function Gacha({ prize, assist, onOpened }: { prize: Prize; assist: boolean; onOpened: () => void }) {
   const [stage, setStage] = useState<'ready' | 'turning' | 'out' | 'open'>('ready');
   const busy = useRef(true);
   const root = useRef<HTMLDivElement>(null);
@@ -45,6 +46,11 @@ export function Gacha({ prize, onOpened }: { prize: Prize; onOpened: () => void 
     await speak(cues.gachaOpen(), 1500, 'open');
     onOpened();
   };
+
+  useIdleAssist(assist, () => {
+    if (stage === 'ready') void turn();
+    if (stage === 'out') void open();
+  });
 
   useEffect(() => {
     if (stage === 'turning') anim(root.current?.querySelector('.dome') ?? null, 'shake');

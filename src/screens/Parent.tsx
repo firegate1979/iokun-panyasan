@@ -3,7 +3,8 @@ import { useMemo, useRef, useState, type ReactNode } from 'react';
 import { ENGINE_CREDITS, voiceCredits } from '../audio/cast';
 import { CATEGORY_LABEL, HOME_IDEA, wordById, WORDS } from '../logic/catalog';
 import { COUNT_WORDS } from '../logic/feed';
-import type { Crowd, NextUp, Save, SessionLimit, Settings } from '../logic/save';
+import type { Crowd, NextUp, Save, Settings } from '../logic/save';
+import { MINUTE, remainingMs, type TimeLimit } from '../logic/playTime';
 import type { LevelSetting } from '../logic/zpd';
 import { SLOT_COUNT } from '../photo/photoStore';
 
@@ -32,9 +33,9 @@ export function homeIdea(save: Save): string {
   return 'おさんぽ中に見つけたものを指さして、名前を言ってあげるだけで十分なことばあそびになります。';
 }
 
-export function Parent({ save, photos, onSettings, onWake, onClose, onAddPhoto, onRemovePhoto, onClearPhotos, photoError, cloud }: {
+export function Parent({ save, photos, onSettings, onWake, onExtra, onSleep, migrated, onClose, onAddPhoto, onRemovePhoto, onClearPhotos, photoError, cloud }: {
   save: Save; photos: PhotoSlot[]; cloud?: ReactNode;
-  onSettings: (s: Partial<Settings>) => void; onWake: () => void; onClose: () => void;
+  onSettings: (s: Partial<Settings>) => void; onWake: () => void; onExtra: () => void; onSleep: () => void; migrated: boolean; onClose: () => void;
   onAddPhoto: (file: File) => void; onRemovePhoto: (slot: number) => void; onClearPhotos: () => void; photoError?: string;
 }) {
   const s = save.settings;
@@ -44,7 +45,7 @@ export function Parent({ save, photos, onSettings, onWake, onClose, onAddPhoto, 
   const words = t.words.map((id) => wordById(id)).filter(Boolean);
   const counts = useMemo(() => [...new Set(t.counts)].sort(), [t.counts]);
   const label = s.nickname.trim() || 'いお';
-  const asleepOrDone = t.asleep || (s.sessionsPerDay !== 0 && t.sessions >= s.sessionsPerDay);
+  const minutesLeft = Math.ceil(remainingMs(save.playTime, s.timeLimit) / MINUTE);
 
   return (
     <div className="parent screen" data-adult="" role="dialog" aria-label="保護者メニュー" data-testid="parent">
@@ -56,13 +57,25 @@ export function Parent({ save, photos, onSettings, onWake, onClose, onAddPhoto, 
         <button type="button" className="p-close" onClick={onClose} data-testid="parent-close">とじる</button>
       </header>
 
+      <section className="p-card" aria-label="あそぶ時間" data-testid="parent-timer">
+        <h2>あそぶ時間</h2>
+        {migrated && <p className="chip" data-testid="timer-migration">カプセルの回数から、あそぶ時間の設定に変わりました。</p>}
+        <Choice<TimeLimit> name="time" value={s.timeLimit} options={[[10, '10ぷん'], [20, '20ぷん'], [30, '30ぷん'], [0, 'きめない']]} onChange={(v) => onSettings({ timeLimit: v })} />
+        <p className="mut sm">{t.asleep ? 'おやすみ中' : s.timeLimit ? `あと 約${minutesLeft}分` : '時間の上限なし'}。この端末で、子ども画面を表示している時間を数えます。</p>
+        <div className="p-actions">
+          <button type="button" className="p-main" onClick={onExtra} disabled={s.timeLimit === 0} data-testid="extra-time">＋5ふん</button>
+          <button type="button" className="p-sub" onClick={onSleep} disabled={t.asleep} data-testid="sleep-now">いますぐ おやすみ</button>
+          <button type="button" className="p-sub" onClick={onWake} data-testid="wake">おこす</button>
+        </div>
+      </section>
+
       <section className="p-card" aria-label="きょうの見守り">
         <h2>きょうの見守り</h2>
         <div className="p-stats">
           {(Object.keys(KIND_LABEL) as (keyof typeof KIND_LABEL)[]).map((k) => (
             <div key={k} className="p-stat"><b>{t.plays[k]}</b><span>{KIND_LABEL[k]}</span></div>
           ))}
-          <div className="p-stat"><b>{t.sessions}</b><span>カプセル</span></div>
+          <div className="p-stat"><b>{t.prizes ?? t.sessions}</b><span>カプセル</span></div>
         </div>
         <p className="p-row"><b>ふれたことば</b>{words.length ? words.map((w) => <span key={w!.id} className="chip">{w!.name}<small>{CATEGORY_LABEL[w!.cat]}</small></span>) : <span className="mut">まだありません</span>}</p>
         <p className="p-row"><b>かず</b>{counts.length ? counts.map((n) => <span key={n} className="chip">{COUNT_WORDS[n - 1]} どうぞ</span>) : <span className="mut">まだありません</span>}</p>
@@ -76,7 +89,6 @@ export function Parent({ save, photos, onSettings, onWake, onClose, onAddPhoto, 
             ))}</ul>
           </details>
         )}
-        {asleepOrDone && <button type="button" className="p-main" onClick={onWake} data-testid="wake">あさにする（もう一度あそべるようにする）</button>}
       </section>
 
       {cloud}
@@ -126,10 +138,6 @@ export function Parent({ save, photos, onSettings, onWake, onClose, onAddPhoto, 
         </label>
         <div className="p-field">こえ<Choice name="voice" value={s.voice ? 1 : 0} options={[[1, 'ON'], [0, 'OFF']]} onChange={(v) => onSettings({ voice: v === 1 })} /></div>
         <div className="p-field">おんがく<Choice name="music" value={s.music ? 1 : 0} options={[[1, 'ON'], [0, 'OFF']]} onChange={(v) => onSettings({ music: v === 1 })} /></div>
-        <div className="p-field">1回のおやすみまでのカプセル数
-          <Choice<SessionLimit> name="sessions" value={s.sessionsPerDay} options={[[1, '1回'], [2, '2回'], [3, '3回'], [5, '5回'], [0, '制限なし']]} onChange={(v) => onSettings({ sessionsPerDay: v })} />
-          <small className="mut">1回 = あそび4問（約2〜3分）＋カプセル1個。既定は1回です。</small>
-        </div>
         <div className="p-field">ひろばのにぎやかさ
           <Choice<Crowd> name="crowd" value={s.crowd} options={[[4, '4体'], [8, '8体'], [12, '12体']]} onChange={(v) => onSettings({ crowd: v })} />
         </div>
