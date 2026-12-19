@@ -61,6 +61,10 @@ export default defineConfig({
       // App shell + every voice clip, so it works offline from the first launch.
       // Photo slots are never URLs: they stay in IndexedDB and are not cached here.
       globPatterns: ['**/*.{js,css,html,svg,png,webmanifest,mp3}'],
+      // The filesystem can enumerate the same assets in a different order on CI.
+      manifestTransforms: [async (entries) => ({
+        manifest: entries.sort((a, b) => (a.url < b.url ? -1 : a.url > b.url ? 1 : 0)),
+      })],
       runtimeCaching: [],
     },
   })],
