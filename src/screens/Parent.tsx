@@ -1,5 +1,5 @@
 // 保護者ゲートの奥: 見守り記録・なかま写真スロット・設定。大人向け画面（漢字可）。
-import { useMemo, useRef, useState } from 'react';
+import { useMemo, useRef, useState, type ReactNode } from 'react';
 import { ENGINE_CREDITS, voiceCredits } from '../audio/cast';
 import { CATEGORY_LABEL, HOME_IDEA, wordById, WORDS } from '../logic/catalog';
 import { COUNT_WORDS } from '../logic/feed';
@@ -32,8 +32,8 @@ export function homeIdea(save: Save): string {
   return 'おさんぽ中に見つけたものを指さして、名前を言ってあげるだけで十分なことばあそびになります。';
 }
 
-export function Parent({ save, photos, onSettings, onWake, onClose, onAddPhoto, onRemovePhoto, onClearPhotos, photoError }: {
-  save: Save; photos: PhotoSlot[];
+export function Parent({ save, photos, onSettings, onWake, onClose, onAddPhoto, onRemovePhoto, onClearPhotos, photoError, cloud }: {
+  save: Save; photos: PhotoSlot[]; cloud?: ReactNode;
   onSettings: (s: Partial<Settings>) => void; onWake: () => void; onClose: () => void;
   onAddPhoto: (file: File) => void; onRemovePhoto: (slot: number) => void; onClearPhotos: () => void; photoError?: string;
 }) {
@@ -68,7 +68,7 @@ export function Parent({ save, photos, onSettings, onWake, onClose, onAddPhoto, 
         <p className="p-row"><b>かず</b>{counts.length ? counts.map((n) => <span key={n} className="chip">{COUNT_WORDS[n - 1]} どうぞ</span>) : <span className="mut">まだありません</span>}</p>
         <p className="p-row"><b>みつけた</b><span className="chip">{t.found} かい</span></p>
         <div className="p-idea"><b>おうちで試すこと</b><p data-testid="home-idea">{homeIdea(save)}</p></div>
-        <p className="mut sm">点数・正答率・ランキング・発達の判定は記録しません。記録はこの端末の中だけにあります。</p>
+        <p className="mut sm">点数・正答率・ランキング・発達の判定は記録しません。記録はこの端末に保存し、保護者が家族クラウドにログインした場合だけ、進み具合（回数・ことばの種類）を家族専用サーバーへ送ります。写真は送りません。</p>
         {save.history.length > 0 && (
           <details className="p-hist"><summary>これまで（{save.history.length}日）</summary>
             <ul>{[...save.history].reverse().map((d) => (
@@ -79,12 +79,14 @@ export function Parent({ save, photos, onSettings, onWake, onClose, onAddPhoto, 
         {asleepOrDone && <button type="button" className="p-main" onClick={onWake} data-testid="wake">あさにする（もう一度あそべるようにする）</button>}
       </section>
 
+      {cloud}
+
       <section className="p-card" aria-label="なかま写真スロット" data-testid="photo-slots">
         <h2>なかま写真スロット（{photos.length}/{SLOT_COUNT}）</h2>
         <p className="sm">ご家庭で撮った写真や、自作のイラストを登録すると、ひろばに「写真スタンド」として登場し、あそびの丸いバッジにもなります。</p>
         <ul className="sm p-notes">
           <li>写真は正方形に切り抜いて縮小・再保存し、位置情報などの付帯情報（EXIF）を消してから、この端末の IndexedDB にだけ保存します。</li>
-          <li>外部への送信・同期・バックアップ書き出しはしません。端末を替えたら登録し直してください。</li>
+          <li>写真は外部への送信・家族クラウドへの同期・バックアップ書き出しを一切しません。端末を替えたら、その端末で登録し直してください。</li>
           <li>画面の写真やスクリーンショットを SNS などに載せると家庭内の利用を超えてしまうので、控えてください。使ってよいか迷う素材は登録しないでください。</li>
         </ul>
         <div className="slots">

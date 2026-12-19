@@ -5,7 +5,7 @@ import { STARTERS, type CastId } from './characters';
 import { decosUnlocked, friendsUnlocked, prizeAt, type Prize } from './logic/gacha';
 import {
   bedtimeDue, canPlay, dayKey, finishSession, loadSave, noteCount, noteFound, noteWord, openCapsule,
-  recordOutcome, rollDay, ROUNDS_PER_SESSION, sessionsLeft, sleep, storeSave, wake, type Save, type Settings,
+  noteRound, recordOutcome, rollDay, ROUNDS_PER_SESSION, sessionsLeft, sleep, storeSave, wake, type Save, type Settings,
 } from './logic/save';
 import { effectiveLevel, type GameKind } from './logic/zpd';
 import { processPhoto } from './photo/process';
@@ -19,6 +19,8 @@ import { Plaza, type Phase } from './three/plaza';
 import { Bun, HouseIcon, Moon, PeekIcon, WordCardIcon } from './ui/art';
 import { speak, wait } from './ui/fx';
 import { HoldButton, Tap } from './ui/Tap';
+import { bindIoCloud, ioCloud } from './cloud/ioCloud';
+import { CloudLoading, CloudPanel } from './cloud/ui';
 
 type Screen = 'plaza' | GameKind | 'gacha' | 'night';
 type NightStage = 'sunset' | 'tuck' | 'asleep';
@@ -48,6 +50,7 @@ export default function App() {
     saveRef.current = next;
     storeSave(next);
     setSaveState(next);
+    ioCloud.committed('io'); // push after every finished round / capsule / bedtime
   }, []);
 
   const [screen, setScreenState] = useState<Screen>(() => (save.today.asleep ? 'night' : 'plaza'));
@@ -188,6 +191,44 @@ export default function App() {
     plaza.current?.setActive(on);
   }, [screen]);
 
+  // ---------------------------------------------------------------- family cloud
+  // Opening the app (and coming back to it) pulls the latest progress from the
+  // cloud first, so another iPad's play continues here. Remote changes are only
+  // applied on the plaza or at night, never in the middle of a round.
+  const [cloudLoading, setCloudLoading] = useState(false);
+  useEffect(() => {
+    bindIoCloud({
+      safe: () => screenRef.current === 'plaza' || screenRef.current === 'night',
+      applied: (next) => {
+        saveRef.current = next;
+        setSaveState(next);
+        setShownOpened(next.opened);
+        setGachaPrize(prizeAt(next.opened));
+        plaza.current?.setRoster([...STARTERS, ...friendsUnlocked(next.opened)], next.settings.crowd);
+        plaza.current?.setDecorations(decosUnlocked(next.opened));
+        if (next.today.asleep && screenRef.current === 'plaza') {
+          setScreen('night'); setNight('asleep'); setSky('night');
+          plaza.current?.setPhase('night'); plaza.current?.startBedtime(4); plaza.current?.sleepAll();
+        }
+      },
+    });
+    let live = true;
+    void ioCloud.status().then((st) => {
+      if (!live || st.device !== 'active') return;
+      setCloudLoading(true);
+      // shown 0.3–1.5 s: long enough not to flicker, never longer than the budget
+      const shown = new Promise((r) => setTimeout(r, 300));
+      void Promise.all([ioCloud.syncBeforeStart('io', 1500).catch(() => undefined), shown])
+        .finally(() => { if (live) setCloudLoading(false); });
+    });
+    const stop = ioCloud.listen();
+    return () => { live = false; stop(); };
+  }, []);
+  // Every return to the plaza (after a round + capsule, or closing the parent
+  // screen) pushes this device's play and picks up a deferred remote change.
+  const home = screen === 'plaza' && gate === 'none';
+  useEffect(() => { if (home) void ioCloud.syncAll('home'); }, [home]);
+
   // ---------------------------------------------------------------- sound + lifecycle
   useEffect(() => {
     sound.configure({ volume: save.settings.volume, voice: save.settings.voice, music: save.settings.music });
@@ -258,8 +299,9 @@ export default function App() {
   };
 
   const onRound = (kind: GameKind, r: RoundResult) => {
+    const played = level(kind);
     setSave((s) => {
-      let n = recordOutcome(s, kind, r.firstTry);
+      let n = noteRound(recordOutcome(s, kind, r.firstTry), kind, r.firstTry, played);
       for (const w of r.words ?? []) n = noteWord(n, w);
       if (r.count) n = noteCount(n, r.count);
       if (kind === 'peek') n = noteFound(n);
@@ -305,7 +347,7 @@ export default function App() {
 
   const inGame = screen === 'word' || screen === 'feed' || screen === 'peek';
   const left = sessionsLeft(save);
-  const playable = canPlay(save) && screen === 'plaza';
+  const playable = canPlay(save) && screen === 'plaza' && !cloudLoading;
 
   return (
     <div className={`app sky-${sky}${landscape ? ' landscape' : ' portrait'}`} style={{ ['--dock' as string]: `${dock}px` }} data-screen={screen}>
@@ -360,9 +402,11 @@ export default function App() {
         <svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="38" cy="50" r="18" fill="none" stroke="currentColor" strokeWidth="9" /><path d="M54 50 H88 M76 50 V64 M86 50 V60" stroke="currentColor" strokeWidth="9" strokeLinecap="round" /></svg>
       </HoldButton>
 
+      <CloudLoading show={cloudLoading} />
       {gate === 'math' && <MathGate onPass={() => setGate('parent')} onCancel={() => setGate('none')} />}
       {gate === 'parent' && (
         <Parent save={save} photos={photos} photoError={photoError}
+          cloud={<CloudPanel cloud={ioCloud} names={{ io: 'いおくん' }} />}
           onSettings={settings} onWake={wakeUp} onClose={() => setGate('none')}
           onAddPhoto={(f) => void addPhoto(f)}
           onRemovePhoto={(slot) => void photoStore.remove(slot).then(refreshPhotos)}

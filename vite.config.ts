@@ -3,15 +3,17 @@ import { defineConfig, type Plugin } from 'vitest/config';
 import { VitePWA } from 'vite-plugin-pwa';
 
 // Strict Content-Security-Policy for the built app: no third-party origins,
-// network only to this site (voice clips), images only from the site or from
+// network only to this site (voice clips) and the family cloud Worker (progress
+// sync after a parent logs in; never photos), images only from the site or from
 // in-memory blobs (device-only photo slots).
+export const FAMILY_WORKER_ORIGIN = 'https://mojikazu-family-woff.kichijoji-osaki-clinic.workers.dev';
 export const CSP = [
   "default-src 'self'",
   "script-src 'self'",
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' blob: data:",
   "media-src 'self' blob:",
-  "connect-src 'self'",
+  `connect-src 'self' ${FAMILY_WORKER_ORIGIN}`,
   "font-src 'self'",
   "worker-src 'self'",
   "manifest-src 'self'",

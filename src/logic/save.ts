@@ -26,7 +26,22 @@ export type DayLog = {
   words: string[];
   counts: number[];
   found: number;
+  /** v1.2 family report: rounds per play, capsules opened, first-try feeds by level, repeated word taps. */
+  rounds?: Record<GameKind, number>;
+  prizes?: number;
+  ff?: Record<string, number>;
+  rep?: number;
 };
+
+/** v1.2 cumulative counts for the parents' view (numbers and fixed word IDs only). */
+export type Stats = {
+  words: Record<string, number>;
+  feed: Record<'1' | '2' | '3' | '4', number>;
+  kinds: Record<GameKind, number>;
+  rounds: number;
+  repeats: number;
+};
+export const emptyStats = (): Stats => ({ words: {}, feed: { 1: 0, 2: 0, 3: 0, 4: 0 }, kinds: { word: 0, feed: 0, peek: 0 }, rounds: 0, repeats: 0 });
 
 export type Save = {
   v: 1;
@@ -36,6 +51,7 @@ export type Save = {
   recentWords: string[];
   today: DayLog;
   history: DayLog[];
+  stats?: Stats;
 };
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -99,7 +115,22 @@ export const sleep = (save: Save): Save => ({ ...save, today: { ...save.today, a
 export const wake = (save: Save): Save => ({ ...save, today: { ...save.today, asleep: false, sessions: 0 } });
 
 export function openCapsule(save: Save): Save {
-  return { ...save, opened: save.opened + 1 };
+  return { ...save, opened: save.opened + 1, today: { ...save.today, prizes: (save.today.prizes ?? 0) + 1 } };
+}
+
+/** One finished round (for the parents' view and the family report). */
+export function noteRound(save: Save, kind: GameKind, firstTry: boolean, level: number): Save {
+  const stats = save.stats ?? emptyStats();
+  const rounds = { word: 0, feed: 0, peek: 0, ...save.today.rounds };
+  rounds[kind] += 1;
+  const today: DayLog = { ...save.today, rounds };
+  const next: Stats = { ...stats, kinds: { ...stats.kinds, [kind]: stats.kinds[kind] + 1 }, rounds: stats.rounds + 1 };
+  if (kind === 'feed' && level >= 1 && level <= 4) {
+    const k = String(level) as keyof Stats['feed'];
+    next.feed = { ...stats.feed, [k]: stats.feed[k] + 1 };
+    if (firstTry) today.ff = { ...save.today.ff, [k]: (save.today.ff?.[k] ?? 0) + 1 };
+  }
+  return { ...save, today, stats: next };
 }
 
 export function recordOutcome(save: Save, kind: GameKind, firstTry: boolean): Save {
@@ -109,8 +140,14 @@ export function recordOutcome(save: Save, kind: GameKind, firstTry: boolean): Sa
 
 export function noteWord(save: Save, id: string): Save {
   const words = save.today.words.includes(id) ? save.today.words : [...save.today.words, id];
+  const repeat = save.recentWords[save.recentWords.length - 1] === id ? 1 : 0;
   const recentWords = [...save.recentWords.filter((w) => w !== id), id].slice(-30);
-  return { ...save, recentWords, today: { ...save.today, words } };
+  const stats = save.stats ?? emptyStats();
+  return {
+    ...save, recentWords,
+    today: { ...save.today, words, ...(repeat ? { rep: (save.today.rep ?? 0) + 1 } : {}) },
+    stats: { ...stats, words: { ...stats.words, [id]: (stats.words[id] ?? 0) + 1 }, repeats: stats.repeats + repeat },
+  };
 }
 
 export function noteCount(save: Save, n: number): Save {
@@ -122,6 +159,7 @@ export function noteFound(save: Save): Save {
 }
 
 const KEY = 'iokun-panyasan-v1';
+export { sanitize as sanitizeSave };
 
 function sanitize(raw: unknown, day: string): Save {
   const base = freshSave(day);
@@ -141,6 +179,7 @@ function sanitize(raw: unknown, day: string): Save {
     recentWords: Array.isArray(r.recentWords) ? r.recentWords.slice(-30) : [],
     today: r.today && typeof r.today.day === 'string' ? { ...emptyDay(r.today.day), ...r.today } : base.today,
     history: Array.isArray(r.history) ? r.history.slice(-14) : [],
+    ...(r.stats && typeof r.stats === 'object' ? { stats: { ...emptyStats(), ...r.stats } } : {}),
   }, day);
 }
 
