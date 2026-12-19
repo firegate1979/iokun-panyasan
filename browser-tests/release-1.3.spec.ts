@@ -16,6 +16,19 @@ async function claimCapsule(page: Page) {
   await tapUntil(page, '[data-testid=gacha-capsule]', async () => (await screen(page)) === 'plaza');
 }
 
+async function tuckAll(page: Page) {
+  const count = (await debug(page)).beds.length;
+  expect(count).toBeGreaterThan(0);
+  expect(count).toBeLessThanOrEqual(4);
+  for (let i = count; i > 0; i--) {
+    await expect.poll(async () => {
+      const beds = (await debug(page)).beds;
+      if (beds.length >= i) await tapActor(page, beds[0]);
+      return (await debug(page)).beds.length;
+    }, { timeout: 15000 }).toBeLessThan(i);
+  }
+}
+
 async function checkChildScreen(page: Page) {
   expect(await app(page).innerText()).not.toMatch(/[ぁ-ヿ一-龯A-Za-z0-9]/u);
   await expect(app(page).locator('a[href]')).toHaveCount(0);
@@ -41,8 +54,15 @@ test('three reward loops, reloads around a reward and repeatable daytime naps', 
   }
   console.log(info.project.name, gpu);
   for (let i = 1; i <= 3; i++) {
-    await page.getByTestId('go-word').click();
-    for (let r = 4; r >= 1; r--) await answerRound(page, r);
+    const [kind, target] = [
+      ['word', '.card[data-target]'],
+      ['feed', '.bun:not(.gone)'],
+      ['peek', '.hide-spot[data-target]'],
+    ][i - 1];
+    await page.getByTestId(`go-${kind}`).click();
+    for (let r = 4; r >= 1; r--) {
+      await tapUntil(page, target, async () => (await screen(page)) !== kind || (await roundsLeft(page)) < r);
+    }
     await expect(page.getByTestId('gacha')).toBeVisible();
     if (i === 1) {
       await page.reload();
@@ -138,16 +158,7 @@ test('JST timer, parent controls, sunset, final reward, shutter, tuck and wake',
   expect((await save(page)).today.asleep).toBe(true);
   await expect(app(page)).toHaveAttribute('data-closing', 'tuck');
   await expect.poll(async () => (await debug(page)).shutterClosed).toBe(true);
-  const count = (await debug(page)).beds.length;
-  expect(count).toBeGreaterThan(0);
-  expect(count).toBeLessThanOrEqual(4);
-  for (let i = count; i > 0; i--) {
-    await expect.poll(async () => {
-      const beds = (await debug(page)).beds;
-      if (beds.length >= i) await tapActor(page, beds[0]);
-      return (await debug(page)).beds.length;
-    }, { timeout: 15000 }).toBeLessThan(i);
-  }
+  await tuckAll(page);
   await expect(page.getByTestId('next-up')).toBeVisible();
   await expect(page.getByTestId('next-up').locator('.emoji')).toHaveText(['🛁', '🍚', '🪥', '🛏️']);
   await checkChildScreen(page);
@@ -189,4 +200,17 @@ test('moon confirmation expires, parent can lock, and closing survives reload', 
   await page.reload();
   await expect(app(page)).toHaveAttribute('data-closing', 'asleep');
   await expect(page.getByTestId('go-word')).toHaveCount(0);
+});
+
+
+test('manual bedtime shows the routine pictures with recorded sound enabled', async ({ page }) => {
+  const errors = await boot(page, seed(s => ({ ...s, settings: { ...s.settings, music: false } })));
+  await hold(page, '[data-testid=moon]', 1100);
+  await page.getByTestId('moon-confirm').click();
+  await page.getByTestId('shutter').click();
+  await expect(app(page)).toHaveAttribute('data-closing', 'tuck', { timeout: 17000 });
+  await tuckAll(page);
+  await expect(page.getByTestId('next-up').locator('.emoji')).toHaveText(['🛁', '🍚', '🪥', '🛏️']);
+  await expect.poll(() => page.evaluate(() => window.__iokun.voiceStarted())).toBeGreaterThan(0);
+  expect(errors).toEqual([]);
 });

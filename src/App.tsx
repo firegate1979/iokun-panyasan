@@ -63,7 +63,6 @@ export default function App() {
   const [round, setRound] = useState(0);
   const [sessionId, setSessionId] = useState(0);
   const [night, setNight] = useState<NightStage | null>(() => (save.today.asleep ? 'asleep' : null));
-  const [showNext, setShowNext] = useState(save.today.asleep);
   const [gate, setGateState] = useState<Gate>('none');
   const gateRef = useRef<Gate>('none');
   const setGate = (value: Gate) => { gateRef.current = value; setGateState(value); };
@@ -99,12 +98,13 @@ export default function App() {
     sound.setNap(false);
   }, []);
 
-  const finishNight = useCallback(async () => {
+  const finishNight = useCallback(async (lastFriend?: string) => {
     const run = nightRun.current;
     setNight('asleep');
+    if (lastFriend) await speak(cues.goodnight(lastFriend, true), 900, 'whoosh');
+    if (run !== nightRun.current) return;
     await speak(cues.allAsleep(), 1500, 'chime');
     if (run !== nightRun.current) return;
-    setShowNext(true);
     const next = saveRef.current.settings.nextUp;
     if (next !== 'none') await speak(cues.nextUp(next), 1200);
     if (run === nightRun.current) sound.setMusic('off');
@@ -120,7 +120,6 @@ export default function App() {
     setGate('none');
     setScreen('night');
     setNight('close');
-    setShowNext(false);
     setConfirmMoon(false);
     sound.setMusic('night');
     return true;
@@ -149,7 +148,6 @@ export default function App() {
     setAssist(false);
     setConfirmMoon(false);
     setClosing('open');
-    setShowNext(false);
     setNight(null);
     endNap();
     plaza.current?.wake();
@@ -192,11 +190,7 @@ export default function App() {
         tucked: (a, remaining) => {
           // ふわっ → おねえさん「こむぎ、おやすみー。とんとん。」→ こむぎ「むにゃむにゃ……」
           if (remaining > 0) void sound.say(cues.goodnight(a.id, false), 'whoosh');
-          else void (async () => {
-            const run = nightRun.current;
-            await speak(cues.goodnight(a.id, true), 900, 'whoosh');
-            if (run === nightRun.current) await finishNight();
-          })();
+          else void finishNight(a.id);
         },
       });
     } catch {
@@ -263,7 +257,7 @@ export default function App() {
         plaza.current?.setDecorations(decosUnlocked(next.opened));
         if (next.today.asleep && screenRef.current === 'plaza') {
           endNap();
-          setScreen('night'); setNight('asleep'); setShowNext(true);
+          setScreen('night'); setNight('asleep');
           plaza.current?.setShutter(false, true, true);
           plaza.current?.startBedtime(4); plaza.current?.sleepAll();
           sound.setMusic('off');
@@ -563,7 +557,7 @@ export default function App() {
         </Tap>
       )}
 
-      {screen === 'night' && night === 'asleep' && showNext && (
+      {screen === 'night' && night === 'asleep' && (
         <div className="next-up routine" aria-hidden="true" data-testid="next-up">
           {['🛁', '🍚', '🪥', '🛏️'].map((icon, i) => (
             <span key={icon} className={['bath', 'meal', 'none', 'bed'][i] === save.settings.nextUp && save.settings.nextUp !== 'none' ? 'emoji on' : 'emoji'}>{icon}</span>

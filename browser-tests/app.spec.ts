@@ -92,6 +92,7 @@ test('ことば session → capsule → new 3D friend → bedtime ritual → loc
   await expect.poll(() => page.evaluate(() => window.__iokun.save().today.asleep), { timeout: 15000 }).toBe(true);
   await expect(page.getByTestId('next-up')).toBeVisible({ timeout: 15000 });
   // after everyone sleeps, touches do nothing ("もっと！" cannot start)
+  await expect.poll(() => spoken(page), { timeout: 17000 }).toContain('night.all');
   const said = (await spoken(page)).length;
   for (const i of (await debug(page)).grounded.slice(0, 2)) await tapActor(page, i);
   await page.mouse.click(page.viewportSize()!.width / 2, page.viewportSize()!.height / 2);
