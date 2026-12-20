@@ -4,16 +4,74 @@ import { useIdleAssist } from './useIdleAssist';
 import { useEffect, useRef, useState } from 'react';
 import { calleeOf, cues } from '../audio/lines';
 import { sound } from '../audio/sound';
-import { give, makeFeedRound, startFeed, type FeedPlay } from '../logic/feed';
+import { give, makeFeedRound, startFeed, startSharing, shareBread, type FeedPlay } from '../logic/feed';
 import { guard } from '../input/guard';
 import type { Bread } from '../logic/journey';
 import { BreadArt } from './Journey';
 import { Bun, Plate } from '../ui/art';
 import { Friend, type FriendKey } from '../ui/Friend';
+import { Tap } from '../ui/Tap';
 import { anim, burst, speak } from '../ui/fx';
 import type { RoundResult } from './WordGame';
 
-export function FeedGame({ level, bread, eater, first, assist, onRound }: {
+type FeedProps = {
+  level: number; bread?: Bread; eater: FriendKey; first: boolean; assist: boolean; onRound: (r: RoundResult) => void;
+};
+
+export function FeedGame(props: FeedProps) {
+  return props.level === 4 ? <ShareFeed {...props} /> : <CountFeed {...props} />;
+}
+
+function ShareFeed({ bread, eater, assist, onRound }: FeedProps) {
+  const [share, setShare] = useState(startSharing);
+  const state = useRef(startSharing);
+  const alive = useRef(true);
+  const usedAssist = useRef(false);
+  const [friends] = useState<[FriendKey, FriendKey]>(() => [eater, eater === 'rabbit' ? 'bear' : 'rabbit']);
+  useEffect(() => {
+    alive.current = true;
+    void sound.say(['feed.share']);
+    return () => { alive.current = false; };
+  }, []);
+  const serve = async (seat: number, assisted = false) => {
+    const previous = state.current;
+    const next = shareBread(previous, seat);
+    if (next === previous) return;
+    state.current = next;
+    usedAssist.current ||= assisted;
+    setShare(next);
+    if (next.served.length === previous.served.length) {
+      void sound.say(['feed.share']);
+      return;
+    }
+    if (next.served.length === 2) {
+      await speak(['feed.share-done'], 1000, 'chomp');
+      if (alive.current) onRound({ count: 2, firstTry: usedAssist.current ? undefined : !next.helped });
+    } else {
+      void sound.say([assisted ? 'feed.share' : `${calleeOf(friends[seat])}.eat1`], 'chomp');
+    }
+  };
+  useIdleAssist(assist, () => void serve(state.current.served.includes(0) ? 1 : 0, true));
+  return <div className="game feed sharing" data-level={4} data-need={2} data-testid="sharing">
+    <div className="share-friends">
+      {friends.map((friend, seat) => {
+        const served = share.served.includes(seat);
+        return <Tap key={seat} className={`share-seat${share.helped && !served ? ' invite' : ''}`}
+          label={served ? 'ぱんを どうぞ したよ' : 'ひとつ どうぞ'} onTap={() => void serve(seat)}
+          data-testid={`share-seat-${seat}`} data-served={served}>
+          <Friend k={friend} size={132} className={served ? 'open' : 'bob'} />
+          <span className="share-plate"><Plate />{served && <Bun />}</span>
+        </Tap>;
+      })}
+    </div>
+    <div className="share-tray" aria-hidden="true">
+      <Plate />
+      <span>{Array.from({ length: 2 - share.served.length }, (_, i) => <BreadArt key={i} bread={bread} />)}</span>
+    </div>
+  </div>;
+}
+
+function CountFeed({ level, bread, eater, first, assist, onRound }: {
   level: number; bread?: Bread; eater: FriendKey; first: boolean; assist: boolean; onRound: (r: RoundResult) => void;
 }) {
   const [round] = useState(() => makeFeedRound(level));

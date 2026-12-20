@@ -66,6 +66,28 @@ io.done	bad6d02a5ae4	AivisSpeech 花音	1325133120	praise	いおくん、がん�
 io.open	14c2004e1b88	AivisSpeech 花音	1325133120	call	いおくん、あけてみて！	いーおくん、開けてみて！	
 io.night	60d5019ba848	AivisSpeech 花音	1325133120	lullaby	いおくんも、おやすみー。	いーおくんも、おやすみー。	
 io.bye	f9aba07feba7	AivisSpeech 花音	1325133120	lullaby	いおくん、また あそぼうね。おやすみー。	いーおくん、また遊ぼうね。おやすみー。	
+ride.camp	3e7aace1df5b	AivisSpeech 花音	1325133120	warm	くるりごう、しゅっぱつ。おほしさまの きゃんぷへ！	くるり号、出発。お星さまのキャンプへ！	
+ride.camp-arrive	a4621499d580	AivisSpeech 花音	1325133120	found	おほしさまの したに、ついたよ。	お星さまの下に、着いたよ。	
+night.train	abcff9f49a1b	AivisSpeech 花音	1325133120	lullaby	らんたんを ともして、おやすみごうで ねんねに いこう。	ランタンを灯して、おやすみ号でねんねに行こう。	
+camp.band	843c95fb7cd7	AivisSpeech 花音	1325133120	warm	いっしょに、おとを ならそう。ぽん！	一緒に、音を鳴らそう。ポン！	
+yard.fire	480bf4240499	AivisSpeech 花音	1325133120	warm	たきびが、ぱち ぱち。	焚き火が、ぱちぱち。	
+yard.lantern	dff0699959a4	AivisSpeech 花音	1325133120	warm	らんたん、ぽっと ひかったね。	ランタン、ぽっと光ったね。	
+yard.star	811377fc31ae	AivisSpeech 花音	1325133120	found	ながれぼし、きらーん。	流れ星、きらーん。	
+feed.share	5887227a933c	AivisSpeech 花音	1325133120	guide	ひとりに ひとつずつ、ぱんを どうぞ。	一人にひとつずつ、パンをどうぞ。	
+feed.share-done	37d0796e456a	AivisSpeech 花音	1325133120	praise	ひとつずつ、わけっこ できたね。	ひとつずつ、わけっこできたね。	
+gacha.celebration	d95f02e1752e	AivisSpeech 花音	1325133120	cheer	おいわいの ぱんを とどけよう！	お祝いのパンを届けよう！	
+phrase.eat.ask	1cf6448d1cd5	AivisSpeech 花音	1325133120	ask	たべてる こむぎ、どれかな？	食べてる こむぎ、どれかな？	
+phrase.eat.here	a071334f879b	AivisSpeech 花音	1325133120	teach	たべてる こむぎ、こっちだよ。	食べてる こむぎ、こっちだよ。	
+phrase.eat.done	cecb9ddeace4	AivisSpeech 花音	1325133120	praise	たべてる こむぎ、みつけたね！	食べてる こむぎ、見つけたね！	
+phrase.bread.ask	b955a9a714c5	AivisSpeech 花音	1325133120	ask	おおきい ぱん、どれかな？	大きい パン、どれかな？	
+phrase.bread.here	9a0d995f1ea8	AivisSpeech 花音	1325133120	teach	おおきい ぱん、こっちだよ。	大きい パン、こっちだよ。	
+phrase.bread.done	8b5664d75b77	AivisSpeech 花音	1325133120	praise	おおきい ぱん、みつけたね！	大きい パン、見つけたね！	
+phrase.apple.ask	2bc0a21d22a7	AivisSpeech 花音	1325133120	ask	おおきい りんご、どれかな？	大きい リンゴ、どれかな？	
+phrase.apple.here	ee7a791db230	AivisSpeech 花音	1325133120	teach	おおきい りんご、こっちだよ。	大きい リンゴ、こっちだよ。	
+phrase.apple.done	af8e5d3b652f	AivisSpeech 花音	1325133120	praise	おおきい りんご、みつけたね！	大きい リンゴ、見つけたね！	
+phrase.car.ask	35efa6de9f1f	AivisSpeech 花音	1325133120	ask	あかい くるま、どれかな？	赤い 車、どれかな？	
+phrase.car.here	43996cee9903	AivisSpeech 花音	1325133120	teach	あかい くるま、こっちだよ。	赤い 車、こっちだよ。	
+phrase.car.done	20a19cf6b6af	AivisSpeech 花音	1325133120	praise	あかい くるま、みつけたね！	赤い 車、見つけたね！	
 bake.knead	d53dd43b0689	AivisSpeech 花音	1325133120	guide	きじを、ぷにぷにしてみよう。	生地を、ぷにぷにしてみよう。	
 bake.top	8809fb17c732	AivisSpeech 花音	1325133120	guide	かたちと、すきな ぐを えらんでね。	形と、好きな具を選んでね。	
 bake.done	5cb4605b710a	AivisSpeech 花音	1325133120	cheer	ほかほか！ かごに いれて、とどけよう。	ほかほか！かごに入れて、届けよう。	
@@ -154,6 +176,36 @@ goodnight.deer	f0d15fe48798	AivisSpeech 花音	1325133120	lullaby	こはく、�
 where1.seal	9e3e2bf0e7e9	AivisSpeech 花音	1325133120	ask	しずくちゃん、どこかなー？	しずくちゃん、どこかなー？	
 where2.seal	9b398ef87808	AivisSpeech 花音	1325133120	ask	しずくちゃんは、どーこだ？	しずくちゃんは、どーこだ？	
 goodnight.seal	6c951b332fc4	AivisSpeech 花音	1325133120	lullaby	しずく、おやすみー。 とん とん。	しずく、おやすみー。とん、とん。	
+where1.redpanda	f3f1a981763e	AivisSpeech 花音	1325133120	ask	くるくるちゃん、どこかなー？	くるくるちゃん、どこかなー？	
+where2.redpanda	e51f9056ed3d	AivisSpeech 花音	1325133120	ask	くるくるちゃんは、どーこだ？	くるくるちゃんは、どーこだ？	
+goodnight.redpanda	89a4ad164e9c	AivisSpeech 花音	1325133120	lullaby	くるくる、おやすみー。 とん とん。	くるくる、おやすみー。とん、とん。	
+where1.mole	38aff1daba91	AivisSpeech 花音	1325133120	ask	ほりりちゃん、どこかなー？	ほりりちゃん、どこかなー？	
+where2.mole	5e032d227514	AivisSpeech 花音	1325133120	ask	ほりりちゃんは、どーこだ？	ほりりちゃんは、どーこだ？	
+goodnight.mole	6ecb0a466a85	AivisSpeech 花音	1325133120	lullaby	ほりり、おやすみー。 とん とん。	ほりり、おやすみー。とん、とん。	
+where1.dog	d7d1525de4fa	AivisSpeech 花音	1325133120	ask	れすきゅーちゃん、どこかなー？	れすきゅーちゃん、どこかなー？	
+where2.dog	b266ae46c08f	AivisSpeech 花音	1325133120	ask	れすきゅーちゃんは、どーこだ？	れすきゅーちゃんは、どーこだ？	
+goodnight.dog	4e7bf442a163	AivisSpeech 花音	1325133120	lullaby	れすきゅー、おやすみー。 とん とん。	れすきゅー、おやすみー。とん、とん。	
+where1.whale	ac20c77eb3b2	AivisSpeech 花音	1325133120	ask	ざぶんちゃん、どこかなー？	ざぶんちゃん、どこかなー？	
+where2.whale	6d723ecf25ea	AivisSpeech 花音	1325133120	ask	ざぶんちゃんは、どーこだ？	ざぶんちゃんは、どーこだ？	
+goodnight.whale	9560ba299e59	AivisSpeech 花音	1325133120	lullaby	ざぶん、おやすみー。 とん とん。	ざぶん、おやすみー。とん、とん。	
+where1.otter	dd561b3b9976	AivisSpeech 花音	1325133120	ask	ちゅるりちゃん、どこかなー？	ちゅるりちゃん、どこかなー？	
+where2.otter	37fa6abcdcd6	AivisSpeech 花音	1325133120	ask	ちゅるりちゃんは、どーこだ？	ちゅるりちゃんは、どーこだ？	
+goodnight.otter	3a0a09bb3d7e	AivisSpeech 花音	1325133120	lullaby	ちゅるり、おやすみー。 とん とん。	ちゅるり、おやすみー。とん、とん。	
+where1.bee	2b5c6fe84bfc	AivisSpeech 花音	1325133120	ask	ぶんぶんちゃん、どこかなー？	ぶんぶんちゃん、どこかなー？	
+where2.bee	969f568ffb5b	AivisSpeech 花音	1325133120	ask	ぶんぶんちゃんは、どーこだ？	ぶんぶんちゃんは、どーこだ？	
+goodnight.bee	5869b7186954	AivisSpeech 花音	1325133120	lullaby	ぶんぶん、おやすみー。 とん とん。	ぶんぶん、おやすみー。とん、とん。	
+where1.sparrow	75053a76f90a	AivisSpeech 花音	1325133120	ask	ちゅんちゃん、どこかなー？	ちゅんちゃん、どこかなー？	
+where2.sparrow	9737a7cd439f	AivisSpeech 花音	1325133120	ask	ちゅんちゃんは、どーこだ？	ちゅんちゃんは、どーこだ？	
+goodnight.sparrow	1be78b1131eb	AivisSpeech 花音	1325133120	lullaby	ちゅん、おやすみー。 とん とん。	ちゅん、おやすみー。とん、とん。	
+where1.bat	76b722ca8851	AivisSpeech 花音	1325133120	ask	きらりちゃん、どこかなー？	きらりちゃん、どこかなー？	
+where2.bat	b5440bbe8a10	AivisSpeech 花音	1325133120	ask	きらりちゃんは、どーこだ？	きらりちゃんは、どーこだ？	
+goodnight.bat	e8e78b8ee141	AivisSpeech 花音	1325133120	lullaby	きらり、おやすみー。 とん とん。	きらり、おやすみー。とん、とん。	
+where1.wolf	fb7bc2500018	AivisSpeech 花音	1325133120	ask	るなちゃん、どこかなー？	るなちゃん、どこかなー？	
+where2.wolf	9d54fc237238	AivisSpeech 花音	1325133120	ask	るなちゃんは、どーこだ？	るなちゃんは、どーこだ？	
+goodnight.wolf	b4f2c1c2baf1	AivisSpeech 花音	1325133120	lullaby	るな、おやすみー。 とん とん。	るな、おやすみー。とん、とん。	
+where1.goat	fa83bbe1d18c	AivisSpeech 花音	1325133120	ask	めえちゃん、どこかなー？	めえちゃん、どこかなー？	
+where2.goat	ef65be42dae7	AivisSpeech 花音	1325133120	ask	めえちゃんは、どーこだ？	めえちゃんは、どーこだ？	
+goodnight.goat	c397eadadfca	AivisSpeech 花音	1325133120	lullaby	めえ、おやすみー。 とん とん。	めえ、おやすみー。とん、とん。	
 where1.robot	61f36250b7e3	AivisSpeech 花音	1325133120	ask	ごとごと、どこかなー？	ごとごと、どこかなー？	
 where2.robot	c98076fcf0dc	AivisSpeech 花音	1325133120	ask	ごとごとは、どーこだ？	ごとごとは、どーこだ？	
 goodnight.robot	59be69a9f255	AivisSpeech 花音	1325133120	lullaby	ごとごと、おやすみー。 とん とん。	ごとごと、おやすみー。とん、とん。	
@@ -179,6 +231,14 @@ prize.owl	cd36f396b1ca	AivisSpeech 花音	1325133120	cheer	ぽん！ ほーが�
 prize.giraffe	07f9d0c894d3	AivisSpeech 花音	1325133120	cheer	ぽん！ のっぽが、ひろばに やってきた！	ポン！のっぽが、広場にやってきた！	
 prize.hippo	c814bbd7b3d8	AivisSpeech 花音	1325133120	cheer	ぽん！ ぽてが、ひろばに やってきた！	ポン！ぽてが、広場にやってきた！	
 prize.hedgehog	a37c7f2af579	AivisSpeech 花音	1325133120	cheer	ぽん！ ちくが、ひろばに やってきた！	ポン！ちくが、広場にやってきた！	
+prize.redpanda	55d38b147996	AivisSpeech 花音	1325133120	cheer	ぽん！ くるくるが、ひろばに やってきた！	ポン！くるくるが、広場にやってきた！	
+prize.mole	cf07e710d547	AivisSpeech 花音	1325133120	cheer	ぽん！ ほりりが、ひろばに やってきた！	ポン！ほりりが、広場にやってきた！	
+prize.dog	4f5c6448088f	AivisSpeech 花音	1325133120	cheer	ぽん！ れすきゅーが、ひろばに やってきた！	ポン！れすきゅーが、広場にやってきた！	
+prize.whale	4d58d30da659	AivisSpeech 花音	1325133120	cheer	ぽん！ ざぶんが、ひろばに やってきた！	ポン！ざぶんが、広場にやってきた！	
+prize.otter	fcbf82ce18bb	AivisSpeech 花音	1325133120	cheer	ぽん！ ちゅるりが、ひろばに やってきた！	ポン！ちゅるりが、広場にやってきた！	
+prize.bee	e2dd70514251	AivisSpeech 花音	1325133120	cheer	ぽん！ ぶんぶんが、ひろばに やってきた！	ポン！ぶんぶんが、広場にやってきた！	
+prize.sparrow	6d892813ee6d	AivisSpeech 花音	1325133120	cheer	ぽん！ ちゅんが、ひろばに やってきた！	ポン！ちゅんが、広場にやってきた！	
+prize.bat	182ce900e15e	AivisSpeech 花音	1325133120	cheer	ぽん！ きらりが、ひろばに やってきた！	ポン！きらりが、広場にやってきた！	
 deco.croissant	67625644645b	AivisSpeech 花音	1325133120	cheer	くろわっさんの、かざりが ついたよ！	クロワッサンの、飾りがついたよ！	
 deco.donut	ee0b606be062	AivisSpeech 花音	1325133120	cheer	どーなつの、かざりが ついたよ！	ドーナツの、飾りがついたよ！	
 deco.melonpan	eafb25d9a170	AivisSpeech 花音	1325133120	cheer	めろんぱんの、かざりが ついたよ！	メロンパンの、飾りがついたよ！	
@@ -202,6 +262,25 @@ deco.train-flag	d6f0e8296925	AivisSpeech 花音	1325133120	cheer	きしゃのは
 deco.truck-flag	f753a8fecc6d	AivisSpeech 花音	1325133120	cheer	とらっくのはたの、かざりが ついたよ！	とらっくのはたの、飾りがついたよ！	
 deco.gold-wheel	69bfb263dab2	AivisSpeech 花音	1325133120	cheer	きんのしゃりんの、かざりが ついたよ！	きんのしゃりんの、飾りがついたよ！	
 deco.flower-rack	cdc00fb32c1d	AivisSpeech 花音	1325133120	cheer	はなのかごの、かざりが ついたよ！	はなのかごの、飾りがついたよ！	
+deco.swing	a5c633cdd890	AivisSpeech 花音	1325133120	cheer	ほしの ぶらんこの、かざりが ついたよ！	ほしの ぶらんこの、飾りがついたよ！	
+deco.lantern	2082e90db174	AivisSpeech 花音	1325133120	cheer	ほしの らんたんの、かざりが ついたよ！	ほしの らんたんの、飾りがついたよ！	
+deco.seesaw	bf774540b411	AivisSpeech 花音	1325133120	cheer	しーそーの、かざりが ついたよ！	しーそーの、飾りがついたよ！	
+deco.tunnel	e1a47b220f0b	AivisSpeech 花音	1325133120	cheer	とんねるの、かざりが ついたよ！	とんねるの、飾りがついたよ！	
+deco.conveyor	39bcb5b762f5	AivisSpeech 花音	1325133120	cheer	ぱんの こんべあの、かざりが ついたよ！	ぱんの こんべあの、飾りがついたよ！	
+deco.whale-spray	73dcd2081fc3	AivisSpeech 花音	1325133120	cheer	くじらの しおふきの、かざりが ついたよ！	くじらの しおふきの、飾りがついたよ！	
+deco.star-pan	93cacd0edb34	AivisSpeech 花音	1325133120	cheer	ほしぱんの、かざりが ついたよ！	ほしぱんの、飾りがついたよ！	
+deco.moon-pan	46f4ecadf011	AivisSpeech 花音	1325133120	cheer	おつきさまぱんの、かざりが ついたよ！	おつきさまぱんの、飾りがついたよ！	
+deco.flower-pan	079f936e03b4	AivisSpeech 花音	1325133120	cheer	おはなぱんの、かざりが ついたよ！	おはなぱんの、飾りがついたよ！	
+deco.honey	bb41e9198567	AivisSpeech 花音	1325133120	cheer	はちみつの、かざりが ついたよ！	はちみつの、飾りがついたよ！	
+deco.berry	c379f9ea8daf	AivisSpeech 花音	1325133120	cheer	こけももの、かざりが ついたよ！	こけももの、飾りがついたよ！	
+deco.chestnut	dc9d35d4a1b5	AivisSpeech 花音	1325133120	cheer	くりの、かざりが ついたよ！	くりの、飾りがついたよ！	
+deco.celebration	1c1a03ceed37	AivisSpeech 花音	1325133120	cheer	おいわいの きらきらの、かざりが ついたよ！	おいわいの きらきらの、飾りがついたよ！	
+deco.airship-flag	6f8345e39d87	AivisSpeech 花音	1325133120	cheer	ひこうせんの はたの、かざりが ついたよ！	ひこうせんの はたの、飾りがついたよ！	
+deco.star-banner	b1f9a52fc014	AivisSpeech 花音	1325133120	cheer	ほしの はたの、かざりが ついたよ！	ほしの はたの、飾りがついたよ！	
+deco.silver-wheel	43b11dee6103	AivisSpeech 花音	1325133120	cheer	ぎんの しゃりんの、かざりが ついたよ！	ぎんの しゃりんの、飾りがついたよ！	
+deco.blossom	198acd984168	AivisSpeech 花音	1325133120	cheer	さくらの、かざりが ついたよ！	さくらの、飾りがついたよ！	
+deco.maple	45e86325242d	AivisSpeech 花音	1325133120	cheer	もみじの、かざりが ついたよ！	もみじの、飾りがついたよ！	
+deco.snow-lamp	c5b236ed113c	AivisSpeech 花音	1325133120	cheer	ゆきの あかりの、かざりが ついたよ！	ゆきの あかりの、飾りがついたよ！	
 word.w_dog.ask1	1a64285b58cd	AivisSpeech 花音	1325133120	ask	いぬさん、どーれかな？	犬さん、どーれかな？	
 word.w_dog.ask2	276d01323ae8	AivisSpeech 花音	1325133120	ask	いぬさんは、どこかな？	犬さんは、どこかな？	
 word.w_dog.ask3	62ac68f620fa	AivisSpeech 花音	1325133120	ask	いぬさん、みつけられるかな？	犬さん、見つけられるかな？	
@@ -602,6 +681,166 @@ word.w_tidy.ask1	900c646ad5cb	AivisSpeech 花音	1325133120	ask	かたづける�
 word.w_tidy.name	4f3b7dfe1f23	AivisSpeech 花音	1325133120	name	かたづける！ ぽんぽん	かたづける！ぽんぽん	
 word.w_tidy.that	ff3f2730c8ce	AivisSpeech 花音	1325133120	teach	あ、かたづけるだね。	あ、かたづけるだね。	
 word.w_tidy.here	81198cd31b65	AivisSpeech 花音	1325133120	teach	かたづけるは…… こっち！	かたづけるは……こっち！	
+word.w_trex.ask1	0dd9dc8073ee	AivisSpeech 花音	1325133120	ask	てぃらのさうるす、どーれかな？	てぃらのさうるす、どーれかな？	
+word.w_trex.name	c9d3d98b7693	AivisSpeech 花音	1325133120	name	てぃらのさうるす！ てぃらのさうるす	てぃらのさうるす！てぃらのさうるす	
+word.w_trex.that	22015f8761cf	AivisSpeech 花音	1325133120	teach	あ、てぃらのさうるすだね。	あ、てぃらのさうるすだね。	
+word.w_trex.here	f75ef0cc7c95	AivisSpeech 花音	1325133120	teach	てぃらのさうるすは…… こっち！	てぃらのさうるすは……こっち！	
+word.w_trike.ask1	a03d9e471146	AivisSpeech 花音	1325133120	ask	とりけらとぷす、どーれかな？	とりけらとぷす、どーれかな？	
+word.w_trike.name	bac7d904d423	AivisSpeech 花音	1325133120	name	とりけらとぷす！ とりけらとぷす	とりけらとぷす！とりけらとぷす	
+word.w_trike.that	2f338be00e31	AivisSpeech 花音	1325133120	teach	あ、とりけらとぷすだね。	あ、とりけらとぷすだね。	
+word.w_trike.here	c236573d7151	AivisSpeech 花音	1325133120	teach	とりけらとぷすは…… こっち！	とりけらとぷすは……こっち！	
+word.w_stego.ask1	8615bef9d6cd	AivisSpeech 花音	1325133120	ask	すてごさうるす、どーれかな？	すてごさうるす、どーれかな？	
+word.w_stego.name	4682c50c4efd	AivisSpeech 花音	1325133120	name	すてごさうるす！ すてごさうるす	すてごさうるす！すてごさうるす	
+word.w_stego.that	7feb95b7a0bd	AivisSpeech 花音	1325133120	teach	あ、すてごさうるすだね。	あ、すてごさうるすだね。	
+word.w_stego.here	605fedc83d0b	AivisSpeech 花音	1325133120	teach	すてごさうるすは…… こっち！	すてごさうるすは……こっち！	
+word.w_ptera.ask1	33a4f9050115	AivisSpeech 花音	1325133120	ask	ぷてらのどん、どーれかな？	ぷてらのどん、どーれかな？	
+word.w_ptera.name	d1080810d514	AivisSpeech 花音	1325133120	name	ぷてらのどん！ ぷてらのどん	ぷてらのどん！ぷてらのどん	
+word.w_ptera.that	c60f4c1abbee	AivisSpeech 花音	1325133120	teach	あ、ぷてらのどんだね。	あ、ぷてらのどんだね。	
+word.w_ptera.here	c1bf4ce4d7c8	AivisSpeech 花音	1325133120	teach	ぷてらのどんは…… こっち！	ぷてらのどんは……こっち！	
+word.w_butterfly.ask1	a03442ddb7ca	AivisSpeech 花音	1325133120	ask	ちょうちょ、どーれかな？	ちょうちょ、どーれかな？	
+word.w_butterfly.name	c51d509a4d90	AivisSpeech 花音	1325133120	name	ちょうちょ！ ちょうちょ	ちょうちょ！ちょうちょ	
+word.w_butterfly.that	749615724394	AivisSpeech 花音	1325133120	teach	あ、ちょうちょだね。	あ、ちょうちょだね。	
+word.w_butterfly.here	31a898c87b0d	AivisSpeech 花音	1325133120	teach	ちょうちょは…… こっち！	ちょうちょは……こっち！	
+word.w_ladybug.ask1	367ac20eb75b	AivisSpeech 花音	1325133120	ask	てんとうむし、どーれかな？	てんとうむし、どーれかな？	
+word.w_ladybug.name	739f19d8fda9	AivisSpeech 花音	1325133120	name	てんとうむし！ てんとうむし	てんとうむし！てんとうむし	
+word.w_ladybug.that	85819e1eeb83	AivisSpeech 花音	1325133120	teach	あ、てんとうむしだね。	あ、てんとうむしだね。	
+word.w_ladybug.here	578efdfe672c	AivisSpeech 花音	1325133120	teach	てんとうむしは…… こっち！	てんとうむしは……こっち！	
+word.w_octopus.ask1	d7dcc5da1cb4	AivisSpeech 花音	1325133120	ask	たこ、どーれかな？	たこ、どーれかな？	
+word.w_octopus.name	5b408a517176	AivisSpeech 花音	1325133120	name	たこ！ たこ	たこ！たこ	
+word.w_octopus.that	270196a1b83d	AivisSpeech 花音	1325133120	teach	あ、たこだね。	あ、たこだね。	
+word.w_octopus.here	4306f9ebf599	AivisSpeech 花音	1325133120	teach	たこは…… こっち！	たこは……こっち！	
+word.w_crab.ask1	47aa327c0265	AivisSpeech 花音	1325133120	ask	かに、どーれかな？	かに、どーれかな？	
+word.w_crab.name	2d7a8af8f1ed	AivisSpeech 花音	1325133120	name	かに！ かに	かに！かに	
+word.w_crab.that	f35e9d00064a	AivisSpeech 花音	1325133120	teach	あ、かにだね。	あ、かにだね。	
+word.w_crab.here	db1f19c6a777	AivisSpeech 花音	1325133120	teach	かには…… こっち！	かには……こっち！	
+word.w_dolphin.ask1	b154130a83e3	AivisSpeech 花音	1325133120	ask	いるか、どーれかな？	いるか、どーれかな？	
+word.w_dolphin.name	af39019954e9	AivisSpeech 花音	1325133120	name	いるか！ いるか	いるか！いるか	
+word.w_dolphin.that	888486fd2ef6	AivisSpeech 花音	1325133120	teach	あ、いるかだね。	あ、いるかだね。	
+word.w_dolphin.here	91f08542f4ce	AivisSpeech 花音	1325133120	teach	いるかは…… こっち！	いるかは……こっち！	
+word.w_turtle.ask1	5034d584ceb6	AivisSpeech 花音	1325133120	ask	かめ、どーれかな？	かめ、どーれかな？	
+word.w_turtle.name	e6db9e67a6ce	AivisSpeech 花音	1325133120	name	かめ！ かめ	かめ！かめ	
+word.w_turtle.that	56a5b0008738	AivisSpeech 花音	1325133120	teach	あ、かめだね。	あ、かめだね。	
+word.w_turtle.here	d6cf34491f84	AivisSpeech 花音	1325133120	teach	かめは…… こっち！	かめは……こっち！	
+word.w_star.ask1	1451479aa49d	AivisSpeech 花音	1325133120	ask	ほし、どーれかな？	ほし、どーれかな？	
+word.w_star.name	b86bff535673	AivisSpeech 花音	1325133120	name	ほし！ ほし	ほし！ほし	
+word.w_star.that	5430ffed1330	AivisSpeech 花音	1325133120	teach	あ、ほしだね。	あ、ほしだね。	
+word.w_star.here	aa908221bbbc	AivisSpeech 花音	1325133120	teach	ほしは…… こっち！	ほしは……こっち！	
+word.w_moon.ask1	e26ac954903d	AivisSpeech 花音	1325133120	ask	つき、どーれかな？	つき、どーれかな？	
+word.w_moon.name	7912b5653f4f	AivisSpeech 花音	1325133120	name	つき！ つき	つき！つき	
+word.w_moon.that	d595944dcda2	AivisSpeech 花音	1325133120	teach	あ、つきだね。	あ、つきだね。	
+word.w_moon.here	f37a29b11f10	AivisSpeech 花音	1325133120	teach	つきは…… こっち！	つきは……こっち！	
+word.w_rain.ask1	47454de663c5	AivisSpeech 花音	1325133120	ask	あめ、どーれかな？	あめ、どーれかな？	
+word.w_rain.name	12eb9e6acaa3	AivisSpeech 花音	1325133120	name	あめ！ あめ	あめ！あめ	
+word.w_rain.that	9ae32478a8f5	AivisSpeech 花音	1325133120	teach	あ、あめだね。	あ、あめだね。	
+word.w_rain.here	d72e40c24597	AivisSpeech 花音	1325133120	teach	あめは…… こっち！	あめは……こっち！	
+word.w_snow.ask1	762b87ff5b14	AivisSpeech 花音	1325133120	ask	ゆき、どーれかな？	ゆき、どーれかな？	
+word.w_snow.name	eb09d42be9a8	AivisSpeech 花音	1325133120	name	ゆき！ ゆき	ゆき！ゆき	
+word.w_snow.that	63b48dc174f0	AivisSpeech 花音	1325133120	teach	あ、ゆきだね。	あ、ゆきだね。	
+word.w_snow.here	186a5179b0c9	AivisSpeech 花音	1325133120	teach	ゆきは…… こっち！	ゆきは……こっち！	
+word.w_cloud.ask1	dda6a454381d	AivisSpeech 花音	1325133120	ask	くも、どーれかな？	くも、どーれかな？	
+word.w_cloud.name	28185366eda5	AivisSpeech 花音	1325133120	name	くも！ くも	くも！くも	
+word.w_cloud.that	820797f0eead	AivisSpeech 花音	1325133120	teach	あ、くもだね。	あ、くもだね。	
+word.w_cloud.here	02a27355e3f1	AivisSpeech 花音	1325133120	teach	くもは…… こっち！	くもは……こっち！	
+word.w_rainbow.ask1	940690c1353b	AivisSpeech 花音	1325133120	ask	にじ、どーれかな？	にじ、どーれかな？	
+word.w_rainbow.name	2cfe2337db71	AivisSpeech 花音	1325133120	name	にじ！ にじ	にじ！にじ	
+word.w_rainbow.that	483f1eb796dd	AivisSpeech 花音	1325133120	teach	あ、にじだね。	あ、にじだね。	
+word.w_rainbow.here	e24f84a12c43	AivisSpeech 花音	1325133120	teach	にじは…… こっち！	にじは……こっち！	
+word.w_mountain.ask1	2e711f7e2e1f	AivisSpeech 花音	1325133120	ask	やま、どーれかな？	やま、どーれかな？	
+word.w_mountain.name	2b27040f73f5	AivisSpeech 花音	1325133120	name	やま！ やま	やま！やま	
+word.w_mountain.that	8ef171d7a115	AivisSpeech 花音	1325133120	teach	あ、やまだね。	あ、やまだね。	
+word.w_mountain.here	4c4a0cf163d9	AivisSpeech 花音	1325133120	teach	やまは…… こっち！	やまは……こっち！	
+word.w_circle.ask1	5409b916ea2b	AivisSpeech 花音	1325133120	ask	まる、どーれかな？	まる、どーれかな？	
+word.w_circle.name	4b8086992a1d	AivisSpeech 花音	1325133120	name	まる！ まる	まる！まる	
+word.w_circle.that	e2c24ce8f999	AivisSpeech 花音	1325133120	teach	あ、まるだね。	あ、まるだね。	
+word.w_circle.here	af5151abf6a8	AivisSpeech 花音	1325133120	teach	まるは…… こっち！	まるは……こっち！	
+word.w_triangle.ask1	736233e3aeb4	AivisSpeech 花音	1325133120	ask	さんかく、どーれかな？	さんかく、どーれかな？	
+word.w_triangle.name	ca7caa55d2cf	AivisSpeech 花音	1325133120	name	さんかく！ さんかく	さんかく！さんかく	
+word.w_triangle.that	f35c8cbe010a	AivisSpeech 花音	1325133120	teach	あ、さんかくだね。	あ、さんかくだね。	
+word.w_triangle.here	085ded0fc6b3	AivisSpeech 花音	1325133120	teach	さんかくは…… こっち！	さんかくは……こっち！	
+word.w_square.ask1	041702e0bc03	AivisSpeech 花音	1325133120	ask	しかく、どーれかな？	しかく、どーれかな？	
+word.w_square.name	768576c1b2f1	AivisSpeech 花音	1325133120	name	しかく！ しかく	しかく！しかく	
+word.w_square.that	febdde1830e6	AivisSpeech 花音	1325133120	teach	あ、しかくだね。	あ、しかくだね。	
+word.w_square.here	3bb760d70d2e	AivisSpeech 花音	1325133120	teach	しかくは…… こっち！	しかくは……こっち！	
+word.w_jump.ask1	4925b2e2612a	AivisSpeech 花音	1325133120	ask	とぶ、どーれかな？	とぶ、どーれかな？	
+word.w_jump.name	6f8f1fff62a8	AivisSpeech 花音	1325133120	name	とぶ！ とぶ	とぶ！とぶ	
+word.w_jump.that	6d43676a553d	AivisSpeech 花音	1325133120	teach	あ、とぶだね。	あ、とぶだね。	
+word.w_jump.here	73dbb6de279d	AivisSpeech 花音	1325133120	teach	とぶは…… こっち！	とぶは……こっち！	
+word.w_walk.ask1	a08217dc1ec3	AivisSpeech 花音	1325133120	ask	あるく、どーれかな？	あるく、どーれかな？	
+word.w_walk.name	dab3ac905b40	AivisSpeech 花音	1325133120	name	あるく！ あるく	あるく！あるく	
+word.w_walk.that	4be3166995b0	AivisSpeech 花音	1325133120	teach	あ、あるくだね。	あ、あるくだね。	
+word.w_walk.here	bdfefd188cb0	AivisSpeech 花音	1325133120	teach	あるくは…… こっち！	あるくは……こっち！	
+word.w_sleep.ask1	85a6caa1b67b	AivisSpeech 花音	1325133120	ask	ねる、どーれかな？	ねる、どーれかな？	
+word.w_sleep.name	aa41d600bc23	AivisSpeech 花音	1325133120	name	ねる！ ねる	ねる！ねる	
+word.w_sleep.that	1f0bf44d395b	AivisSpeech 花音	1325133120	teach	あ、ねるだね。	あ、ねるだね。	
+word.w_sleep.here	4e82cf970ceb	AivisSpeech 花音	1325133120	teach	ねるは…… こっち！	ねるは……こっち！	
+word.w_drink.ask1	7661dec6bee6	AivisSpeech 花音	1325133120	ask	のむ、どーれかな？	のむ、どーれかな？	
+word.w_drink.name	817b6b6b39ae	AivisSpeech 花音	1325133120	name	のむ！ のむ	のむ！のむ	
+word.w_drink.that	b1f8cde14874	AivisSpeech 花音	1325133120	teach	あ、のむだね。	あ、のむだね。	
+word.w_drink.here	4c6cd03b5084	AivisSpeech 花音	1325133120	teach	のむは…… こっち！	のむは……こっち！	
+word.w_open.ask1	9c92629da360	AivisSpeech 花音	1325133120	ask	あける、どーれかな？	あける、どーれかな？	
+word.w_open.name	39d21d708f0c	AivisSpeech 花音	1325133120	name	あける！ あける	あける！あける	
+word.w_open.that	7ea890986ccb	AivisSpeech 花音	1325133120	teach	あ、あけるだね。	あ、あけるだね。	
+word.w_open.here	54d9fdeba7d5	AivisSpeech 花音	1325133120	teach	あけるは…… こっち！	あけるは……こっち！	
+word.w_close.ask1	fe3729686770	AivisSpeech 花音	1325133120	ask	しめる、どーれかな？	しめる、どーれかな？	
+word.w_close.name	b16695696664	AivisSpeech 花音	1325133120	name	しめる！ しめる	しめる！しめる	
+word.w_close.that	c627dbfb3dd3	AivisSpeech 花音	1325133120	teach	あ、しめるだね。	あ、しめるだね。	
+word.w_close.here	590614a0896b	AivisSpeech 花音	1325133120	teach	しめるは…… こっち！	しめるは……こっち！	
+word.w_spin.ask1	c8628f064fee	AivisSpeech 花音	1325133120	ask	まわる、どーれかな？	まわる、どーれかな？	
+word.w_spin.name	2447a52c7b10	AivisSpeech 花音	1325133120	name	まわる！ まわる	まわる！まわる	
+word.w_spin.that	3bf92307b1c9	AivisSpeech 花音	1325133120	teach	あ、まわるだね。	あ、まわるだね。	
+word.w_spin.here	48f770e93486	AivisSpeech 花音	1325133120	teach	まわるは…… こっち！	まわるは……こっち！	
+word.w_roll.ask1	e421e8f2e312	AivisSpeech 花音	1325133120	ask	ころがる、どーれかな？	ころがる、どーれかな？	
+word.w_roll.name	60364934aeff	AivisSpeech 花音	1325133120	name	ころがる！ ころがる	ころがる！ころがる	
+word.w_roll.that	2d63707ad40a	AivisSpeech 花音	1325133120	teach	あ、ころがるだね。	あ、ころがるだね。	
+word.w_roll.here	bd5566b18e39	AivisSpeech 花音	1325133120	teach	ころがるは…… こっち！	ころがるは……こっち！	
+word.w_push.ask1	2731a23e1d2f	AivisSpeech 花音	1325133120	ask	おす、どーれかな？	おす、どーれかな？	
+word.w_push.name	394508094b2c	AivisSpeech 花音	1325133120	name	おす！ おす	おす！おす	
+word.w_push.that	966436591fda	AivisSpeech 花音	1325133120	teach	あ、おすだね。	あ、おすだね。	
+word.w_push.here	d552709169ab	AivisSpeech 花音	1325133120	teach	おすは…… こっち！	おすは……こっち！	
+word.w_pull.ask1	e9d398bd4eca	AivisSpeech 花音	1325133120	ask	ひく、どーれかな？	ひく、どーれかな？	
+word.w_pull.name	4a72af3f5ebb	AivisSpeech 花音	1325133120	name	ひく！ ひく	ひく！ひく	
+word.w_pull.that	b8c8ccfa9504	AivisSpeech 花音	1325133120	teach	あ、ひくだね。	あ、ひくだね。	
+word.w_pull.here	aae0f33b3645	AivisSpeech 花音	1325133120	teach	ひくは…… こっち！	ひくは……こっち！	
+word.w_medium.ask1	ed0b83d60dbb	AivisSpeech 花音	1325133120	ask	まんなか、どーれかな？	まんなか、どーれかな？	
+word.w_medium.name	ab89bc3eda12	AivisSpeech 花音	1325133120	name	まんなか！ まんなか	まんなか！まんなか	
+word.w_medium.that	a272e755e7ae	AivisSpeech 花音	1325133120	teach	あ、まんなかだね。	あ、まんなかだね。	
+word.w_medium.here	b59283ad39a9	AivisSpeech 花音	1325133120	teach	まんなかは…… こっち！	まんなかは……こっち！	
+word.w_long.ask1	7845309ef2b4	AivisSpeech 花音	1325133120	ask	ながい、どーれかな？	ながい、どーれかな？	
+word.w_long.name	e4ff483bfe6c	AivisSpeech 花音	1325133120	name	ながい！ ながい	ながい！ながい	
+word.w_long.that	186c5c33701b	AivisSpeech 花音	1325133120	teach	あ、ながいだね。	あ、ながいだね。	
+word.w_long.here	58ef1e235ec9	AivisSpeech 花音	1325133120	teach	ながいは…… こっち！	ながいは……こっち！	
+word.w_short.ask1	22ee877858d7	AivisSpeech 花音	1325133120	ask	みじかい、どーれかな？	みじかい、どーれかな？	
+word.w_short.name	acb7664823c1	AivisSpeech 花音	1325133120	name	みじかい！ みじかい	みじかい！みじかい	
+word.w_short.that	7bffb3274604	AivisSpeech 花音	1325133120	teach	あ、みじかいだね。	あ、みじかいだね。	
+word.w_short.here	0dc72643ee07	AivisSpeech 花音	1325133120	teach	みじかいは…… こっち！	みじかいは……こっち！	
+word.w_hot.ask1	eec94d0b4667	AivisSpeech 花音	1325133120	ask	あつい、どーれかな？	あつい、どーれかな？	
+word.w_hot.name	ec44cb372673	AivisSpeech 花音	1325133120	name	あつい！ あつい	あつい！あつい	
+word.w_hot.that	08c15eb14914	AivisSpeech 花音	1325133120	teach	あ、あついだね。	あ、あついだね。	
+word.w_hot.here	98a8859d258d	AivisSpeech 花音	1325133120	teach	あついは…… こっち！	あついは……こっち！	
+word.w_cold.ask1	774df123daf5	AivisSpeech 花音	1325133120	ask	つめたい、どーれかな？	つめたい、どーれかな？	
+word.w_cold.name	4e45c062d83f	AivisSpeech 花音	1325133120	name	つめたい！ つめたい	つめたい！つめたい	
+word.w_cold.that	36dba123e35b	AivisSpeech 花音	1325133120	teach	あ、つめたいだね。	あ、つめたいだね。	
+word.w_cold.here	8a5cd2ddc981	AivisSpeech 花音	1325133120	teach	つめたいは…… こっち！	つめたいは……こっち！	
+word.w_soft.ask1	a6777a44aed8	AivisSpeech 花音	1325133120	ask	やわらかい、どーれかな？	やわらかい、どーれかな？	
+word.w_soft.name	a7aed6ec1eb2	AivisSpeech 花音	1325133120	name	やわらかい！ やわらかい	やわらかい！やわらかい	
+word.w_soft.that	56d986d4de9d	AivisSpeech 花音	1325133120	teach	あ、やわらかいだね。	あ、やわらかいだね。	
+word.w_soft.here	d345a8b08b50	AivisSpeech 花音	1325133120	teach	やわらかいは…… こっち！	やわらかいは……こっち！	
+word.w_hard.ask1	fca65641b41f	AivisSpeech 花音	1325133120	ask	かたい、どーれかな？	かたい、どーれかな？	
+word.w_hard.name	09d7a46b257d	AivisSpeech 花音	1325133120	name	かたい！ かたい	かたい！かたい	
+word.w_hard.that	f2d7152a96f5	AivisSpeech 花音	1325133120	teach	あ、かたいだね。	あ、かたいだね。	
+word.w_hard.here	94205765e8be	AivisSpeech 花音	1325133120	teach	かたいは…… こっち！	かたいは……こっち！	
+word.w_fast.ask1	20635271b747	AivisSpeech 花音	1325133120	ask	はやい、どーれかな？	はやい、どーれかな？	
+word.w_fast.name	3d4b2723b992	AivisSpeech 花音	1325133120	name	はやい！ はやい	はやい！はやい	
+word.w_fast.that	f3c9eacb60c5	AivisSpeech 花音	1325133120	teach	あ、はやいだね。	あ、はやいだね。	
+word.w_fast.here	d0290ee070e4	AivisSpeech 花音	1325133120	teach	はやいは…… こっち！	はやいは……こっち！	
+word.w_slow.ask1	669f75ecdb10	AivisSpeech 花音	1325133120	ask	ゆっくり、どーれかな？	ゆっくり、どーれかな？	
+word.w_slow.name	0e08d7ad3655	AivisSpeech 花音	1325133120	name	ゆっくり！ ゆっくり	ゆっくり！ゆっくり	
+word.w_slow.that	1511bcbb0cd5	AivisSpeech 花音	1325133120	teach	あ、ゆっくりだね。	あ、ゆっくりだね。	
+word.w_slow.here	ec5ce11a7bc2	AivisSpeech 花音	1325133120	teach	ゆっくりは…… こっち！	ゆっくりは……こっち！	
+word.w_bright.ask1	e2f71fcdf67b	AivisSpeech 花音	1325133120	ask	あかるい、どーれかな？	あかるい、どーれかな？	
+word.w_bright.name	315db26fc216	AivisSpeech 花音	1325133120	name	あかるい！ あかるい	あかるい！あかるい	
+word.w_bright.that	944ec69b1b71	AivisSpeech 花音	1325133120	teach	あ、あかるいだね。	あ、あかるいだね。	
+word.w_bright.here	31d98f682b1f	AivisSpeech 花音	1325133120	teach	あかるいは…… こっち！	あかるいは……こっち！	
 bear.greet1	92bb6c77863c	VOICEVOX:あんこもん	113	cheer	はーい！ こむぎだよ！	はーい！こむぎだよ！	
 bear.greet2	c0ba7dd0e675	VOICEVOX:あんこもん	113	happy	いらっしゃいませー！	いらっしゃいませー！	
 bear.hungry	721c7d4cbcaa	VOICEVOX:あんこもん	113	hungry	おなか、ぺこぺこだよー。	おなか、ぺこぺこだよー。	
@@ -782,6 +1021,96 @@ seal.full	db61b406dd44	VOICEVOX:あいえるたん	68	happy	おいしーい！ �
 seal.baa	6759f34920df	VOICEVOX:あいえるたん	68	burst	ばあっ！	ばあっ！	バ'アッ
 seal.hello	d62a7ca0f866	VOICEVOX:あいえるたん	68	hello	やっほー！	やっほー！	ヤッホ'オ
 seal.sleep	ab10b24f4ced	VOICEVOX:あいえるたん	68	sleepy	むにゃ むにゃ…… おやすみ……	むにゃむにゃ……おやすみ……	
+redpanda.greet1	7626eaf6e280	VOICEVOX:白上虎太郎	12	cheer	くるくるだよ！	くるくるだよ！	
+redpanda.greet2	1c4082008fb5	VOICEVOX:白上虎太郎	12	happy	いっしょに あそぼう！	いっしょに あそぼう！	
+redpanda.hungry	01888aa981b5	VOICEVOX:白上虎太郎	12	hungry	おなか、ぺこぺこだよー。	おなか、ぺこぺこだよー。	
+redpanda.eat1	3a02d71750c7	VOICEVOX:白上虎太郎	12	eat	あーむっ！	あーむっ！	ア'アムッ
+redpanda.eat2	68e325c59b39	VOICEVOX:白上虎太郎	12	eat	もぐ もぐ！	もぐ、もぐ！	
+redpanda.full	5463bc1fa83c	VOICEVOX:白上虎太郎	12	happy	おいしーい！ ごちそうさま！	おいしーい！ごちそうさま！	オイシ'イイ、ゴチソオサマ'
+redpanda.baa	265da09532a6	VOICEVOX:白上虎太郎	12	burst	ばあっ！	ばあっ！	バ'アッ
+redpanda.hello	2e6df5e6db64	VOICEVOX:白上虎太郎	12	hello	やっほー！	やっほー！	ヤッホ'オ
+redpanda.sleep	81f81f5c89b6	VOICEVOX:白上虎太郎	12	sleepy	むにゃ むにゃ…… おやすみ……	むにゃむにゃ……おやすみ……	
+mole.greet1	9ea4ea32ef69	VOICEVOX:後鬼	28	cheer	ほりりだよ！	ほりりだよ！	
+mole.greet2	b004ffbef774	VOICEVOX:後鬼	28	happy	いっしょに あそぼう！	いっしょに あそぼう！	
+mole.hungry	97bce35d5e82	VOICEVOX:後鬼	28	hungry	おなか、ぺこぺこだよー。	おなか、ぺこぺこだよー。	
+mole.eat1	f9df84ed884f	VOICEVOX:後鬼	28	eat	あーむっ！	あーむっ！	ア'アムッ
+mole.eat2	99dd5487b6b6	VOICEVOX:後鬼	28	eat	もぐ もぐ！	もぐ、もぐ！	
+mole.full	eb39c9a19602	VOICEVOX:後鬼	28	happy	おいしーい！ ごちそうさま！	おいしーい！ごちそうさま！	オイシ'イイ、ゴチソオサマ'
+mole.baa	467343f6c477	VOICEVOX:後鬼	28	burst	ばあっ！	ばあっ！	バ'アッ
+mole.hello	ef1a67d6f756	VOICEVOX:後鬼	28	hello	やっほー！	やっほー！	ヤッホ'オ
+mole.sleep	901f80fdebe1	VOICEVOX:後鬼	28	sleepy	むにゃ むにゃ…… おやすみ……	むにゃむにゃ……おやすみ……	
+dog.greet1	79db76ae4b8f	VOICEVOX:青山龍星	13	cheer	れすきゅーだよ！	れすきゅーだよ！	
+dog.greet2	691a7f87d958	VOICEVOX:青山龍星	13	happy	いっしょに あそぼう！	いっしょに あそぼう！	
+dog.hungry	fcf78965bf4d	VOICEVOX:青山龍星	13	hungry	おなか、ぺこぺこだよー。	おなか、ぺこぺこだよー。	
+dog.eat1	51687bb8fc54	VOICEVOX:青山龍星	13	eat	あーむっ！	あーむっ！	ア'アムッ
+dog.eat2	88f48232bbb6	VOICEVOX:青山龍星	13	eat	もぐ もぐ！	もぐ、もぐ！	
+dog.full	59c83c5cfb41	VOICEVOX:青山龍星	13	happy	おいしーい！ ごちそうさま！	おいしーい！ごちそうさま！	オイシ'イイ、ゴチソオサマ'
+dog.baa	300a536de073	VOICEVOX:青山龍星	13	burst	ばあっ！	ばあっ！	バ'アッ
+dog.hello	cd8a801b30bb	VOICEVOX:青山龍星	13	hello	やっほー！	やっほー！	ヤッホ'オ
+dog.sleep	78b0ac9aa58b	VOICEVOX:青山龍星	13	sleepy	むにゃ むにゃ…… おやすみ……	むにゃむにゃ……おやすみ……	
+whale.greet1	44a6034da86e	VOICEVOX:雀松朱司	52	cheer	ざぶんだよ！	ざぶんだよ！	
+whale.greet2	ce7c8db08558	VOICEVOX:雀松朱司	52	happy	いっしょに あそぼう！	いっしょに あそぼう！	
+whale.hungry	1273ae6b202a	VOICEVOX:雀松朱司	52	hungry	おなか、ぺこぺこだよー。	おなか、ぺこぺこだよー。	
+whale.eat1	e3625e900990	VOICEVOX:雀松朱司	52	eat	あーむっ！	あーむっ！	ア'アムッ
+whale.eat2	2c8cd80e2e8e	VOICEVOX:雀松朱司	52	eat	もぐ もぐ！	もぐ、もぐ！	
+whale.full	ad7c37144150	VOICEVOX:雀松朱司	52	happy	おいしーい！ ごちそうさま！	おいしーい！ごちそうさま！	オイシ'イイ、ゴチソオサマ'
+whale.baa	572c59bdcbd9	VOICEVOX:雀松朱司	52	burst	ばあっ！	ばあっ！	バ'アッ
+whale.hello	d41b7b948a25	VOICEVOX:雀松朱司	52	hello	やっほー！	やっほー！	ヤッホ'オ
+whale.sleep	b9ec3b5893b2	VOICEVOX:雀松朱司	52	sleepy	むにゃ むにゃ…… おやすみ……	むにゃむにゃ……おやすみ……	
+otter.greet1	c311c87b08ca	VOICEVOX:WhiteCUL	23	cheer	ちゅるりだよ！	ちゅるりだよ！	
+otter.greet2	da614e398353	VOICEVOX:WhiteCUL	23	happy	いっしょに あそぼう！	いっしょに あそぼう！	
+otter.hungry	42d933eebb92	VOICEVOX:WhiteCUL	23	hungry	おなか、ぺこぺこだよー。	おなか、ぺこぺこだよー。	
+otter.eat1	1c9a3e0d19b3	VOICEVOX:WhiteCUL	23	eat	あーむっ！	あーむっ！	ア'アムッ
+otter.eat2	0e3ec4aec855	VOICEVOX:WhiteCUL	23	eat	もぐ もぐ！	もぐ、もぐ！	
+otter.full	13b84bdf91c2	VOICEVOX:WhiteCUL	23	happy	おいしーい！ ごちそうさま！	おいしーい！ごちそうさま！	オイシ'イイ、ゴチソオサマ'
+otter.baa	c2ba38068880	VOICEVOX:WhiteCUL	23	burst	ばあっ！	ばあっ！	バ'アッ
+otter.hello	71a716af1aac	VOICEVOX:WhiteCUL	23	hello	やっほー！	やっほー！	ヤッホ'オ
+otter.sleep	84a0116b3c00	VOICEVOX:WhiteCUL	23	sleepy	むにゃ むにゃ…… おやすみ……	むにゃむにゃ……おやすみ……	
+bee.greet1	30f4d40f886d	VOICEVOX:櫻歌ミコ	43	cheer	ぶんぶんだよ！	ぶんぶんだよ！	
+bee.greet2	e3f6362449d4	VOICEVOX:櫻歌ミコ	43	happy	いっしょに あそぼう！	いっしょに あそぼう！	
+bee.hungry	0e579dba2338	VOICEVOX:櫻歌ミコ	43	hungry	おなか、ぺこぺこだよー。	おなか、ぺこぺこだよー。	
+bee.eat1	c49af55be367	VOICEVOX:櫻歌ミコ	43	eat	あーむっ！	あーむっ！	ア'アムッ
+bee.eat2	bcb15360865a	VOICEVOX:櫻歌ミコ	43	eat	もぐ もぐ！	もぐ、もぐ！	
+bee.full	42008512b707	VOICEVOX:櫻歌ミコ	43	happy	おいしーい！ ごちそうさま！	おいしーい！ごちそうさま！	オイシ'イイ、ゴチソオサマ'
+bee.baa	8122b0ba0065	VOICEVOX:櫻歌ミコ	43	burst	ばあっ！	ばあっ！	バ'アッ
+bee.hello	821211392711	VOICEVOX:櫻歌ミコ	43	hello	やっほー！	やっほー！	ヤッホ'オ
+bee.sleep	49cf6c35c2d6	VOICEVOX:櫻歌ミコ	43	sleepy	むにゃ むにゃ…… おやすみ……	むにゃむにゃ……おやすみ……	
+sparrow.greet1	7cc7f81575c2	VOICEVOX:栗田まろん	67	cheer	ちゅんだよ！	ちゅんだよ！	
+sparrow.greet2	ca4bd8c6c73e	VOICEVOX:栗田まろん	67	happy	いっしょに あそぼう！	いっしょに あそぼう！	
+sparrow.hungry	0584cc234f44	VOICEVOX:栗田まろん	67	hungry	おなか、ぺこぺこだよー。	おなか、ぺこぺこだよー。	
+sparrow.eat1	6fec7c243abe	VOICEVOX:栗田まろん	67	eat	あーむっ！	あーむっ！	ア'アムッ
+sparrow.eat2	909fbe7e9a18	VOICEVOX:栗田まろん	67	eat	もぐ もぐ！	もぐ、もぐ！	
+sparrow.full	5029cee7bf03	VOICEVOX:栗田まろん	67	happy	おいしーい！ ごちそうさま！	おいしーい！ごちそうさま！	オイシ'イイ、ゴチソオサマ'
+sparrow.baa	ea1169cd8b82	VOICEVOX:栗田まろん	67	burst	ばあっ！	ばあっ！	バ'アッ
+sparrow.hello	3654e6420efa	VOICEVOX:栗田まろん	67	hello	やっほー！	やっほー！	ヤッホ'オ
+sparrow.sleep	8fad20d97357	VOICEVOX:栗田まろん	67	sleepy	むにゃ むにゃ…… おやすみ……	むにゃむにゃ……おやすみ……	
+bat.greet1	7e51c1ff6794	VOICEVOX:波音リツ	9	cheer	きらりだよ！	きらりだよ！	
+bat.greet2	286cd5a24982	VOICEVOX:波音リツ	9	happy	いっしょに あそぼう！	いっしょに あそぼう！	
+bat.hungry	9dcecfa656f6	VOICEVOX:波音リツ	9	hungry	おなか、ぺこぺこだよー。	おなか、ぺこぺこだよー。	
+bat.eat1	d0c3f31b5e35	VOICEVOX:波音リツ	9	eat	あーむっ！	あーむっ！	ア'アムッ
+bat.eat2	00c620ee898a	VOICEVOX:波音リツ	9	eat	もぐ もぐ！	もぐ、もぐ！	
+bat.full	e7ef0d08d694	VOICEVOX:波音リツ	9	happy	おいしーい！ ごちそうさま！	おいしーい！ごちそうさま！	オイシ'イイ、ゴチソオサマ'
+bat.baa	a7bdbdc3bb8a	VOICEVOX:波音リツ	9	burst	ばあっ！	ばあっ！	バ'アッ
+bat.hello	0f4ac361414a	VOICEVOX:波音リツ	9	hello	やっほー！	やっほー！	ヤッホ'オ
+bat.sleep	b40038a70b5d	VOICEVOX:波音リツ	9	sleepy	むにゃ むにゃ…… おやすみ……	むにゃむにゃ……おやすみ……	
+wolf.greet1	6f270b821bff	VOICEVOX:夜語トバリ	118	cheer	るなだよ！	るなだよ！	
+wolf.greet2	d92d5fe68cc2	VOICEVOX:夜語トバリ	118	happy	いっしょに あそぼう！	いっしょに あそぼう！	
+wolf.hungry	1d64b8c013c5	VOICEVOX:夜語トバリ	118	hungry	おなか、ぺこぺこだよー。	おなか、ぺこぺこだよー。	
+wolf.eat1	5460399a3ae3	VOICEVOX:夜語トバリ	118	eat	あーむっ！	あーむっ！	ア'アムッ
+wolf.eat2	c5c42fd91a23	VOICEVOX:夜語トバリ	118	eat	もぐ もぐ！	もぐ、もぐ！	
+wolf.full	9c22f5ed21f2	VOICEVOX:夜語トバリ	118	happy	おいしーい！ ごちそうさま！	おいしーい！ごちそうさま！	オイシ'イイ、ゴチソオサマ'
+wolf.baa	cafc2826890d	VOICEVOX:夜語トバリ	118	burst	ばあっ！	ばあっ！	バ'アッ
+wolf.hello	97810554f736	VOICEVOX:夜語トバリ	118	hello	やっほー！	やっほー！	ヤッホ'オ
+wolf.sleep	15599cd4302c	VOICEVOX:夜語トバリ	118	sleepy	むにゃ むにゃ…… おやすみ……	むにゃむにゃ……おやすみ……	
+goat.greet1	837ec6898411	VOICEVOX:†聖騎士 紅桜†	51	cheer	めえだよ！	めえだよ！	
+goat.greet2	3285ea7d8d3b	VOICEVOX:†聖騎士 紅桜†	51	happy	いっしょに あそぼう！	いっしょに あそぼう！	
+goat.hungry	96d32a6010eb	VOICEVOX:†聖騎士 紅桜†	51	hungry	おなか、ぺこぺこだよー。	おなか、ぺこぺこだよー。	
+goat.eat1	df80058e9c8c	VOICEVOX:†聖騎士 紅桜†	51	eat	あーむっ！	あーむっ！	ア'アムッ
+goat.eat2	bffc5a884157	VOICEVOX:†聖騎士 紅桜†	51	eat	もぐ もぐ！	もぐ、もぐ！	
+goat.full	75a187cc9699	VOICEVOX:†聖騎士 紅桜†	51	happy	おいしーい！ ごちそうさま！	おいしーい！ごちそうさま！	オイシ'イイ、ゴチソオサマ'
+goat.baa	170a0400e20d	VOICEVOX:†聖騎士 紅桜†	51	burst	ばあっ！	ばあっ！	バ'アッ
+goat.hello	123b13386bbc	VOICEVOX:†聖騎士 紅桜†	51	hello	やっほー！	やっほー！	ヤッホ'オ
+goat.sleep	5f47de213843	VOICEVOX:†聖騎士 紅桜†	51	sleepy	むにゃ むにゃ…… おやすみ……	むにゃむにゃ……おやすみ……	
 robot.greet1	7eb2f6a1292e	VOICEVOX:ナースロボ＿タイプＴ	48	cheer	ごとごとだよ！ ぱんが やけたよ！	ごとごとだよ！パンが焼けたよ！	
 robot.greet2	dc1a6b192394	VOICEVOX:ナースロボ＿タイプＴ	48	happy	ぴぴっ！ ほかほか！	ピピッ！ほかほか！	
 robot.hungry	244aef5727a0	VOICEVOX:ナースロボ＿タイプＴ	48	hungry	ぴぴっ、おなか ぺこぺこ！	ピピッ、おなか ぺこぺこ！	
@@ -791,5 +1120,3 @@ robot.full	a2e76776ec85	VOICEVOX:ナースロボ＿タイプＴ	48	happy	ほか�
 robot.baa	4016aebc5a09	VOICEVOX:ナースロボ＿タイプＴ	48	burst	ばあっ！	ばあっ！	バ'アッ
 robot.hello	97206e0e7207	VOICEVOX:ナースロボ＿タイプＴ	48	hello	やっほー！	やっほー！	ヤッホ'オ
 robot.sleep	7de4b82b04af	VOICEVOX:ナースロボ＿タイプＴ	48	sleepy	むにゃ むにゃ…… おやすみ……	むにゃむにゃ……おやすみ……	
-airship.greet1	18f5e2844bd9	VOICEVOX:WhiteCUL	24	cheer	くるりごうだよー！	くるりごうだよー！	
-airship.greet2	db22bdd19a8a	VOICEVOX:WhiteCUL	24	happy	ぷかぷか、おそらの おさんぽ！	ぷかぷか、お空のお散歩！	

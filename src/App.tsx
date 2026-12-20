@@ -2,7 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { cues } from './audio/lines';
 import { sound } from './audio/sound';
 import { STARTERS, type CastId } from './characters';
-import { decosUnlocked, friendsUnlocked, prizeAt, type Prize } from './logic/gacha';
+import { decosUnlocked, friendsUnlocked, prizeAt, PRIZES, type Prize } from './logic/gacha';
 import {
   addBread, dayKey, finishSession, loadSave, noteCount, noteFound, noteWord, openCapsule,
   noteRound, prizeProgress, recordOutcome, rollDay, ROUNDS_PER_SESSION, sleep, storeSave, visitZone, wake, type Save, type Settings,
@@ -16,6 +16,7 @@ import { FeedGame } from './screens/FeedGame';
 import { MathGate, Parent, type PhotoSlot } from './screens/Parent';
 import { PeekGame } from './screens/PeekGame';
 import { WordGame, type RoundResult } from './screens/WordGame';
+import { BandIcon, MusicBand, NightTrain, TentIcon } from './screens/Camp';
 import { arrivalGames, Kitchen, MatchGame, Ride, StopButtons, WashGame } from './screens/Journey';
 import { bakeOrder, journey, plainBread, type Journey, type JourneyAction, type Vehicle } from './logic/journey';
 import { prefetchVoicePack } from './audio/packs';
@@ -26,8 +27,8 @@ import { HoldButton, Tap } from './ui/Tap';
 import { bindIoCloud, ioCloud } from './cloud/ioCloud';
 import { CloudLoading, CloudPanel } from './cloud/ui';
 
-type Screen = 'plaza' | GameKind | 'gacha' | 'night';
-type NightStage = 'close' | 'tuck' | 'asleep';
+type Screen = 'plaza' | GameKind | 'gacha' | 'night' | 'music';
+type NightStage = 'close' | 'train' | 'tuck' | 'asleep';
 type Closing = 'open' | 'yokoku' | 'last';
 type Gate = 'none' | 'math' | 'parent';
 const sampleClock = () => ({ wall: Date.now(), mono: performance.now() });
@@ -96,6 +97,8 @@ export default function App() {
   const [confirmMoon, setConfirmMoon] = useState(false);
   const [migrated, setMigrated] = useState(false);
   const [assist, setAssist] = useState(false);
+  const [finale, setFinale] = useState(false);
+  const [bandFinale, setBandFinale] = useState(false);
   const [delivering, setDelivering] = useState(false);
   const delivery = useRef(false);
   const request = useRef(false);
@@ -104,7 +107,7 @@ export default function App() {
   const clock = useRef({ sample: sampleClock(), eligible: !document.hidden && screen !== 'night', checkpoint: performance.now() });
   const [zoneTargets, setZoneTargets] = useState<ReturnType<WorldHost['zoneTargets']>>([]);
   const [targets, setTargets] = useState<{ daybed?: [number, number]; shutter?: [number, number] }>({});
-  const sky: Phase = night === 'tuck' || night === 'asleep' ? 'night' : night === 'close' || closing !== 'open' ? 'evening' : 'day';
+  const sky: Phase = night === 'tuck' || night === 'asleep' || night === 'train' || (save.zone === 'camp' && !night) ? 'night' : night === 'close' || closing !== 'open' ? 'evening' : 'day';
   const [photos, setPhotos] = useState<PhotoSlot[]>([]);
   const [photoError, setPhotoError] = useState<string>();
   const [no3d, setNo3d] = useState(false);
@@ -159,6 +162,13 @@ export default function App() {
     plaza.current?.setShutter(false, true);
     await speak(cues.closing(), 820, 'crank');
     if (run !== nightRun.current) return;
+    prefetchVoicePack('camp');
+    setNight('train');
+    const speech = speak(['night.train'], 2500, 'chime');
+    const rails = setInterval(() => sound.effect('rail'), 1300);
+    try { await speech; } finally { clearInterval(rails); }
+    if (run !== nightRun.current) return;
+    plaza.current?.setZone('camp');
     const names = plaza.current?.startBedtime(4) ?? [];
     setNight('tuck');
     nightBusy.current = false;
@@ -211,13 +221,15 @@ export default function App() {
             sound.hush();
             advance({ type: 'kitchen' });
             setScreen('bake');
-          } else void sound.say(cues.greet(a.id as CastId | 'photo'), 'boing');
+          } else if (a.id === 'airship') sound.effect('propeller');
+          else void sound.say(cues.greet(a.id as CastId | 'photo'), 'boing');
         },
         landed: (prize) => {
           setShownOpened(prizeProgress(saveRef.current));
           delivery.current = false;
           setDelivering(false);
           void sound.say(cues.prize(prize), 'pop');
+          if (prize.type === 'parade' || prizeProgress(saveRef.current) === PRIZES.length) setFinale(true);
         },
         tucked: (a, remaining) => {
           // ふわっ → おねえさん「こむぎ、おやすみー。とんとん。」→ こむぎ「むにゃむにゃ……」
@@ -234,6 +246,7 @@ export default function App() {
     p.setRoster([...STARTERS, ...friendsUnlocked(prizeProgress(s))], s.settings.crowd);
     p.setDecorations(decosUnlocked(prizeProgress(s)));
     if (s.today.asleep) {
+      p.setZone('camp');
       p.setPhase('night');
       p.setShutter(false, true, true);
       p.startBedtime(4);
@@ -245,10 +258,13 @@ export default function App() {
     };
   }, [advance, endNap, finishNight]);
 
+  const zone = night === 'tuck' || night === 'asleep' || night === 'train' ? 'camp' : save.zone;
+  const worldZone = screen === 'ride' && 'vehicle' in trip && (trip.stage === 'travel' || trip.stage === 'arrived') ? trip.to : zone;
   useLayoutEffect(() => {
     const p = plaza.current;
     if (!p) return;
-    p.setZone(screen === 'night' ? 'plaza' : save.zone);
+    p.setZone(worldZone);
+    p.setDecorations(decosUnlocked(shownOpened));
     p.fit(vp.w, vp.h, landscape ? { bottom: 0, right: dock } : { bottom: dock, right: 0 });
     const areaW = vp.w - (landscape ? dock : 0);
     const areaH = vp.h - (landscape ? 0 : dock);
@@ -256,7 +272,7 @@ export default function App() {
       ...target, point: [Math.max(48, Math.min(areaW - 48, x)), Math.max(48, Math.min(areaH - 48, y))],
     })));
     setTargets({ daybed: p.objectPosition('daybed'), shutter: p.objectPosition('shutter') });
-  }, [vp, landscape, dock, save.zone, screen]);
+  }, [vp, landscape, dock, worldZone, screen, shownOpened]);
 
   const shutterReady = screen === 'plaza' && closing === 'last' && !delivering && !save.pendingCapsule;
   useEffect(() => {
@@ -265,20 +281,23 @@ export default function App() {
   }, [sky, shutterReady, night]);
 
   const roster = useMemo<CastId[]>(() => {
-    const visiting: CastId[] = save.zone === 'forest' ? ['deer'] : save.zone === 'harbor' ? ['seal'] : [];
+    const visiting: CastId[] = save.zone === 'forest' ? ['deer'] : save.zone === 'harbor' ? ['seal'] : save.zone === 'camp' ? ['wolf', 'goat'] : [];
     return [...visiting, ...STARTERS, ...friendsUnlocked(shownOpened)];
   }, [shownOpened, save.zone]);
   useEffect(() => {
     plaza.current?.setRoster(roster, save.settings.crowd);
-    plaza.current?.setDecorations(decosUnlocked(shownOpened));
   }, [roster, save.settings.crowd, shownOpened, save.zone]);
   useEffect(() => {
     plaza.current?.setPhotos(photos.map((p) => p.url));
   }, [photos]);
   useEffect(() => {
-    const on = (screen === 'plaza' || (screen === 'night' && night !== 'asleep')) && gate === 'none';
+    const on = (screen === 'plaza' || (screen === 'night' && (night === 'close' || night === 'tuck'))) && gate === 'none';
     plaza.current?.setActive(on);
   }, [screen, night, gate]);
+
+  useEffect(() => {
+    if (screen === 'plaza') sound.setMusic(zone === 'camp' ? 'night' : 'day');
+  }, [screen, zone]);
 
   // ---------------------------------------------------------------- family cloud
   // Opening the app (and coming back to it) pulls the latest progress from the
@@ -302,6 +321,7 @@ export default function App() {
         if (next.today.asleep && screenRef.current === 'plaza') {
           endNap();
           setScreen('night'); setNight('asleep');
+          plaza.current?.setZone('camp');
           plaza.current?.setShutter(false, true, true);
           plaza.current?.startBedtime(4); plaza.current?.sleepAll();
           sound.setMusic('off');
@@ -472,10 +492,11 @@ export default function App() {
   const onRound = (kind: GameKind, r: RoundResult) => {
     if (screenRef.current !== kind) return;
     tickRef.current(false);
-    const played = level(kind);
+    const played = r.level ?? level(kind);
     const reward = round + 1 >= roundLimit;
     setSave((s) => {
-      let n = noteRound(recordOutcome(s, kind, r.firstTry), kind, r.firstTry, played);
+      const trained = kind === 'word' && played !== level(kind) ? undefined : r.firstTry;
+      let n = noteRound(recordOutcome(s, kind, trained), kind, r.firstTry, played);
       for (const w of r.words ?? []) n = noteWord(n, w);
       if (r.count) n = noteCount(n, r.count);
       if (kind === 'peek') n = noteFound(n);
@@ -494,11 +515,17 @@ export default function App() {
     const prize = prizeAt(prizeProgress(saveRef.current));
     delivery.current = !!plaza.current;
     setDelivering(delivery.current);
-    setSave(openCapsule);
+    setSave(s => {
+      const next = openCapsule(s);
+      return prize.type === 'parade' ? addBread(next, { shape: 'round', topping: 'celebration' }) : next;
+    });
     setScreen('plaza');
     plaza.current?.setActive(true);
     if (delivery.current) setTimeout(() => plaza.current?.drop(prize), 250);
-    else setShownOpened(prizeProgress(saveRef.current));
+    else {
+      setShownOpened(prizeProgress(saveRef.current));
+      if (prize.type === 'parade' || prizeProgress(saveRef.current) === PRIZES.length) setFinale(true);
+    }
   };
 
   const exitTrip = () => {
@@ -547,6 +574,7 @@ export default function App() {
     ...photos.map((p) => `photo:${p.url}`),
   ], [roster, photos]);
 
+  const knownWords = useMemo(() => new Set(Object.keys(save.stats?.words ?? {})), [save.stats?.words]);
   const level = (kind: GameKind) => effectiveLevel(kind, save.zpd[kind], save.settings.level);
   const settings = (patch: Partial<Settings>) => setSave(
     s => ({ ...s, settings: { ...s.settings, ...patch } }),
@@ -588,17 +616,27 @@ export default function App() {
   }, []);
 
   const inGame = screen === 'word' || screen === 'feed' || screen === 'peek';
-  const zone = screen === 'night' ? 'plaza' : save.zone;
-  const playLabel = { word: 'ことば', feed: 'ぱんを どうぞ', peek: 'いない いない ばあ', match: 'ぴったんこ', wash: 'ごしごし' };
-  const playArt = { word: <WordCardIcon />, feed: <Bun />, peek: <PeekIcon />,
-    match: <span className="emoji" aria-hidden="true">🟣</span>, wash: <span className="emoji" aria-hidden="true">🫧</span> };
+  const playLabel = { word: 'ことば', feed: 'ぱんを どうぞ', peek: 'いない いない ばあ', match: 'ぴったんこ', wash: 'ごしごし', music: 'ぽかぽか おんがくたい' };
+  const playArt = { word: <WordCardIcon />, feed: <Bun />, peek: zone === 'camp' ? <TentIcon /> : <PeekIcon />,
+    match: <span className="emoji" aria-hidden="true">🟣</span>, wash: <span className="emoji" aria-hidden="true">🫧</span>, music: <BandIcon /> };
   const playable = closing !== 'last' && !cloudLoading && !delivering;
+  const openBand = (isFinale = false) => {
+    if (!playable || screenRef.current !== 'plaza' || request.current) return;
+    sound.hush();
+    endNap();
+    setBandFinale(isFinale);
+    if (isFinale) setFinale(false);
+    setScreen('music');
+  };
+  useEffect(() => {
+    if (screen === 'music' && (assist || closing === 'last')) setScreen('plaza');
+  }, [screen, assist, closing]);
   const targetStyle = (point?: [number, number]) => point ? { left: point[0], top: point[1] } : undefined;
 
   return (
     <div className={`app sky-${sky}${landscape ? ' landscape' : ' portrait'}`} style={{ ['--dock' as string]: `${dock}px` }} data-screen={screen} data-zone={zone} data-closing={night ?? closing} data-nap={nap}>
       <div className="sky" aria-hidden="true"><span className="sun" /><span className="stars" /></div>
-      <canvas ref={canvas} className="plaza-canvas" aria-label={zone === 'plaza' ? 'ぱんこうじょう ひろば' : zone === 'forest' ? 'もりの ぴくにっく えき' : 'うみべの みなと'} data-testid="plaza" />
+      <canvas ref={canvas} className="plaza-canvas" aria-label={zone === 'plaza' ? 'ぱんこうじょう ひろば' : zone === 'forest' ? 'もりの ぴくにっく えき' : zone === 'camp' ? 'ほしぞら きゃんぷ' : 'うみべの みなと'} data-testid="plaza" />
       {no3d && <div className="no3d" aria-hidden="true"><HouseIcon /></div>}
 
       {screen === 'plaza' && (
@@ -618,16 +656,21 @@ export default function App() {
           {closing !== 'last' && (
             <>
               <nav className="dock" aria-label="あそび">
-                {arrivalGames(zone).map(k => <Tap key={k} className={`dock-btn ${k}-btn`} label={playLabel[k]} onTap={() => startGame(k)} disabled={!playable} data-testid={`go-${k}`}>{playArt[k]}</Tap>)}
+                {arrivalGames(zone).map(k => <Tap key={k} className={`dock-btn ${k}-btn`} label={playLabel[k]} onTap={() => k === 'music' ? openBand() : startGame(k)} disabled={!playable} data-testid={`go-${k}`}>{playArt[k]}</Tap>)}
               </nav>
               {playable && <>
                 <StopButtons zone={zone} basket={save.basket} earnedCapsule={save.pendingCapsule === true} onKitchen={() => { startGame('bake'); if (screenRef.current === 'bake') advance({ type: 'kitchen' }); }} onBoard={board} />
                 {zoneTargets.map(target => <Tap className="scene-target zone-target" key={target.id} quiet label={target.label} style={targetStyle(target.point)}
                   data-testid={`feature-${target.id}`} onTap={() => {
                     plaza.current?.playFeature(target.id);
-                    void sound.say([`yard.${target.id}`], target.id === 'crossing' ? 'crossing' : undefined);
+                    if (target.id === 'band') { openBand(); return; }
+                    if (target.id === 'tent') { startGame('peek'); return; }
+                    const effect = target.id === 'crossing' ? 'crossing' : target.id === 'fire' ? 'crackle' : target.id === 'star' ? 'sparkle' : undefined;
+                    void sound.say([target.id.startsWith('deco.') ? target.id : `yard.${target.id}`], effect);
                     if (target.id === 'shower') startGame('wash');
                   }}><span className="zone-dot" aria-hidden="true" /></Tap>)}
+                {finale && <Tap className="band-finale invite" label="おいわいの おんがくたい" data-testid="band-finale"
+                  onTap={() => openBand(true)}><span className="emoji" aria-hidden="true">🎺</span></Tap>}
                 {save.pendingCapsule && <Tap className="delivery-capsule invite" label="かぷせる" data-testid="delivery-capsule" onTap={showCapsule}><span aria-hidden="true" /></Tap>}
               </>}
             </>
@@ -640,14 +683,16 @@ export default function App() {
           <div className="tokens round-tokens" aria-hidden="true" data-testid="round-tokens" data-left={roundLimit - round}>
             {Array.from({ length: roundLimit }, (_, i) => <span key={i} className={i < roundLimit - round ? '' : 'used'}><Bun /></span>)}
           </div>
-          {screen === 'word' && <WordGame key={`${sessionId}-${round}`} level={level('word')} recent={save.recentWords} first={round === 0} assist={assist && gate === 'none'} onRound={(r) => onRound('word', r)} />}
+          {screen === 'word' && <WordGame key={`${sessionId}-${round}`} level={level('word')} known={knownWords} recent={save.recentWords} first={round === 0} assist={assist && gate === 'none'} onRound={(r) => onRound('word', r)} />}
           {screen === 'feed' && <FeedGame key={`${sessionId}-${round}`} level={level('feed')} bread={save.basket[0]} eater={friends[(round + sessionId * 3) % friends.length] ?? 'bear'} first={round === 0} assist={assist && gate === 'none'} onRound={(r) => onRound('feed', r)} />}
-          {screen === 'peek' && <PeekGame key={`${sessionId}-${round}`} level={level('peek')} friends={friends} first={round === 0} assist={assist && gate === 'none'} onRound={(r) => onRound('peek', r)} />}
+          {screen === 'peek' && <PeekGame key={`${sessionId}-${round}`} level={level('peek')} friends={friends} tent={zone === 'camp'} first={round === 0} assist={assist && gate === 'none'} onRound={(r) => onRound('peek', r)} />}
         </section>
       )}
 
+      {screen === 'music' && <MusicBand friends={zone === 'camp' ? friends : ['bear', 'rabbit', 'elephant']} finale={bandFinale} close={() => setScreen('plaza')} />}
+      {night === 'train' && <NightTrain />}
       {screen === 'bake' && (trip.stage === 'knead' || trip.stage === 'top' || trip.stage === 'oven' || trip.stage === 'baked') &&
-        <Kitchen state={trip} level={level('bake')} visit={save.today.plays.bake} act={advance} close={exitTrip} assist={assist && gate === 'none'} />}
+        <Kitchen state={trip} unlocked={decosUnlocked(shownOpened)} level={level('bake')} visit={save.today.plays.bake} act={advance} close={exitTrip} assist={assist && gate === 'none'} />}
       {screen === 'ride' && 'vehicle' in trip &&
         <Ride state={trip} act={advance} close={exitTrip} deliver={deliverBread} assist={assist && gate === 'none'} />}
       {screen === 'match' && <MatchGame key={`${sessionId}-${round}`} level={level('match')} round={sessionId + round}

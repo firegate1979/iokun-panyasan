@@ -26,7 +26,7 @@ export type ChibiSpec = {
   quirk: 'tray' | 'hop2' | 'trunk' | 'flap' | 'bigjump' | 'waddle' | 'tailwag' | 'sniff' | 'scurry' | 'chest';
 };
 
-export const chibiIds = ['bear', 'rabbit', 'elephant', 'chick', 'frog', 'penguin', 'fox', 'pig', 'mouse', 'lion', 'sheep', 'kitten', 'squirrel', 'raccoon', 'owl', 'giraffe', 'hippo', 'hedgehog', 'deer', 'seal'] as const;
+export const chibiIds = ['bear', 'rabbit', 'elephant', 'chick', 'frog', 'penguin', 'fox', 'pig', 'mouse', 'lion', 'sheep', 'kitten', 'squirrel', 'raccoon', 'owl', 'giraffe', 'hippo', 'hedgehog', 'deer', 'seal', 'redpanda', 'mole', 'dog', 'whale', 'otter', 'bee', 'sparrow', 'bat', 'wolf', 'goat'] as const;
 export type ChibiId = (typeof chibiIds)[number];
 export type CastId = ChibiId | 'robot' | 'airship';
 
@@ -51,6 +51,16 @@ export const CHIBI: Record<ChibiId, ChibiSpec> = {
   hedgehog: { id: 'hedgehog', name: 'ちく', kind: 'はりねずみ', body: 0x957968, belly: 0xffe0b4, ear: 'tuft', muzzle: true, scarf: 0x81d7bc, quirk: 'scurry' },
   deer: { id: 'deer', name: 'こはく', kind: 'しか', body: 0xbb784b, belly: 0xfde2bb, ear: 'long', muzzle: true, scarf: 0x81d7bc, quirk: 'hop2' },
   seal: { id: 'seal', name: 'しずく', kind: 'あざらし', body: 0xadc6d8, belly: 0xe4f4fb, ear: 'none', wing: true, scarf: 0x81d7bc, quirk: 'waddle' },
+  redpanda: { id: 'redpanda', name: 'くるくる', kind: 'れっさーぱんだ', body: 0xd68650, belly: 0xf9d5ab, ear: 'round', muzzle: true, tail: 2, scarf: 0xffc76f, quirk: 'tailwag' },
+  mole: { id: 'mole', name: 'ほりり', kind: 'もぐら', body: 0x8a7483, belly: 0xe2c4b6, ear: 'round', muzzle: true, snout: true, scarf: 0x8fdbca, quirk: 'sniff' },
+  dog: { id: 'dog', name: 'れすきゅー', kind: 'いぬ', body: 0xd79867, belly: 0xfff1c8, ear: 'flap', muzzle: true, tail: 2, scarf: 0xff9e97, quirk: 'tailwag' },
+  whale: { id: 'whale', name: 'ざぶん', kind: 'くじら', body: 0x6097cc, belly: 0xd5f3ff, ear: 'none', wing: true, scarf: 0xb8a0ec, quirk: 'waddle' },
+  otter: { id: 'otter', name: 'ちゅるり', kind: 'かわうそ', body: 0xa87552, belly: 0xf4d5a5, ear: 'round', muzzle: true, tail: 2, scarf: 0xffc76f, quirk: 'scurry' },
+  bee: { id: 'bee', name: 'ぶんぶん', kind: 'はち', body: 0xf8c349, belly: 0xfff0a7, ear: 'tuft', wing: true, scarf: 0x8fdbca, quirk: 'flap' },
+  sparrow: { id: 'sparrow', name: 'ちゅん', kind: 'すずめ', body: 0xac774f, belly: 0xfff0d7, ear: 'none', wing: true, beak: true, scarf: 0xff9e97, quirk: 'flap' },
+  bat: { id: 'bat', name: 'きらり', kind: 'こうもり', body: 0x887db7, belly: 0xe5c6ee, ear: 'big', wing: true, scarf: 0xb8a0ec, quirk: 'flap' },
+  wolf: { id: 'wolf', name: 'るな', kind: 'おおかみ', body: 0x8796bb, belly: 0xe4e9ff, ear: 'point', muzzle: true, tail: 2, scarf: 0xffc76f, quirk: 'hop2' },
+  goat: { id: 'goat', name: 'めえ', kind: 'やぎ', body: 0xe5d6bf, belly: 0xfff0dc, ear: 'long', muzzle: true, tail: 2, scarf: 0x8fdbca, quirk: 'chest' },
 };
 
 export const ROBOT = { id: 'robot' as const, name: 'ごとごと', kind: 'おーぶんろぼ' };

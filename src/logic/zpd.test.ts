@@ -5,6 +5,14 @@ const run = (state: LevelState, outs: [string, boolean][], kind: 'word' | 'feed'
   outs.reduce((s, [day, firstTry]) => record(kind, s, { day, firstTry }), state);
 
 describe('ZPD levels', () => {
+  it('promotes from word L3 across days and returns from L4 after repeated help', () => {
+    const promoted = Array.from({ length: 6 }, (_, i) => ({day: i < 3 ? '2026-12-19' : '2026-12-20', firstTry:true}))
+      .reduce((z, result) => record('word', z, result), {level:3, hist:[]} as ReturnType<typeof initialLevel>);
+    expect(promoted.level).toBe(4);
+    const fallback = Array.from({ length: 4 }, () => ({day:'2026-12-20', firstTry:false}))
+      .reduce((z, result) => record('word', z, result), promoted);
+    expect(fallback.level).toBe(3);
+  });
   it('starts at L1 (feed: one bun)', () => {
     expect(initialLevel('word').level).toBe(1);
     expect(initialLevel('feed').level).toBe(1);
@@ -26,9 +34,9 @@ describe('ZPD levels', () => {
     expect(f.level).toBe(1);
   });
   it('caps at the maximum', () => {
-    let s: LevelState = { level: 3, hist: [] };
+    let s: LevelState = { level: 4, hist: [] };
     s = run(s, Array.from({ length: 6 }, (_, i) => [`d${i % 2}`, true] as [string, boolean]));
-    expect(s.level).toBe(3);
+    expect(s.level).toBe(4);
   });
   it('a fixed parent setting wins; feed step n is level n+1', () => {
     const st = { level: 2, hist: [] };

@@ -1,7 +1,7 @@
 // Append-only catalog. The first 40 positions and IDs never change once shipped
 // (records and the parent view refer to them).
 
-export type Category = 'animal' | 'vehicle' | 'food' | 'color' | 'feeling' | 'work' | 'produce' | 'life';
+export type Category = 'animal' | 'vehicle' | 'food' | 'color' | 'feeling' | 'work' | 'produce' | 'life' | 'creature' | 'nature' | 'action' | 'state';
 
 export type Word = {
   id: string;
@@ -14,7 +14,7 @@ export type Word = {
   pic: string;
 };
 
-export const CATEGORIES: readonly Category[] = ['animal', 'vehicle', 'food', 'color', 'feeling', 'work', 'produce', 'life'];
+export const CATEGORIES: readonly Category[] = ['animal', 'vehicle', 'food', 'color', 'feeling', 'work', 'produce', 'life', 'creature', 'nature', 'action', 'state'];
 
 export const CATEGORY_LABEL: Record<Category, string> = {
   animal: 'どうぶつ',
@@ -24,6 +24,10 @@ export const CATEGORY_LABEL: Record<Category, string> = {
   feeling: 'きもち・ようす',
   work: 'はたらくくるま',
   produce: 'くだもの・やさい',
+  creature: 'きょうりゅう・いきもの',
+  nature: 'しぜん・かたち',
+  action: 'うごき',
+  state: 'おおきさ・ようす',
   life: 'からだ・せいかつ',
 };
 
@@ -112,6 +116,46 @@ export const WORDS: readonly Word[] = [
   { id: 'w_wash', cat: 'life', name: 'あらう', sound: 'ごしごし', pic: '🫧' },
   { id: 'w_wipe', cat: 'life', name: 'ふく', sound: 'きゅっきゅ', pic: '🧽' },
   { id: 'w_tidy', cat: 'life', name: 'かたづける', sound: 'ぽんぽん', pic: '🧺' },
+  { id: 'w_trex', cat: 'creature', name: 'てぃらのさうるす', sound: 'てぃらのさうるす', pic: '🦖' },
+  { id: 'w_trike', cat: 'creature', name: 'とりけらとぷす', sound: 'とりけらとぷす', pic: '🦕' },
+  { id: 'w_stego', cat: 'creature', name: 'すてごさうるす', sound: 'すてごさうるす', pic: '🦕' },
+  { id: 'w_ptera', cat: 'creature', name: 'ぷてらのどん', sound: 'ぷてらのどん', pic: '🪽' },
+  { id: 'w_butterfly', cat: 'creature', name: 'ちょうちょ', sound: 'ちょうちょ', pic: '🦋' },
+  { id: 'w_ladybug', cat: 'creature', name: 'てんとうむし', sound: 'てんとうむし', pic: '🐞' },
+  { id: 'w_octopus', cat: 'creature', name: 'たこ', sound: 'たこ', pic: '🐙' },
+  { id: 'w_crab', cat: 'creature', name: 'かに', sound: 'かに', pic: '🦀' },
+  { id: 'w_dolphin', cat: 'creature', name: 'いるか', sound: 'いるか', pic: '🐬' },
+  { id: 'w_turtle', cat: 'creature', name: 'かめ', sound: 'かめ', pic: '🐢' },
+  { id: 'w_star', cat: 'nature', name: 'ほし', sound: 'ほし', pic: '⭐' },
+  { id: 'w_moon', cat: 'nature', name: 'つき', sound: 'つき', pic: '🌙' },
+  { id: 'w_rain', cat: 'nature', name: 'あめ', sound: 'あめ', pic: '🌧️' },
+  { id: 'w_snow', cat: 'nature', name: 'ゆき', sound: 'ゆき', pic: '❄️' },
+  { id: 'w_cloud', cat: 'nature', name: 'くも', sound: 'くも', pic: '☁️' },
+  { id: 'w_rainbow', cat: 'nature', name: 'にじ', sound: 'にじ', pic: '🌈' },
+  { id: 'w_mountain', cat: 'nature', name: 'やま', sound: 'やま', pic: '⛰️' },
+  { id: 'w_circle', cat: 'nature', name: 'まる', sound: 'まる', pic: '🟠' },
+  { id: 'w_triangle', cat: 'nature', name: 'さんかく', sound: 'さんかく', pic: '🔺' },
+  { id: 'w_square', cat: 'nature', name: 'しかく', sound: 'しかく', pic: '🟦' },
+  { id: 'w_jump', cat: 'action', name: 'とぶ', sound: 'とぶ', pic: '🐇' },
+  { id: 'w_walk', cat: 'action', name: 'あるく', sound: 'あるく', pic: '🚶' },
+  { id: 'w_sleep', cat: 'action', name: 'ねる', sound: 'ねる', pic: '🛌' },
+  { id: 'w_drink', cat: 'action', name: 'のむ', sound: 'のむ', pic: '🥤' },
+  { id: 'w_open', cat: 'action', name: 'あける', sound: 'あける', pic: '📦' },
+  { id: 'w_close', cat: 'action', name: 'しめる', sound: 'しめる', pic: '🚪' },
+  { id: 'w_spin', cat: 'action', name: 'まわる', sound: 'まわる', pic: '🎡' },
+  { id: 'w_roll', cat: 'action', name: 'ころがる', sound: 'ころがる', pic: '⚽' },
+  { id: 'w_push', cat: 'action', name: 'おす', sound: 'おす', pic: '🛒' },
+  { id: 'w_pull', cat: 'action', name: 'ひく', sound: 'ひく', pic: '🛷' },
+  { id: 'w_medium', cat: 'state', name: 'まんなか', sound: 'まんなか', pic: '🐕' },
+  { id: 'w_long', cat: 'state', name: 'ながい', sound: 'ながい', pic: '🦒' },
+  { id: 'w_short', cat: 'state', name: 'みじかい', sound: 'みじかい', pic: '📏' },
+  { id: 'w_hot', cat: 'state', name: 'あつい', sound: 'あつい', pic: '♨️' },
+  { id: 'w_cold', cat: 'state', name: 'つめたい', sound: 'つめたい', pic: '🧊' },
+  { id: 'w_soft', cat: 'state', name: 'やわらかい', sound: 'やわらかい', pic: '🧸' },
+  { id: 'w_hard', cat: 'state', name: 'かたい', sound: 'かたい', pic: '🪨' },
+  { id: 'w_fast', cat: 'state', name: 'はやい', sound: 'はやい', pic: '🏎️' },
+  { id: 'w_slow', cat: 'state', name: 'ゆっくり', sound: 'ゆっくり', pic: '🐌' },
+  { id: 'w_bright', cat: 'state', name: 'あかるい', sound: 'あかるい', pic: '💡' },
 ];
 
 export const LEGACY_WORDS = WORDS.slice(0, 40);
@@ -128,5 +172,9 @@ export const HOME_IDEA: Record<Category, (w: Word) => string> = {
   work: w => `おさんぽで「${w.name}」をさがしてみましょう。`,
   produce: w => `お店や食卓で「${w.name}」を見つけてみましょう。`,
   life: w => `おうちで「${w.name}」を指さしたり、まねしたりして遊びましょう。`,
+  creature: w => `「${w.name}」を絵本やおもちゃで見つけてみましょう。`,
+  nature: w => `「${w.name}」を絵本やおもちゃで見つけてみましょう。`,
+  action: w => `「${w.name}」を絵本やおもちゃで見つけてみましょう。`,
+  state: w => `「${w.name}」を絵本やおもちゃで見つけてみましょう。`,
   feeling: (w) => `絵本の表情を見て「${w.name}かな？」。大人が表情をまねして見せるだけで十分です。`,
 };

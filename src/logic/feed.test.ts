@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { COUNT_WORDS, give, makeFeedRound, startFeed } from './feed';
+import { COUNT_WORDS, give, makeFeedRound, startFeed, shareBread, startSharing } from './feed';
 
 describe('パンを どうぞ: one tap = one bun = one count, stops by itself', () => {
-  it.each([[1, 1, 1], [2, 2, 2], [3, 3, 3], [4, 2, 3]])('level %i asks for %i with %i on the plate', (level, need, plate) => {
+  it.each([[1, 1, 1], [2, 2, 2], [3, 3, 3], [4, 2, 2]])('level %i asks for %i with %i on the plate', (level, need, plate) => {
     expect(makeFeedRound(level)).toEqual({ level, need, plate });
   });
   it('counts each bun, then refuses extra buns (giving too many cannot happen)', () => {
@@ -19,18 +19,15 @@ describe('パンを どうぞ: one tap = one bun = one count, stops by itself', 
     expect(extra.kind).toBe('ignored');
     expect(same.eaten).toBe(3);
   });
-  it('L4: three on the plate, two asked; one is left for next time', () => {
-    let p = startFeed(makeFeedRound(4));
-    let last;
-    for (let i = 0; i < 5; i++) [p, last] = give(p);
-    expect(p.eaten).toBe(2);
-    expect(last!.kind).toBe('ignored');
-    const [, full] = give(startFeed({ ...makeFeedRound(4), }));
-    expect(full).toMatchObject({ kind: 'eat', count: 1, full: false });
-    let q = startFeed(makeFeedRound(4));
-    [q] = give(q);
-    const [, end] = give(q);
-    expect(end).toEqual({ kind: 'eat', count: 2, full: true, leftover: 1 });
+  it('L4 shares one bread per friend in either order and cannot double serve', () => {
+    const first = shareBread(startSharing, 1);
+    expect(first).toEqual({ served: [1], helped: false });
+    const repeat = shareBread(first, 1);
+    expect(repeat).toEqual({ served: [1], helped: true });
+    const complete = shareBread(repeat, 0);
+    expect(complete.served).toEqual([1, 0]);
+    expect(shareBread(complete, 0)).toBe(complete);
+    expect(shareBread(shareBread(startSharing, 0), 1).served).toEqual([0, 1]);
   });
   it('names amounts in words, never numerals', () => {
     expect(COUNT_WORDS).toEqual(['ひとつ', 'ふたつ', 'みっつ']);

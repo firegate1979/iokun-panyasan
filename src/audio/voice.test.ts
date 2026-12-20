@@ -55,8 +55,8 @@ describe('script v1.1 (おねえさん + 12 なかま)', () => {
 
   it('each friend speaks with its own voice, おねえさん with hers', () => {
     const vv = Object.entries(CAST).filter(([r]) => r !== 'onee');
-    expect(vv).toHaveLength(22);
-    expect(new Set(vv.map(([, v]) => v.speaker)).size).toBe(22);
+    expect(vv).toHaveLength(31);
+    expect(new Set(vv.map(([, v]) => v.speaker)).size).toBe(31);
     for (const [, v] of vv) expect(v.engine).toBe('voicevox');
     expect(CAST.onee).toMatchObject({ engine: 'aivis', speaker: '花音' });
     for (const id of chibiIds) for (const k of ['greet1', 'hungry', 'eat1', 'full', 'baa', 'sleep']) expect(ids.has(`${id}.${k}`), `${id}.${k}`).toBe(true);
@@ -189,7 +189,7 @@ describe('voice pack (pre-recorded, 44.1 kHz / 96 kbps MP3)', () => {
 
   it('every callee has where / goodnight lines', () => {
     for (const c of CALLEES) for (const k of ['where1', 'where2', 'goodnight']) expect(ids.has(`${k}.${c}`), `${k}.${c}`).toBe(true);
-    expect(Object.keys(CHIBI)).toHaveLength(20);
+    expect(Object.keys(CHIBI)).toHaveLength(30);
   });
 });
 

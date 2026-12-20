@@ -8,6 +8,7 @@ export type WordRound = {
   /** L0 has no target: every touch simply names the card. */
   target?: Word;
   cards: Word[];
+  phrase?: TwoWordPhrase;
 };
 
 export type WordPlay = {
@@ -43,6 +44,32 @@ export function shuffle<T>(items: readonly T[], rng: Rng): T[] {
   return a;
 }
 
+type PhraseCard = { label: string; pic: string; small?: boolean; color?: string; actor?: 'bear' | 'rabbit' };
+type TwoWordPhrase = { id: string; words: string[]; cards: [PhraseCard, PhraseCard, PhraseCard] };
+
+export const TWO_WORD_PHRASES: readonly TwoWordPhrase[] = [
+  { id: 'eat', words: ['w_eat'], cards: [
+    { label: 'たべてる こむぎ', pic: '🥐', actor: 'bear' },
+    { label: 'ねてる こむぎ', pic: '🌙', actor: 'bear' },
+    { label: 'たべてる みみ', pic: '🥐', actor: 'rabbit' },
+  ] },
+  { id: 'bread', words: ['w_large', 'w_bread'], cards: [
+    { label: 'おおきい ぱん', pic: '🍞' },
+    { label: 'ちいさい ぱん', pic: '🍞', small: true },
+    { label: 'おおきい りんご', pic: '🍎' },
+  ] },
+  { id: 'apple', words: ['w_large', 'w_apple'], cards: [
+    { label: 'おおきい りんご', pic: '🍎' },
+    { label: 'ちいさい りんご', pic: '🍎', small: true },
+    { label: 'おおきい ぱん', pic: '🍞' },
+  ] },
+  { id: 'car', words: ['w_red', 'w_car'], cards: [
+    { label: 'あかい くるま', pic: 'car', color: '#ed6657' },
+    { label: 'あおい くるま', pic: 'car', color: '#478cdc' },
+    { label: 'あかい ふね', pic: 'boat', color: '#ed6657' },
+  ] },
+];
+
 /** Pick the least recently asked word so the words rotate evenly. */
 export function nextTarget(recent: readonly string[], rng: Rng, pool: readonly Word[] = WORDS): Word {
   const fresh = pool.filter((w) => !recent.includes(w.id));
@@ -59,7 +86,7 @@ export function nextTarget(recent: readonly string[], rng: Rng, pool: readonly W
   return best;
 }
 
-export function makeWordRound(level: number, recent: readonly string[], rng: Rng, pool = WORDS): WordRound {
+export function makeWordRound(level: number, recent: readonly string[], rng: Rng, pool = WORDS, known?: ReadonlySet<string>, cachedPhrases?: ReadonlySet<string>): WordRound {
   const categoryWords = (cat: Word['cat']) => pool === WORDS ? wordsIn(cat) : pool.filter(w => w.cat === cat);
   const available = CATEGORIES.filter(c => categoryWords(c).length > 0);
   if (level <= 0) {
@@ -67,7 +94,20 @@ export function makeWordRound(level: number, recent: readonly string[], rng: Rng
     const cards = shuffle(categoryWords(cat), rng);
     return { level: 0, cards: [...cards, ...shuffle(pool.filter(w => w.cat !== cat), rng)].slice(0, 4) };
   }
-  const target = nextTarget(recent, rng, pool);
+  const phrases = level === 4 ? TWO_WORD_PHRASES.filter(p =>
+    (pool === WORDS || cachedPhrases?.has(p.id)) && (!known || p.words.every(id => known.has(id)))) : [];
+  if (phrases.length) {
+    const phrase = phrases.find(p => !recent.includes(p.words.at(-1)!)) ?? pick(phrases, rng);
+    const cards = phrase.cards.map((c, i): Word => ({
+      id: `phrase-${i}`, cat: 'state', name: c.label, sound: '', pic: c.pic,
+    }));
+    return { level, phrase, target: cards[0], cards: shuffle(cards, rng) };
+  }
+  const needsPrerequisites = level === 4;
+  level = Math.min(3, level);
+  const unfamiliar = needsPrerequisites && known && !phrases.length && pool === WORDS ?
+    TWO_WORD_PHRASES[0].words.find(id => !known.has(id)) : undefined;
+  const target = pool.find(w => w.id === unfamiliar) ?? nextTarget(recent, rng, pool);
   const n = level === 1 ? 2 : 3;
   let distractors: Word[];
   if (level >= 3 && categoryWords(target.cat).length >= n) {

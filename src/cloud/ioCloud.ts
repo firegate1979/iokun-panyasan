@@ -1,6 +1,7 @@
 // The transport allowlist contains only progress, fixed IDs and shared preferences.
 import { CloudSave, type CloudAdapter, type Doc } from './client';
 import type { Rules } from './merge3';
+import { LEGACY_PRIZE_COUNT, PRIZES } from '../logic/gacha';
 import { LEVEL_RANGE } from '../logic/zpd';
 import { LEGACY_WORDS, WORDS } from '../logic/catalog';
 import { dayKey, dayProgress, emptyDay, emptyStats, gameCounts, hasProgress, KINDS, LEGACY_SAVE_KEY,
@@ -10,8 +11,8 @@ export const FAMILY_ORIGIN = 'https://mojikazu-family-woff.kichijoji-osaki-clini
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const OLD = ['word', 'feed', 'peek'] as const;
 const NEW = ['match', 'wash', 'bake', 'ride'] as const;
-const zoneKeys = ['plaza', 'forest', 'harbor'] as const;
-const tripKeys = ['forest', 'harbor'] as const;
+const zoneKeys = ['plaza', 'forest', 'harbor', 'camp'] as const;
+const tripKeys = ['forest', 'harbor', 'camp'] as const;
 const cats = new Map(WORDS.map(w => [w.id, w.cat]));
 const oldIds = new Set(LEGACY_WORDS.map(w => w.id));
 const wordIndex = new Map(WORDS.map((w, i) => [w.id, i]));
@@ -64,7 +65,7 @@ function project(doc: IoDoc, schema: number): IoDoc {
   const kinds = select(games(v), k => count(stats.kinds?.[k])) as Stats['kinds'];
   const zpd = select(games(v), k => {
     const state = doc.zpd[k], range = LEVEL_RANGE[k];
-    return { level: Math.max(range.min, count(state?.level ?? range.start, range.max)),
+    return { level: Math.max(range.min, count(state?.level ?? range.start, k === 'word' ? 3 : range.max)),
       hist: (state?.hist ?? []).filter(o => DATE.test(o.day) && typeof o.firstTry === 'boolean').slice(-8)
         .map(o => ({ day: o.day, firstTry: o.firstTry })) };
   });
@@ -79,7 +80,7 @@ function project(doc: IoDoc, schema: number): IoDoc {
     settings, days: {},
     stats: { words: select(uniqueWords(Object.keys(stats.words), v), id => count(stats.words[id])), kinds,
       feed: select(['1','2','3','4'] as const, k => count(stats.feed[k])), rounds: sum(kinds), repeats: count(stats.repeats) },
-    ...(v === 2 ? { legacyBase: count(doc.legacyBase, 99999), v2Opened: count(doc.v2Opened, 25) } : {}),
+    ...(v === 2 ? { legacyBase: count(doc.legacyBase, 99999), v2Opened: count(doc.v2Opened, PRIZES.length - LEGACY_PRIZE_COUNT) } : {}),
   };
   const limit = v === 2 ? 48 * 1024 : 24 * 1024;
   for (const date of Object.keys(doc.days).filter(date => DATE.test(date) && doc.days[date].day === date).sort().slice(-15).reverse()) {
@@ -131,7 +132,11 @@ export function fromDoc(doc: IoDoc, local: Save, day = dayKey()): Save {
   const kinds = { ...stats.kinds, ...remote.kinds, ...(!v2 ? select(NEW, k => local.stats?.kinds[k] ?? 0) : {}) };
   return sanitizeSave({
     ...local, cloudEpoch: doc.epoch, opened: doc.opened, ...(v2 ? { legacyBase: doc.legacyBase, v2Opened: doc.v2Opened } : {}),
-    zpd: { ...local.zpd, ...doc.zpd }, playTime,
+    zpd: {
+      ...local.zpd, ...doc.zpd,
+      ...(local.zpd.word.level === 4 && doc.zpd.word?.level === 3 && doc.epoch === local.cloudEpoch ?
+        { word: local.zpd.word } : {}),
+    }, playTime,
     recentWords: [...new Set([...(!v2 ? local.recentWords.filter(id => !oldIds.has(id)) : []), ...doc.recentWords])].slice(-30),
     settings: { ...local.settings, ...doc.settings }, today, history,
     stats: { ...remote, kinds, rounds: sum(kinds), words: { ...(!v2 ? Object.fromEntries(
@@ -162,7 +167,7 @@ export function ioCard(doc: IoDoc, day: string) {
   }
   if (doc.v === 2) return {
     v: 2, day, events, dom, words: ids.length, cats: categories,
-    trips: { ...select(tripKeys, k => count(d.trips?.[k], 999999)), camp: 0 },
+    trips: select(tripKeys, k => count(d.trips?.[k], 999999)),
     share: count(d.counts.reduce((n, given) => n + given, 0), 999999), prizes: count(d.prizes, 999999),
     top: ids.slice(-2).map(id => wordIndex.get(id)!), minutes: Math.min(1440, Math.floor((d.usedSec ?? 0) / 60)),
   };

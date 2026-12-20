@@ -12,8 +12,8 @@ import { anim, burst, speak, wait } from '../ui/fx';
 import { Tap } from '../ui/Tap';
 import type { RoundResult } from './WordGame';
 
-export function PeekGame({ level, friends, first, assist, onRound }: {
-  level: number; friends: FriendKey[]; first: boolean; assist: boolean; onRound: (r: RoundResult) => void;
+export function PeekGame({ level, friends, first, assist, onRound, tent = false }: {
+  level: number; tent?: boolean; friends: FriendKey[]; first: boolean; assist: boolean; onRound: (r: RoundResult) => void;
 }) {
   const [round] = useState(() => makePeekRound(level, friends, Math.random));
   const [play, setPlayState] = useState<PeekPlay>(() => startPeek(round));
@@ -97,14 +97,14 @@ export function PeekGame({ level, friends, first, assist, onRound }: {
           const up = !hiding || shown.includes(i);
           const ears = play.peeking && i === round.targetSpot && !shown.includes(i);
           return (
-            <Tap key={i} className={`hide-spot${play.faded.includes(i) ? ' faded' : ''}`} label={round.level <= 0 ? 'ぬの' : 'くさむら'}
+            <Tap key={i} className={`hide-spot${play.faded.includes(i) ? ' faded' : ''}`} label={tent ? 'てんと' : round.level <= 0 ? 'ぬの' : 'くさむら'}
               onTap={() => void touch(i)} data-spot={i} data-target={i === round.targetSpot || undefined} squish={false}>
               {who && (
                 <span className={`hider${up ? ' up' : ''}${ears ? ' ears' : ''}`}>
                   <Friend k={who} size={round.level <= 0 ? 170 : 112} className={shown.includes(i) ? 'open' : ''} />
                 </span>
               )}
-              {round.level <= 0
+              {tent ? <span className={`hide-tent${up ? ' tent-open' : ''}`} aria-hidden="true"><i /><i /></span> : round.level <= 0
                 ? <span className={`cloth${hiding && !shown.includes(i) ? ' down' : ''}`}><Cloth /></span>
                 : <span className="bush"><Bush /></span>}
               {fly === i && <span className="butterfly" aria-hidden="true">🦋</span>}

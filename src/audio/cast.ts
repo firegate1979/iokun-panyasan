@@ -8,7 +8,7 @@ export type Engine = 'aivis' | 'voicevox';
 export type Voice = { engine: Engine; speaker: string; style: string; styleId: number; credit: string };
 
 /** おねえさん (guide): AivisSpeech 花音 (ACML 1.0). Friends: one VOICEVOX character each. */
-export const CAST: Record<Exclude<Role, 'photo'>, Voice> = {
+export const CAST: Record<Exclude<Role, 'photo' | 'airship'>, Voice> = {
   onee: { engine: 'aivis', speaker: '花音', style: 'ノーマル', styleId: 1325133120, credit: 'AivisSpeech 花音' },
   bear: { engine: 'voicevox', speaker: 'あんこもん', style: 'ノーマル', styleId: 113, credit: 'VOICEVOX:あんこもん' },
   rabbit: { engine: 'voicevox', speaker: '春歌ナナ', style: 'ノーマル', styleId: 54, credit: 'VOICEVOX:春歌ナナ' },
@@ -30,12 +30,21 @@ export const CAST: Record<Exclude<Role, 'photo'>, Voice> = {
   hedgehog: { engine: 'voicevox', speaker: '猫使ビィ', style: 'ノーマル', styleId: 58, credit: 'VOICEVOX:猫使ビィ' },
   deer: { engine: 'voicevox', speaker: '雨晴はう', style: 'ノーマル', styleId: 10, credit: 'VOICEVOX:雨晴はう' },
   seal: { engine: 'voicevox', speaker: 'あいえるたん', style: 'ノーマル', styleId: 68, credit: 'VOICEVOX:あいえるたん' },
+  redpanda: { engine: 'voicevox', speaker: '白上虎太郎', style: 'ふつう', styleId: 12, credit: 'VOICEVOX:白上虎太郎' },
+  mole: { engine: 'voicevox', speaker: '後鬼', style: 'ぬいぐるみver.', styleId: 28, credit: 'VOICEVOX:後鬼' },
+  dog: { engine: 'voicevox', speaker: '青山龍星', style: 'ノーマル', styleId: 13, credit: 'VOICEVOX:青山龍星' },
+  whale: { engine: 'voicevox', speaker: '雀松朱司', style: 'ノーマル', styleId: 52, credit: 'VOICEVOX:雀松朱司' },
+  otter: { engine: 'voicevox', speaker: 'WhiteCUL', style: 'ノーマル', styleId: 23, credit: 'VOICEVOX:WhiteCUL' },
+  bee: { engine: 'voicevox', speaker: '櫻歌ミコ', style: 'ノーマル', styleId: 43, credit: 'VOICEVOX:櫻歌ミコ' },
+  sparrow: { engine: 'voicevox', speaker: '栗田まろん', style: 'ノーマル', styleId: 67, credit: 'VOICEVOX:栗田まろん' },
+  bat: { engine: 'voicevox', speaker: '波音リツ', style: 'ノーマル', styleId: 9, credit: 'VOICEVOX:波音リツ' },
+  wolf: { engine: 'voicevox', speaker: '夜語トバリ', style: 'ノーマル', styleId: 118, credit: 'VOICEVOX:夜語トバリ' },
+  goat: { engine: 'voicevox', speaker: '†聖騎士 紅桜†', style: 'ノーマル', styleId: 51, credit: 'VOICEVOX:†聖騎士 紅桜†' },
   robot: { engine: 'voicevox', speaker: 'ナースロボ＿タイプＴ', style: '楽々', styleId: 48, credit: 'VOICEVOX:ナースロボ＿タイプＴ' },
-  airship: { engine: 'voicevox', speaker: 'WhiteCUL', style: 'たのしい', styleId: 24, credit: 'VOICEVOX:WhiteCUL' },
 };
 
 /** The family-photo friend has no voice of its own: おねえさん speaks for it. */
-export const voiceOf = (role: Role): Voice => CAST[role === 'photo' ? 'onee' : role];
+export const voiceOf = (role: Role): Voice => CAST[role === 'photo' || role === 'airship' ? 'onee' : role];
 
 export const ENGINE_CREDITS = [
   { name: 'AivisSpeech', url: 'https://aivis-project.com/', note: '音声合成モデル「花音」（ACML 1.0）' },

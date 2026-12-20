@@ -220,7 +220,10 @@ export function DecoArt({ id }: { id: DecoId }) {
       const icons: Partial<Record<DecoId, string>> = { fountain:'⛲', windmill:'🎐', slide:'🛝', picnic:'🧺',
         lighthouse:'🏮', sandcastle:'🏰', 'round-pan':'🥯', 'triangle-pan':'🥐', 'square-pan':'🍞',
         strawberry:'🍓', chocolate:'🍫', cheese:'🧀', melon:'🍈', 'train-flag':'🚩', 'truck-flag':'🏁',
-        'gold-wheel':'🛞', 'flower-rack':'🌷' };
+        'gold-wheel':'🛞', 'flower-rack':'🌷', 'silver-wheel':'🛞', 'airship-flag':'🎏', 'star-banner':'⭐',
+        swing:'⭐', lantern:'🏮', seesaw:'🪵', tunnel:'🚇', conveyor:'🥖', 'whale-spray':'🐳',
+        'star-pan':'⭐', 'moon-pan':'🌙', 'flower-pan':'🌼', honey:'🍯', berry:'🫐', chestnut:'🌰',
+        celebration:'✨', blossom:'🌸', maple:'🍁', 'snow-lamp':'❄️' };
       return <span aria-hidden="true" className="emoji">{icons[id]}</span>;
     }
   }

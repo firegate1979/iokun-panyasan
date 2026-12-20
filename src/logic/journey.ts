@@ -1,15 +1,15 @@
-export const ZONES = ['plaza', 'forest', 'harbor'] as const;
+export const ZONES = ['plaza', 'forest', 'harbor', 'camp'] as const;
 export type Zone = typeof ZONES[number];
-export type Vehicle = 'train' | 'truck';
-export const SHAPES = ['round', 'triangle', 'square'] as const;
-export const TOPPINGS = ['strawberry', 'chocolate', 'cheese', 'melon'] as const;
+export type Vehicle = 'train' | 'truck' | 'airship';
+export const SHAPES = ['round', 'triangle', 'square', 'star', 'moon', 'flower'] as const;
+export const TOPPINGS = ['strawberry', 'chocolate', 'cheese', 'melon', 'honey', 'berry', 'chestnut', 'celebration'] as const;
 export const DOUGH_COLORS = ['gold', 'pink', 'green'] as const;
 export type Bread = { shape: typeof SHAPES[number]; topping?: typeof TOPPINGS[number]; color?: typeof DOUGH_COLORS[number] };
 export const plainBread: Bread = { shape: 'round' };
 export const BASKET_SIZE = 4;
 export const bakeOrder = (level: number, visit: number): Bread => ({
-  shape: SHAPES[level >= 3 ? visit % SHAPES.length : 0],
-  topping: TOPPINGS[visit % TOPPINGS.length],
+  shape: SHAPES[level >= 3 ? visit % 3 : 0],
+  topping: TOPPINGS[visit % 4],
 });
 
 export type Journey =
@@ -28,7 +28,7 @@ export type JourneyAction =
   | { type: 'board'; from: Zone; vehicle: Vehicle; cargo?: Bread };
 
 export const destination = (from: Zone, vehicle: Vehicle): Zone => {
-  const stop = vehicle === 'train' ? 'forest' : 'harbor';
+  const stop = ({ train: 'forest', truck: 'harbor', airship: 'camp' } as const)[vehicle];
   return from === stop ? 'plaza' : stop;
 };
 

@@ -2,7 +2,7 @@
 // Fixed camera, slow motion, generous hit spheres, no flashing (2-year-old rules).
 import * as THREE from 'three';
 import { chibiIds, type CastId, type ChibiId } from '../characters';
-import type { DecoId, Prize } from '../logic/gacha';
+import { DECO_NAME, type DecoId, type Prize } from '../logic/gacha';
 import { ZoneStage } from './zones';
 import type { Zone } from '../logic/journey';
 import { bake, group, Kit } from './kit';
@@ -26,6 +26,7 @@ type Actor = Rig & {
   fresh?: boolean;
 };
 
+const CAPSULE_TOYS: readonly DecoId[] = ['swing', 'lantern', 'seesaw', 'tunnel', 'conveyor', 'whale-spray'];
 const CAPSULE_COLORS = [0xff7f6a, 0x3d8bea, 0xf2b90f, 0x49b267, 0xff8fb8];
 const DOOR = { x: 0, z: -4.2 };
 const DECO_SPOTS: Partial<Record<DecoId, [number, number, number]>> = {
@@ -46,18 +47,19 @@ function zzzTexture() {
     x.strokeStyle = '#6f7fd8';
     x.lineWidth = 8;
     x.lineJoin = 'round';
-    // three soft "z" shapes drawn as paths (no text)
-    const z = (ox: number, oy: number, s: number) => {
+    for (const [ox, oy, r] of [[34, 86, 19], [71, 54, 14], [100, 25, 9]]) {
       x.beginPath();
-      x.moveTo(ox, oy);
-      x.lineTo(ox + s, oy);
-      x.lineTo(ox, oy + s);
-      x.lineTo(ox + s, oy + s);
+      for (let i = 0; i < 8; i++) {
+        const angle = i * Math.PI / 4;
+        const radius = r * (i % 2 ? .33 : 1);
+        const px = ox + Math.cos(angle) * radius, py = oy + Math.sin(angle) * radius;
+        if (i === 0) x.moveTo(px, py);
+        else x.lineTo(px, py);
+      }
+      x.closePath();
       x.stroke();
-    };
-    z(14, 70, 34);
-    z(58, 38, 26);
-    z(92, 14, 20);
+      x.fill();
+    }
   }
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
@@ -157,19 +159,37 @@ export class WorldHost {
     this.homeStage.visible = zone === 'plaza';
     this.stage = new ZoneStage(this.scene, zone);
     this.refreshDecorations();
+    if (zone === 'camp' && !this.bedtime) {
+      this.ground().forEach((a, i) => {
+        const row = Math.floor(i / 4);
+        a.x = a.tx = ((i % 4) - 1.5) * 1.43;
+        a.z = a.tz = row ? 3.85 : .42;
+        a.h = a.th = 0;
+      });
+    }
     const ship = this.actors.find(actor => actor.fly);
     if (ship) ship.root.visible = zone === 'plaza';
   }
 
   zoneTargets() {
-    return this.stage?.features.map(({id, label, root}) => ({
-      id, label, point: this.project(root.position.clone().setY(id === 'lighthouse' ? 1.7 : .85)),
+    const features = this.stage?.features.map(({id, label, root}) => ({
+      id, label, point: this.project(root.position.clone().setY(id === 'star' ? 2.72 : id === 'lighthouse' ? 1.7 : .85)),
     })) ?? [];
+    for (const id of CAPSULE_TOYS) {
+      const toy = this.decos.get(id);
+      if (toy?.visible) features.push({id:`deco.${id}`,label:DECO_NAME[id],point:this.project(toy.position.clone().setY(.6))});
+    }
+    return features;
   }
 
   playFeature(id: string) {
     this.stage?.play(id);
-    if (id === 'stump' || id === 'picnic') this.allJump();
+    if (id.startsWith('deco.')) {
+      const toy = this.decos.get(id.slice(5) as DecoId);
+      if (toy?.visible) toy.userData.played = this.last / 1000;
+      this.wave();
+    }
+    if (id === 'stump' || id === 'picnic' || id === 'band') this.allJump();
   }
 
   wave() {
@@ -226,6 +246,7 @@ export class WorldHost {
     this.napper = undefined;
     this.clearSleepSprite(a);
     if (a.blanket) a.blanket.visible = false;
+    this.clearSleepSprite(a);
     this.setEyes(a, 1);
     a.state = 'idle';
   }
@@ -346,6 +367,7 @@ export class WorldHost {
 
   private leave(a: Actor) {
     this.scene.remove(a.root);
+    this.clearSleepSprite(a);
     a.state = 'gone';
     this.actors = this.actors.filter((x) => x !== a);
     if (a.id !== 'photo') this.bench.set(a.id, a);
@@ -383,7 +405,7 @@ export class WorldHost {
     const waiting = this.roster.filter((id) => !out.some((a) => a.id === id));
     for (const id of waiting) {
       if (this.visibleCast().length >= this.crowd) break;
-      const a = this.benchOrMake(id);
+      const a = this.ground().find(actor => actor.id === id) ?? this.benchOrMake(id);
       this.bench.delete(id);
       this.enter(a, fromDoor ? [DOOR.x, DOOR.z + 0.6] : undefined);
       if (fromDoor) {
@@ -407,8 +429,13 @@ export class WorldHost {
       g.position.set(x, 0, z);
       g.scale.setScalar(s);
       g.userData.base = s;
-      const zones: Zone[] = ['forest', 'harbor', 'plaza'];
-      g.userData.zone = DECO_SPOTS[id] ? 'plaza' : zones[((n % 3) + 3) % 3];
+      const zones: Zone[] = ['forest', 'harbor', 'plaza', 'camp'];
+      const fixed: Partial<Record<DecoId, Zone>> = {
+        swing:'camp', lantern:'camp', 'star-banner':'camp', 'airship-flag':'camp', 'snow-lamp':'camp',
+        seesaw:'forest', tunnel:'forest', blossom:'forest', maple:'forest',
+        'whale-spray':'harbor', conveyor:'plaza',
+      };
+      g.userData.zone = fixed[id] ?? (DECO_SPOTS[id] ? 'plaza' : zones[((n % zones.length) + zones.length) % zones.length]);
       g.visible = g.userData.zone === this.zone;
       this.decos.set(id, g);
       this.scene.add(g);
@@ -454,7 +481,7 @@ export class WorldHost {
     const p = d.prize;
     if (p.type === 'friend') {
       if (!this.roster.includes(p.id)) this.roster.push(p.id);
-      const a = this.benchOrMake(p.id);
+      const a = this.ground().find(actor => actor.id === p.id) ?? this.benchOrMake(p.id);
       this.bench.delete(p.id);
       // a new friend always gets in: someone else takes a break in the shop
       for (const o of this.actors) o.fresh = false;
@@ -496,7 +523,7 @@ export class WorldHost {
   }
 
   allJump() {
-    this.actors.forEach((a, i) => setTimeout(() => this.jump(a), i * 90));
+    this.actors.forEach((a, i) => this.after(i * 90, () => this.jump(a)));
   }
 
   private goHome(a: Actor) {
@@ -513,7 +540,7 @@ export class WorldHost {
     this.phase = phase;
     const night = phase === 'night';
     const eve = phase === 'evening';
-    this.hemi.intensity = night ? 0.6 : eve ? 1.25 : 1.7;
+    this.hemi.intensity = night ? this.zone === 'camp' ? .91 : .6 : eve ? 1.25 : 1.7;
     this.hemi.color.set(night ? 0x9fb4ff : eve ? 0xffd2a8 : 0xfff6e6);
     this.sun.intensity = night ? 0.7 : eve ? 1.9 : 2.6;
     this.sun.color.set(night ? 0x9fb4ff : eve ? 0xffb37a : 0xffffff);
@@ -528,6 +555,7 @@ export class WorldHost {
   startBedtime(maxSleepers = 4): string[] {
     this.endNap();
     this.bedtime = true;
+    this.stage?.setBedrolls(true);
     const cast = this.ground();
     const friends = cast.filter((a) => a.id !== 'photo' && a.state !== 'home').sort((a, b) => Number(!!b.fresh) - Number(!!a.fresh));
     const stay = [...cast.filter((a) => a.id === 'photo').slice(0, 1), ...friends].slice(0, maxSleepers);
@@ -550,6 +578,7 @@ export class WorldHost {
   wake() {
     this.endNap();
     this.bedtime = false;
+    this.stage?.setBedrolls(false);
     this.setShutter(false);
     for (const a of [...this.actors]) {
       this.clearSleepSprite(a);
@@ -583,7 +612,7 @@ export class WorldHost {
     a.state = 'asleep';
     if (a.blanket) {
       a.blanket.visible = true;
-      a.blanket.scale.y = 0.001;
+      a.blanket.scale.y = this.awake ? 0.001 : .75 * a.scale;
     }
     const z = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.zzzTex, transparent: true, depthWrite: false }));
     z.scale.set(0.9, 0.9, 1);
@@ -673,10 +702,10 @@ export class WorldHost {
     const halfW = aspect < 1 ? 4.1 : 5.6;
     const distW = halfW / (t * aspect);
     const distH = 9.2 / (2 * t);
-    const dist = Math.max(distW, distH);
+    const dist = Math.max(distW, distH) * (this.zone === 'camp' ? 1.22 : 1);
     this.halfW = Math.min(4.2, halfW - 0.6);
     const dir = new THREE.Vector3(0, 0.52, 1).normalize();
-    const target = new THREE.Vector3(0, 1.2, -0.8);
+    const target = new THREE.Vector3(0, this.zone === 'camp' ? 1.45 : 1.2, this.zone === 'camp' ? -1.25 : -.8);
     this.cam.position.copy(target).addScaledVector(dir, dist);
     this.cam.fov = vfov;
     this.cam.aspect = aspect;
@@ -720,7 +749,7 @@ export class WorldHost {
         this.renderer.setPixelRatio(this.dpr);
       }
     }
-    if (this.active && this.phase !== 'night') this.stage?.update(now);
+    if (this.active && !this.bedtime) this.stage?.update(now);
     const dt = Math.max(0, Math.min(0.05, (now - (this.last || now)) / 1000));
     this.last = now;
     this.update(dt, now / 1000);
@@ -902,6 +931,7 @@ export class WorldHost {
       }
     }
     for (const [, g2] of this.decos) {
+      if (!g2.visible) continue;
       const base = g2.userData.base as number;
       if (typeof g2.userData.pop === 'number') {
         g2.userData.pop = Math.min(1, g2.userData.pop + dt * 1.8);
@@ -910,6 +940,9 @@ export class WorldHost {
         if (e >= 1) delete g2.userData.pop;
       }
       g2.rotation.y = 0.15 * Math.sin(t * 0.7 + base * 9);
+      const age = t - Number(g2.userData.played ?? -Infinity);
+      const playing = age < 1.5 && age >= 0;
+      g2.rotation.z = playing && !this.reduced ? Math.sin(age * 9) * (1 - age / 1.5) * .31 : 0;
     }
     for (const m of this.puffs) {
       const p = (m.userData.p = (m.userData.p + dt * 0.22) % 1);

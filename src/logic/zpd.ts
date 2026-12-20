@@ -10,8 +10,8 @@ export type LevelState = { level: number; hist: Outcome[] };
 export type LevelSetting = 'auto' | 0 | 1 | 2 | 3;
 
 export const LEVEL_RANGE: Record<GameKind, { min: number; max: number; start: number }> = {
-  word: { min: 0, max: 3, start: 1 }, // L0 picture book, L1 two cards, L2 three cards, L3 same category
-  feed: { min: 1, max: 4, start: 1 }, // L1 one, L2 two, L3 three, L4 two of three
+  word: { min: 0, max: 4, start: 1 }, // L0 picture book, L1 two cards, L2 three cards, L3 same category
+  feed: { min: 1, max: 4, start: 1 }, // L1 one, L2 two, L3 three, L4 sharing
   peek: { min: 0, max: 3, start: 1 }, // L0 one cloth, L1 two bushes, L2 three bushes, L3 two hidden + named
   match: { min: 1, max: 4, start: 1 },
   wash: { min: 0, max: 4, start: 1 },
@@ -45,6 +45,6 @@ export function record(kind: GameKind, state: LevelState, outcome: Outcome): Lev
 export function effectiveLevel(kind: GameKind, state: LevelState, setting: LevelSetting): number {
   const range = LEVEL_RANGE[kind];
   if (setting === 'auto') return Math.min(range.max, Math.max(range.min, state.level));
-  // Feed has no "L0": step n plays feed level n+1 (one, two, three, two of three).
+  // Feed has no "L0": step n plays feed level n+1 (one, two, three, sharing).
   return kind === 'feed' ? setting + 1 : Math.max(range.min, setting);
 }

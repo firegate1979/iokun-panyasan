@@ -5,7 +5,7 @@
 // scripts/generate-voices.mjs records each clip in advance; the browser never synthesises speech.
 // Privacy: the child is only ever called "いおくん" (hiragana). No other personal data.
 import { CHIBI, chibiIds, ROBOT, AIRSHIP, type CastId, type ChibiId } from '../characters';
-import { DECO_NAME, type DecoId } from '../logic/gacha';
+import { PRIZES, DECO_NAME, type DecoId } from '../logic/gacha';
 import { WORDS, type Word } from '../logic/catalog';
 import type { Role } from './cast';
 
@@ -243,13 +243,35 @@ function calleeLines(c: Callee): Line[] {
   return out;
 }
 
-const PRIZE_FRIENDS: readonly CastId[] = ['penguin', 'fox', 'pig', 'mouse', 'lion', ...chibiIds.slice(10, 18)];
+const PRIZE_FRIENDS: readonly CastId[] = PRIZES.flatMap(p => p.type === 'friend' ? [p.id] : []);
 const DECOS = Object.keys(DECO_NAME) as DecoId[];
 const DECO_SAY: Partial<Record<DecoId, string>> = {
   croissant: 'クロワッサン', donut: 'ドーナツ', melonpan: 'メロンパン', baguette: 'バゲット', pretzel: 'プレッツェル', cupcake: 'カップケーキ',
 };
 
 const JOURNEY: Line[] = [
+  N('ride.camp', 'warm', 'くるりごう、しゅっぱつ。おほしさまの きゃんぷへ！', 'くるり号、出発。お星さまのキャンプへ！'),
+  N('ride.camp-arrive', 'found', 'おほしさまの したに、ついたよ。', 'お星さまの下に、着いたよ。'),
+  N('night.train', 'lullaby', 'らんたんを ともして、おやすみごうで ねんねに いこう。', 'ランタンを灯して、おやすみ号でねんねに行こう。'),
+  N('camp.band', 'warm', 'いっしょに、おとを ならそう。ぽん！', '一緒に、音を鳴らそう。ポン！'),
+  N('yard.fire', 'warm', 'たきびが、ぱち ぱち。', '焚き火が、ぱちぱち。'),
+  N('yard.lantern', 'warm', 'らんたん、ぽっと ひかったね。', 'ランタン、ぽっと光ったね。'),
+  N('yard.star', 'found', 'ながれぼし、きらーん。', '流れ星、きらーん。'),
+  N('feed.share', 'guide', 'ひとりに ひとつずつ、ぱんを どうぞ。', '一人にひとつずつ、パンをどうぞ。'),
+  N('feed.share-done', 'praise', 'ひとつずつ、わけっこ できたね。', 'ひとつずつ、わけっこできたね。'),
+  N('gacha.celebration', 'cheer', 'おいわいの ぱんを とどけよう！', 'お祝いのパンを届けよう！'),
+  N('phrase.eat.ask', 'ask', 'たべてる こむぎ、どれかな？', '食べてる こむぎ、どれかな？'),
+  N('phrase.eat.here', 'teach', 'たべてる こむぎ、こっちだよ。', '食べてる こむぎ、こっちだよ。'),
+  N('phrase.eat.done', 'praise', 'たべてる こむぎ、みつけたね！', '食べてる こむぎ、見つけたね！'),
+  N('phrase.bread.ask', 'ask', 'おおきい ぱん、どれかな？', '大きい パン、どれかな？'),
+  N('phrase.bread.here', 'teach', 'おおきい ぱん、こっちだよ。', '大きい パン、こっちだよ。'),
+  N('phrase.bread.done', 'praise', 'おおきい ぱん、みつけたね！', '大きい パン、見つけたね！'),
+  N('phrase.apple.ask', 'ask', 'おおきい りんご、どれかな？', '大きい リンゴ、どれかな？'),
+  N('phrase.apple.here', 'teach', 'おおきい りんご、こっちだよ。', '大きい リンゴ、こっちだよ。'),
+  N('phrase.apple.done', 'praise', 'おおきい りんご、みつけたね！', '大きい リンゴ、見つけたね！'),
+  N('phrase.car.ask', 'ask', 'あかい くるま、どれかな？', '赤い 車、どれかな？'),
+  N('phrase.car.here', 'teach', 'あかい くるま、こっちだよ。', '赤い 車、こっちだよ。'),
+  N('phrase.car.done', 'praise', 'あかい くるま、みつけたね！', '赤い 車、見つけたね！'),
   N('bake.knead', 'guide', 'きじを、ぷにぷにしてみよう。', '生地を、ぷにぷにしてみよう。'),
   N('bake.top', 'guide', 'かたちと、すきな ぐを えらんでね。', '形と、好きな具を選んでね。'),
   N('bake.done', 'cheer', 'ほかほか！ かごに いれて、とどけよう。', 'ほかほか！かごに入れて、届けよう。'),
@@ -299,7 +321,7 @@ export const SCRIPT: readonly Line[] = (() => {
   }
   for (const d of DECOS) all.push(N(`deco.${d}`, 'cheer', `${DECO_NAME[d]}の、かざりが ついたよ！`, `${DECO_SAY[d] ?? DECO_NAME[d]}の、飾りがついたよ！`));
   for (const w of WORDS) all.push(...wordLinesFor(w).filter(l => WORD_VOICE[w.id] || !/ask[23]$/.test(l.id)));
-  for (const id of [...chibiIds, 'robot', 'airship'] as CastId[]) all.push(...friendLines(id));
+  for (const id of [...chibiIds, 'robot'] as CastId[]) all.push(...friendLines(id));
   return all;
 })();
 

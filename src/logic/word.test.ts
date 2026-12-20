@@ -61,12 +61,23 @@ describe('ことばタッチ: errorless transitions', () => {
       for (const r of [r1, r2, r3]) expect(r.cards.map((c) => c.id)).toContain(r.target!.id);
     }
   });
-  it('rotates through all 80 words before repeating', () => {
+  it('L4 requires both parts of a prompt and guides a second guess to the target', () => {
+    const round = makeWordRound(4, ['w_eat', 'w_bread', 'w_apple'], () => 0);
+    expect(round.phrase?.id).toBe('car');
+    expect(round.cards.map(w => w.name)).toEqual(expect.arrayContaining(['あかい くるま', 'あおい くるま', 'あかい ふね']));
+    let p = startWord(round);
+    for (const card of round.cards.filter(w => w !== round.target)) [p] = touchWord(p, card.id);
+    expect(p.faded).toHaveLength(2);
+    const [end, result] = touchWord(p, round.target!.id);
+    expect(end.done).toBe(true);
+    expect(result).toMatchObject({kind:'correct',firstTry:false});
+  });
+  it('rotates through all 120 words before repeating', () => {
     const recent: string[] = [];
     for (let i = 0; i < WORDS.length; i++) recent.push(nextTarget(recent, Math.random).id);
-    expect(new Set(recent).size).toBe(80);
+    expect(new Set(recent).size).toBe(120);
     expect(nextTarget(recent, Math.random).id).toBe(recent[0]);
     expect(recent.every((id) => wordById(id))).toBe(true);
-    expect(WORDS).toHaveLength(80);
+    expect(WORDS).toHaveLength(120);
   });
 });

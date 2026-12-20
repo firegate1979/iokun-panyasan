@@ -1,6 +1,6 @@
 // Device-local progress and settings (localStorage). Photos are never stored
 // here: they live only in the separate IndexedDB store in src/photo.
-import { LEGACY_PRIZE_COUNT } from './gacha';
+import { PRIZES, LEGACY_PRIZE_COUNT } from './gacha';
 import { BASKET_SIZE, DOUGH_COLORS, SHAPES, TOPPINGS, type Bread, type Zone } from './journey';
 import { initialLevel, record, type GameKind, type LevelSetting, type LevelState, type Outcome } from './zpd';
 import { dayKey, grantTime, migrateLimit, newPlayTime, TIME_LIMITS, type PlayTime, type TimeLimit } from './playTime';
@@ -153,7 +153,7 @@ export const prizeProgress = (s: Pick<Save, 'legacyBase' | 'opened' | 'v2Opened'
 
 export function openCapsule(save: Save): Save {
   const { pendingCapsule: _, ...rest } = save;
-  return { ...rest, opened: save.opened + 1, v2Opened: save.v2Opened + Number(save.opened >= LEGACY_PRIZE_COUNT && prizeProgress(save) < 36), today: { ...save.today, prizes: (save.today.prizes ?? 0) + 1 } };
+  return { ...rest, opened: save.opened + 1, v2Opened: save.v2Opened + Number(save.opened >= LEGACY_PRIZE_COUNT && prizeProgress(save) < PRIZES.length), today: { ...save.today, prizes: (save.today.prizes ?? 0) + 1 } };
 }
 
 /** One finished round (for the parents' view and the family report). */
@@ -226,8 +226,8 @@ function sanitize(raw: unknown, day: string): Save {
     v: 2,
     cloudEpoch: Number.isSafeInteger(r.cloudEpoch) ? Math.max(0, r.cloudEpoch ?? 0) : 0,
     legacyBase: r.v === 2 ? Math.max(0, Number(r.legacyBase) || 0) : opened,
-    v2Opened: r.v === 2 ? Math.max(0, Math.min(25, Number(r.v2Opened) || 0)) : 0,
-    zone: r.zone === 'forest' || r.zone === 'harbor' ? r.zone : 'plaza',
+    v2Opened: r.v === 2 ? Math.max(0, Math.min(PRIZES.length - LEGACY_PRIZE_COUNT, Number(r.v2Opened) || 0)) : 0,
+    zone: r.zone === 'forest' || r.zone === 'harbor' || r.zone === 'camp' ? r.zone : 'plaza',
     basket: Array.isArray(r.basket) ? r.basket.filter(b => b && SHAPES.includes(b.shape) &&
       (!b.topping || TOPPINGS.includes(b.topping)) && (!b.color || DOUGH_COLORS.includes(b.color))).slice(-BASKET_SIZE) : [],
     settings: s,

@@ -301,9 +301,67 @@ export function decoration(kit: Kit, id: DecoId): THREE.Group {
       kit.part(g, 's', kit.gloss(0xfff1f5), [0.45, 0.32, 0.45], [0, 0.48, 0]);
       kit.part(g, 's', kit.gloss(0xff5a6a), [0.1, 0.1, 0.1], [0, 0.82, 0]);
       break;
+    case 'swing':
+      for (const x of [-.64, .64]) kit.part(g, 'y', crust, [.09, 1.74, .09], [x, .87, 0]);
+      kit.part(g, 'b', crust, [1.43, .11, .13], [0, 1.7, 0]);
+      for (const x of [-.28, .28]) kit.part(g, 'y', light, [.035, 1.16, .035], [x, 1.1, 0]);
+      kit.part(g, 'rb', kit.toon(0xffcb71), [.75, .14, .45], [0, .51, 0]);
+      break;
+    case 'seesaw':
+      kit.part(g, 'p', crust, [.49, .58, .49], [0, .31, 0]);
+      kit.part(g, 'rb', kit.toon(0xdb8f92), [1.65, .14, .34], [0, .57, 0], [0, 0, .16]);
+      for (const x of [-.62, .62]) kit.part(g, 'rb', light, [.34, .11, .38], [x, .66 + x * .17, 0]);
+      break;
+    case 'tunnel':
+      kit.part(g, 't', kit.toon(0x7295c3), [.63, .63, 1.46], [0, .65, 0]);
+      kit.part(g, 't', kit.toon(0xa8d6dd), [.67, .67, .55], [0, .65, .4]);
+      break;
+    case 'conveyor':
+      kit.part(g, 'rb', kit.toon(0xb49aa2), [1.38, .27, .56], [0, .39, 0]);
+      for (const x of [-.49, 0, .49]) kit.part(g, 'y', kit.toon(0xffc673), [.13, .6, .13], [x, .48, 0], [Math.PI / 2, 0, 0]);
+      for (const x of [-.5, .5]) kit.part(g, 'rb', crust, [.16, .4, .42], [x, .21, 0]);
+      break;
+    case 'whale-spray':
+      kit.part(g, 's', kit.toon(0x74bdda), [.89, .38, .55], [0, .39, 0]);
+      kit.part(g, 's', kit.toon(0xa9dfec), [.31, .18, .48], [-.79, .55, 0], [0, 0, -.52]);
+      for (const side of [-1, 0, 1]) kit.part(g, 's', kit.basic(0xbeebff), [.075, .23, .075], [side * .19, 1.03 - Math.abs(side) * .14, 0], [0, 0, -side * .32]);
+      break;
+    case 'lantern':
+    case 'snow-lamp': {
+      const snow = id === 'snow-lamp';
+      kit.part(g, 'y', crust, [.37,.13,.37], [0,.11,0]);
+      kit.part(g, 'rb', kit.basic(snow ? 0xc7e8ff : 0xffdc91), [.6,.68,.6], [0,.49,0]);
+      kit.part(g, 'p', kit.toon(snow ? 0xf1f7ff : 0xd17b5b), [.43,.36,.43], [0,.99,0]);
+      break;
+    }
+    case 'blossom':
+    case 'maple': {
+      kit.part(g, 'y', crust, [.1, 1.06, .1], [0, .53, 0]);
+      const leaves = kit.toon(id === 'blossom' ? 0xffb8d4 : 0xef9350);
+      for (let i = 0; i < 5; i++) {
+        const a = i * Math.PI * .4;
+        kit.part(g, 's', leaves, [.34, .26, .34], [Math.cos(a) * .29, 1.13, Math.sin(a) * .29]);
+      }
+      break;
+    }
+    case 'star-pan':
+    case 'flower-pan':
+      for (let i = 0; i < 5; i++) {
+        const a = i * Math.PI * .4;
+        kit.part(g, id === 'star-pan' ? 'k' : 's', light, [.25, .45, .25],
+          [Math.cos(a) * .36, .35, Math.sin(a) * .36], [Math.PI / 2, 0, a - Math.PI / 2]);
+      }
+      kit.part(g, 's', crust, [.41, .26, .38], [0, .32, 0]);
+      break;
+    case 'moon-pan':
+      for (let i = 0; i < 6; i++) {
+        const a = (i - 2.5) * .43;
+        kit.part(g, 's', light, [.25, .26, .23], [-Math.cos(a) * .45, .35, Math.sin(a) * .72]);
+      }
+      break;
     default: {
       const prop = ['fountain', 'windmill', 'slide', 'picnic', 'lighthouse', 'sandcastle'].indexOf(id);
-      const topping = ['strawberry', 'chocolate', 'cheese', 'melon'].indexOf(id);
+      const topping = ['strawberry', 'chocolate', 'cheese', 'melon', 'honey', 'berry', 'chestnut', 'celebration'].indexOf(id);
       if (prop >= 0) {
         const colors = [0x69cbe6, 0xf08770, 0x80b96e, 0xfb9ca7, 0xe05d50, 0xecca89];
         const trim = kit.toon(colors[prop]);
@@ -312,10 +370,10 @@ export function decoration(kit: Kit, id: DecoId): THREE.Group {
         kit.part(g, 's', light, [.22,.23,.22], [0,.83,0]);
       } else if (id.endsWith('-pan') || topping >= 0) {
         const shape = id === 'triangle-pan' ? 'p' : id === 'square-pan' ? 'rb' : 's';
-        kit.part(g, shape, topping >= 0 ? kit.gloss([0xf67482, 0x975a3e, 0xffd56a, 0x8ada8d][topping]) : crust,
+        kit.part(g, shape, topping >= 0 ? kit.gloss([0xf67482, 0x975a3e, 0xffd56a, 0x8ada8d, 0xffba58, 0x8e75b8, 0xa5714d, 0xf89aca][topping]) : crust,
           [.65,.44,.63], [0,.44,0]);
-      } else if (id === 'gold-wheel') {
-        kit.part(g, 't', kit.gloss(0xeeb75a), [.56,.56,.5], [0,.61,0]);
+      } else if (id === 'gold-wheel' || id === 'silver-wheel') {
+        kit.part(g, 't', kit.gloss(id === 'gold-wheel' ? 0xeeb75a : 0xbcc9de), [.56,.56,.5], [0,.61,0]);
       } else {
         kit.part(g, 'y', light, [.06,1.12,.06], [0,.56,0]);
         kit.part(g, 'rb', kit.gloss(id === 'truck-flag' ? 0xf38854 : 0x81c5a8), [.65,.4,.08], [.3,.91,0]);
@@ -324,6 +382,7 @@ export function decoration(kit: Kit, id: DecoId): THREE.Group {
   }
   const shadow = kit.part(g, 'd', kit.basic(0x3b2a14, 0.18), [0.7, 0.7, 1], [0, 0.02, 0], [-Math.PI / 2, 0, 0]);
   shadow.userData.keep = true;
+  kit.bakeToon(g);
   bake(g);
   return g;
 }

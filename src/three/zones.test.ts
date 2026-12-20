@@ -6,7 +6,7 @@ describe('zone ownership', () => {
   it('removes every previous zone and disposes its owned meshes across 100 returns', () => {
     const scene = new Scene();
     for (let n = 0; n < 100; n++) {
-      for (const zone of ['plaza', 'forest', 'harbor'] as const) {
+      for (const zone of ['plaza', 'forest', 'harbor', 'camp'] as const) {
         const stage = new ZoneStage(scene, zone);
         expect(scene.children).toHaveLength(1);
         const geometries = new Set<BufferGeometry>();

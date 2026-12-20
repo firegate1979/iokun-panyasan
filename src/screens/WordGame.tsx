@@ -5,7 +5,7 @@ import { useIdleAssist } from './useIdleAssist';
 import { useEffect, useRef, useState } from 'react';
 import { cues } from '../audio/lines';
 import { sound } from '../audio/sound';
-import { coreWords, offlineWords } from '../audio/packs';
+import { coreWords, offlineWordContent } from '../audio/packs';
 import type { Word } from '../logic/catalog';
 import { makeWordRound, startWord, touchWord, type WordPlay } from '../logic/word';
 import { Swatch } from '../ui/art';
@@ -13,40 +13,81 @@ import { Friend } from '../ui/Friend';
 import { anim, burst, speak, wait } from '../ui/fx';
 import { Tap } from '../ui/Tap';
 
-export type RoundResult = { firstTry?: boolean; words?: string[]; count?: number };
+export type RoundResult = { firstTry?: boolean; level?: number; words?: string[]; count?: number };
 
-function Card({ w }: { w: Word }) {
+function Card({ w, phrase }: { w: Word; phrase?: NonNullable<WordPlay['round']['phrase']> }) {
+  const example = phrase?.cards.find(c => c.label === w.name);
+  if (example?.color) return <svg viewBox="0 0 120 90" aria-hidden="true">
+    {example.pic === 'car' ? <>
+      <path d="M17 45h14l12-21h38l16 21h9q6 0 6 7v15H11V52q0-7 6-7Z" fill={example.color} />
+      <path d="M40 44l9-15h27l11 15Z" fill="#d5f4ff" />
+      <circle cx="33" cy="66" r="12" fill="#403b54" /><circle cx="90" cy="66" r="12" fill="#403b54" />
+    </> : <>
+      <path d="M13 54h96L91 78H33Z" fill={example.color} />
+      <path d="M59 48V10L27 48Z" fill="#ffc066" /><path d="M66 20v28h28Z" fill={example.color} />
+    </>}
+  </svg>;
+  if (example?.actor) return <span className={`phrase-friend ${example.pic === '🥐' ? 'phrase-chew' : 'phrase-sleep'}`}>
+    <Friend k={example.actor} size={94} /><span className="emoji" aria-hidden="true">{example.pic}</span>
+  </span>;
+  if (example) return <span className={`emoji phrase-picture${example.small ? ' small' : ''}`}>{example.pic}</span>;
+  if (['w_trex', 'w_trike', 'w_stego', 'w_ptera'].includes(w.id)) return <Dinosaur id={w.id} />;
   if (w.cat === 'work') return <VehicleCard id={w.id} />;
   if (w.id === 'w_steam' || w.id === 'w_truck') return <VehicleArt vehicle={w.id === 'w_steam' ? 'train' : 'truck'} />;
   return w.cat === 'color' ? <Swatch color={w.pic} /> : <span className="emoji">{w.pic}</span>;
 }
 
+function Dinosaur({ id }: { id: string }) {
+  const trex = id === 'w_trex';
+  const trike = id === 'w_trike';
+  const flyer = id === 'w_ptera';
+  const hide = trex ? '#739476' : trike ? '#a68ad2' : flyer ? '#d98267' : '#76afc3';
+  return <svg viewBox="0 0 126 102" aria-hidden="true">
+    {flyer ? <>
+      <path d="M61 57Q47 24 6 22L24 52l21 4 13 21 10-16 23 2 27-34q-33 1-53 24Z" fill={hide} />
+      <path d="M62 52 73 24 78 45 104 52 73 60Z" fill="#f4aa80" />
+      <circle cx="76" cy="49" r="2.9" fill="#40354b" />
+    </> : <>
+      <path d="M57 62Q28 55 8 42q9 31 44 35Z" fill={hide} />
+      {id === 'w_stego' && <path d="m31 64 1-19 14 10 3-23 14 18 9-20 10 26 8-12 3 21Z" fill="#e8ae67" />}
+      <ellipse cx="66" cy={trex ? 60 : 69} rx="29" ry="20" fill={hide} />
+      <path d="M51 72h13l-3 19H46Zm22 0h14l9 19H78Z" fill={hide} />
+      {trex && <path d="M69 58 75 27q7-16 31-14l14 13-5 17H91l-4 24Z" fill={hide} />}
+      {trex && <path d="m90 54 12 6-3 7-13-7Z" fill="#638366" />}
+      {!trex && <ellipse cx="98" cy="59" rx="17" ry="12" fill={hide} />}
+      {trike && <path d="m80 58-10-17 11-6 16 10-2 17Zm18-9 10-12-3 13Zm12 7 14-5-10 11Z" fill="#d9c9f0" />}
+      <circle cx="103" cy={trex ? 26 : 56} r="3.4" fill="#40354b" />
+    </>}
+  </svg>;
+}
+
 type WordProps = {
-  level: number; recent: readonly string[]; first: boolean; assist: boolean; onRound: (r: RoundResult) => void;
+  known?: ReadonlySet<string>; level: number; recent: readonly string[]; first: boolean; assist: boolean; onRound: (r: RoundResult) => void;
 };
 
 function OfflineRound(props: WordProps) {
-  const [pool, setPool] = useState<readonly Word[]>();
+  const [content, setContent] = useState<Awaited<ReturnType<typeof offlineWordContent>>>();
   useEffect(() => {
     let active = true;
-    void offlineWords().catch(() => coreWords).then(words => { if (active) setPool(words); });
+    void offlineWordContent().catch(() => ({words: coreWords, phrases: new Set<string>()}))
+      .then(ready => { if (active) setContent(ready); });
     return () => { active = false; };
   }, []);
-  return pool ? <WordRoundScreen {...props} pool={pool} /> : null;
+  return content ? <WordRoundScreen {...props} pool={content.words} cachedPhrases={content.phrases} /> : null;
 }
 
 export function WordGame(props: WordProps) {
   return navigator.onLine === false ? <OfflineRound {...props} /> : <WordRoundScreen {...props} />;
 }
 
-function WordRoundScreen({ level, recent, first, assist, onRound, pool }: WordProps & { pool?: readonly Word[] }) {
-  const [round] = useState(() => makeWordRound(level, recent, Math.random, pool));
+function WordRoundScreen({ level, recent, first, assist, onRound, pool, known, cachedPhrases }: WordProps & { pool?: readonly Word[]; cachedPhrases?: ReadonlySet<string> }) {
+  const [round] = useState(() => makeWordRound(level, recent, Math.random, pool, known, cachedPhrases));
   const [play, setPlayState] = useState<WordPlay>(() => startWord(round));
   const playRef = useRef(play);
   const setPlay = (p: WordPlay) => { playRef.current = p; setPlayState(p); };
   const busy = useRef(true);
   const root = useRef<HTMLDivElement>(null);
-  const [ask] = useState(() => (round.target ? cues.ask(round.target.id) : cues.book()));
+  const [ask] = useState(() => (round.phrase ? `phrase.${round.phrase.id}.ask` : round.target ? cues.ask(round.target.id) : cues.book()));
   const lastTouch = useRef(performance.now());
 
   useEffect(() => {
@@ -62,7 +103,7 @@ function WordRoundScreen({ level, recent, first, assist, onRound, pool }: WordPr
       if (!live || busy.current || playRef.current.done || !round.target || performance.now() - lastTouch.current < 9000) return;
       lastTouch.current = performance.now();
       anim(root.current?.querySelector('.guide') ?? null, 'hop');
-      void sound.say([cues.askAgain(round.target.id)]);
+      void sound.say([round.phrase ? ask : cues.askAgain(round.target.id)]);
     }, 1000);
     return () => { live = false; clearInterval(nudge); };
   }, [ask, first, round]);
@@ -70,7 +111,7 @@ function WordRoundScreen({ level, recent, first, assist, onRound, pool }: WordPr
   const repeat = () => {
     lastTouch.current = performance.now();
     anim(root.current?.querySelector('.guide') ?? null, 'hop');
-    void sound.say([round.target ? cues.askAgain(round.target.id) : cues.book()]);
+    void sound.say([round.phrase ? ask : round.target ? cues.askAgain(round.target.id) : cues.book()]);
   };
 
   const touch = async (w: Word, assisted = false) => {
@@ -94,14 +135,14 @@ function WordRoundScreen({ level, recent, first, assist, onRound, pool }: WordPr
       busy.current = true;
       anim(el, 'win');
       burst(el);
-      await speak(cues.correct(w.id), 1800, 'sparkle');
-      onRound({ firstTry: assisted ? undefined : res.firstTry, words: [w.id] });
+      await speak(round.phrase ? [`phrase.${round.phrase.id}.done`] : cues.correct(w.id), 1800, 'sparkle');
+      onRound({ firstTry: assisted ? undefined : res.firstTry, words: round.phrase?.words ?? [w.id], level: round.level });
       return;
     }
     // teach: name what was touched, then show where the asked word is
     busy.current = true;
     anim(el, 'wobble');
-    await speak(cues.teach(res.touched.id, res.target.id), 700, 'soft');
+    await speak(round.phrase ? [`phrase.${round.phrase.id}.here`] : cues.teach(res.touched.id, res.target.id), 700, 'soft');
     await wait(100);
     busy.current = false;
   };
@@ -128,7 +169,7 @@ function WordRoundScreen({ level, recent, first, assist, onRound, pool }: WordPr
           return (
             <Tap key={w.id} className={`card${glow ? ' glow' : ''}${faded ? ' faded' : ''}${seen ? ' seen' : ''}`}
               label={w.name} onTap={() => void touch(w)} data-word={w.id} data-target={round.target?.id === w.id || undefined}>
-              <Card w={w} />
+              <Card w={w} phrase={round.phrase} />
             </Tap>
           );
         })}

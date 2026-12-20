@@ -1,3 +1,4 @@
+import { TWO_WORD_PHRASES } from '../logic/word';
 import { LEGACY_WORDS, WORDS } from '../logic/catalog';
 import { voiceManifest } from './voiceManifest';
 
@@ -10,6 +11,7 @@ export function voicePack(clip: string) {
     const word = WORDS.find(w => w.id === id);
     return word ? `words-${word.cat}` : 'core';
   }
+  if (/^(ride\.camp|yard\.(fire|lantern|star)|camp\.|phrase\.)/.test(clip)) return 'camp';
   if (/^(ride\.forest|yard\.(crossing|stump|slide|picnic)|match\.)/.test(clip)) return 'forest';
   if (/^(ride\.harbor|yard\.(lighthouse|crane|sandcastle|shower|wave)|wash\.)/.test(clip)) return 'harbor';
   if (/^(io\.|intro\.|night\.|next\.|gacha\.|bake\.|ride\.|bear\.|rabbit\.|elephant\.|feed\.)/.test(clip)) return 'core';
@@ -42,10 +44,13 @@ async function installedVoiceFiles() {
   return new Set((await cache.keys()).map(req => new URL(req.url).pathname.split('/').at(-1)));
 }
 
-export async function offlineWords() {
+export async function offlineWordContent() {
   const saved = await installedVoiceFiles();
-  return WORDS.filter(w => samples.has(w.id) || ['ask1', 'name', 'that', 'here'].every(phase =>
+  const words = WORDS.filter(w => samples.has(w.id) || ['ask1', 'name', 'that', 'here'].every(phase =>
     saved.has(clipFileName(`word.${w.id}.${phase}`))));
+  const phrases = new Set(TWO_WORD_PHRASES.filter(p => ['ask','here','done'].every(phase =>
+    saved.has(clipFileName(`phrase.${p.id}.${phase}`)))).map(p => p.id));
+  return {words, phrases};
 }
 
 export async function offlinePackStatus() {

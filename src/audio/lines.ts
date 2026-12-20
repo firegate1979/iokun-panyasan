@@ -35,7 +35,7 @@ const own = (friend: string) => calleeOf(friend);
 export const cues = {
   welcome: (): Step[] => [pickFresh('welcome', ['io.welcome', 'welcome.hi']), 'welcome.shop', pickFresh('who', ['welcome.who', 'io.who']), 'welcome.touch'],
   morning: (): Step[] => [pickFresh('morning', ['io.morning', 'morning.hi']), 'morning.open'],
-  greet: (id: CastId | 'photo'): Step[] => [pickFresh(`greet.${id}`, [`${id}.greet1`, `${id}.greet2`])],
+  greet: (id: CastId | 'photo'): Step[] => id === 'airship' ? [] : [pickFresh(`greet.${id}`, [`${id}.greet1`, `${id}.greet2`])],
   praise: (): string => pickFresh('praise', [...PRAISE, ...IO_PRAISE]),
 
   // ことば
@@ -72,7 +72,7 @@ export const cues = {
   gachaTurn: (): Step[] => ['gacha.turn'],
   gachaOut: (): Step[] => ['gacha.out', pickFresh('open', ['io.open', 'gacha.tap'])],
   gachaOpen: (): Step[] => ['gacha.open'],
-  prize: (p: Prize): Step[] => (p.type === 'friend' ? [`prize.${p.id}`, `${p.id}.greet1`] : p.type === 'deco' ? [`deco.${p.id}`] : ['gacha.parade']),
+  prize: (p: Prize): Step[] => (p.type === 'friend' ? [`prize.${p.id}`, `${p.id}.greet1`] : p.type === 'deco' ? [`deco.${p.id}`] : ['gacha.parade', 'gacha.celebration']),
 
   // おやすみ
   sunset: (): Step[] => ['night.sunset'],

@@ -12,7 +12,7 @@ export function makeFeedRound(level: number): FeedRound {
     case 1: return { level, need: 1, plate: 1 };
     case 2: return { level, need: 2, plate: 2 };
     case 3: return { level, need: 3, plate: 3 };
-    default: return { level: 4, need: 2, plate: 3 }; // three on the plate, asked for two
+    default: return { level: 4, need: 2, plate: 2 };
   }
 }
 
@@ -23,6 +23,16 @@ export function give(play: FeedPlay): [FeedPlay, FeedGive] {
   const eaten = play.eaten + 1;
   const full = eaten >= play.need;
   return [{ ...play, eaten, done: full }, { kind: 'eat', count: eaten, full, leftover: full ? play.plate - eaten : 0 }];
+}
+
+export type Sharing = { served: readonly number[]; helped: boolean };
+export const startSharing: Sharing = { served: [], helped: false };
+
+/** Either friend may go first. Tapping a full plate leaves both portions intact. */
+export function shareBread(state: Sharing, seat: number): Sharing {
+  if (state.served.length >= 2 || (seat !== 0 && seat !== 1)) return state;
+  if (state.served.includes(seat)) return { ...state, helped: true };
+  return { ...state, served: [...state.served, seat] };
 }
 
 export const COUNT_WORDS = ['ひとつ', 'ふたつ', 'みっつ'] as const;

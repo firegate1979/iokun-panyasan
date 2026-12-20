@@ -44,7 +44,7 @@ describe('bakery journey', () => {
     const next = openCapsule(old);
     expect(next.v2Opened).toBe(1);
     const complete = Array.from({ length: 80 }).reduce<typeof old>(s => openCapsule(s), old);
-    expect(prizeProgress(complete)).toBe(36);
+    expect(prizeProgress(complete)).toBe(63);
     expect(prizeAt(prizeProgress(complete))).toEqual({ type: 'parade' });
   });
 });

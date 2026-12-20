@@ -7,6 +7,7 @@ export class ZoneStage {
   private readonly kit = new Kit();
   private readonly root: THREE.Group;
   readonly features: Feature[] = [];
+  private bedrolls?: THREE.Group;
 
   constructor(scene: THREE.Scene, zone: Zone) {
     this.root = group(scene);
@@ -20,6 +21,8 @@ export class ZoneStage {
       const root = group(this.root, [x, 0, z]);
       const still = group(root), moving = group(root);
       const motion = build(still, moving);
+      k.bakeToon(still);
+      k.bakeToon(moving);
       bake(still);
       bake(moving);
       this.features.push({ id, label, root, motion, started: -Infinity });
@@ -45,6 +48,80 @@ export class ZoneStage {
           part(m, 'rb', i % 2 ? cream : red, [.25, .86, .16], [Math.sin(a) * .45, Math.cos(a) * .45, 0], [0, 0, -a]);
         }
         return t => { m.rotation.z = t * 5; };
+      });
+    } else if (zone === 'camp') {
+      const night = k.toon(0x253658), meadow = k.toon(0x455c70);
+      const lilac = k.toon(0xa289c4), pine = k.toon(0x273f59), canvas = k.toon(0xffad80);
+      const glow = k.basic(0xffd586), star = k.basic(0xfff0c7);
+      part(roots, 'y', night, [25, .3, 25], [0, -.25, 0]);
+      part(roots, 'y', meadow, [7.6, .28, 6.3], [0, -.18, 1]);
+      for (let i = 0; i < 9; i++) {
+        const x = (i - 4) * 2.13, z = -6.5 + Math.cos(i * 1.7) * 1.2;
+        part(roots, 'y', wood, [.18, 1.1, .18], [x, .52, z]);
+        part(roots, 'k', pine, [.87, 2.7, .87], [x, 1.9, z]);
+        part(roots, 'k', meadow, [.69, 2.3, .69], [x, 2.69, z]);
+      }
+      for (let i = 0; i < 42; i++) {
+        const x = (i % 14 - 6.5) * 1.35, y = 3.4 + Math.floor(i / 14) * 1.2 + Math.sin(i * 3) * .5;
+        const size = i % 7 === 0 ? .069 : .031;
+        part(roots, 's', star, [size, size, size], [x, y, -8.7]);
+      }
+      part(roots, 's', glow, [.43, .43, .14], [4.2, 4.62, -7]);
+      for (const [x, z, color] of [[-3.1, -.6, canvas], [3.2, -.5, lilac]] as const) {
+        part(roots, 'p', color, [1.38, 1.6, 2.25], [x, .8, z]);
+        part(roots, 'p', night, [.66, .89, .04], [x, .43, z + 1.12]);
+        part(roots, 'b', cream, [1.5, .07, 2.35], [x, .02, z]);
+        part(roots, 's', glow, [.1, .12, .1], [x, 1.16, z + 1.13]);
+      }
+      this.bedrolls = group(this.root);
+      this.bedrolls.visible = false;
+      for (const [i, color] of [0x988dd0, 0xba82a9, 0x74aab3, 0xc48c69].entries()) {
+        const x = (i - 1.5) * 2.1;
+        part(this.bedrolls, 'rb', k.toon(color), [1.75, .15, 1.9], [x, .05, 1.5]);
+        part(this.bedrolls, 'rb', cream, [1.18, .16, .54], [x, .16, 2.13]);
+      }
+      k.bakeToon(this.bedrolls);
+      feature('fire', 'たきび', .05, 2.55, (g, m) => {
+        for (let i = 0; i < 8; i++) {
+          const a = i * Math.PI / 4;
+          part(g, 's', k.toon(0x8890a4), [.16, .13, .18], [Math.cos(a) * .69, .09, Math.sin(a) * .69]);
+        }
+        for (const a of [-.62, .62]) part(g, 'rb', wood, [1.06, .17, .2], [0, .15, 0], [0, a, 0]);
+        part(m, 's', k.basic(0xff764b), [.34, .54, .29], [0, .45, 0], [0, 0, -.19]);
+        part(m, 's', glow, [.2, .39, .23], [.1, .35, .04], [0, 0, .16]);
+        return t => { m.scale.set(1, 1 + Math.sin(t * 16) * .12, 1); };
+      });
+      feature('lantern', 'らんたん', -2.4, 1.8, (g, m) => {
+        part(g, 'y', wood, [.1, 1.27, .1], [0, .64, 0]);
+        part(g, 'rb', wood, [.49, .09, .17], [.13, 1.25, 0]);
+        part(m, 'rb', glow, [.32, .47, .31], [.33, .96, 0]);
+        part(m, 'p', red, [.23, .13, .36], [.33, 1.26, 0]);
+        return t => { m.rotation.z = Math.sin(t * 7) * .12; };
+      });
+      feature('star', 'ながれぼし', 2.85, -2.9, (g, m) => {
+        part(g, 's', glow, [.15, .15, .15], [0, 2.72, 0]);
+        part(m, 's', star, [.23, .07, .07], [0, 2.72, 0], [0, 0, .38]);
+        return t => {
+          m.visible = t > 0 && t < 1.4;
+          m.position.set(-t * 4.8, t * 1.5, 0);
+        };
+      });
+      feature('tent', 'てんとで ばあ', 3.1, .6, (g, m) => {
+        part(m, 'rb', lilac, [.63, .85, .08], [.0, .45, .04]);
+        return t => { m.rotation.z = Math.sin(Math.min(t, 1) * Math.PI / 2) * .73; };
+      });
+      feature('band', 'ぽかぽか おんがくたい', 0, -3.4, (g, m) => {
+        part(g, 'y', wood, [2.76, .32, 1.8], [0, .15, 0]);
+        for (const x of [-2, 2]) {
+          part(g, 'y', wood, [.07, 2.12, .07], [x, 1.13, 0]);
+          part(g, 's', glow, [.16, .16, .16], [x, 2.24, 0]);
+        }
+        for (let i = 0; i < 9; i++) part(g, 's', glow, [.085, .085, .085], [(i - 4) * .49, 1.87 + .02 * (i - 4) ** 2, 0]);
+        part(m, 'y', red, [.56, .55, .56], [-1.22, .67, .42]);
+        part(m, 'y', cream, [.58, .12, .58], [-1.22, .97, .42]);
+        for (let i = 0; i < 5; i++) part(m, 'rb', i % 2 ? red : lilac, [.19, .12, .6 + i * .075], [-.53 + i * .23, .62, .56]);
+        part(m, 'k', glow, [.46, .63, .46], [1.18, .68, .5]);
+        return t => { m.position.y = Math.abs(Math.sin(t * 6)) * .1; };
       });
     } else {
       const forest = zone === 'forest';
@@ -133,7 +210,12 @@ export class ZoneStage {
         });
       }
     }
+    k.bakeToon(roots);
     bake(roots);
+  }
+
+  setBedrolls(show: boolean) {
+    if (this.bedrolls) this.bedrolls.visible = show;
   }
 
   play(id: string, now = performance.now()) {
@@ -143,7 +225,10 @@ export class ZoneStage {
 
   update(now: number) {
     for (const f of this.features) {
-      if (!Number.isFinite(f.started)) continue;
+      if (!Number.isFinite(f.started)) {
+        if (f.id === 'fire') f.motion(now / 1000);
+        continue;
+      }
       const elapsed = (now - f.started) / 1000;
       f.motion(elapsed < 3.25 ? elapsed : 0);
       if (elapsed >= 3.25) f.started = -Infinity;

@@ -7,8 +7,8 @@ import { VoicePlayer } from './voice';
 
 export type Effect =
   | 'puni' | 'boing' | 'pop' | 'sparkle' | 'chomp' | 'crank' | 'roll' | 'open'
-  | 'soft' | 'flutter' | 'whoosh' | 'chime' | 'land' | 'peek' | 'steam' | 'rail' | 'engine' | 'horn' | 'crossing';
-export const EFFECTS: readonly Effect[] = ['puni', 'boing', 'pop', 'sparkle', 'chomp', 'crank', 'roll', 'open', 'soft', 'flutter', 'whoosh', 'chime', 'land', 'peek', 'steam', 'rail', 'engine', 'horn', 'crossing'];
+  | 'soft' | 'flutter' | 'whoosh' | 'chime' | 'land' | 'peek' | 'steam' | 'rail' | 'engine' | 'horn' | 'crossing' | 'propeller' | 'crackle';
+export const EFFECTS: readonly Effect[] = ['puni', 'boing', 'pop', 'sparkle', 'chomp', 'crank', 'roll', 'open', 'soft', 'flutter', 'whoosh', 'chime', 'land', 'peek', 'steam', 'rail', 'engine', 'horn', 'crossing', 'propeller', 'crackle'];
 export type Music = 'day' | 'night' | 'off';
 export type SoundSettings = { volume: number; voice: boolean; music: boolean };
 
@@ -239,6 +239,12 @@ export class Sound {
     const t = g.ctx.currentTime + 0.005;
     const o = g.sfx;
     switch (name) {
+      case 'propeller':
+        for (let i = 0; i < 5; i++) noise(g, o, t + i * .09, .085, .11, 'lowpass', 520, 380);
+        break;
+      case 'crackle':
+        for (let i = 0; i < 8; i++) noise(g, o, t + i * .12 + Math.random() * .05, .08, .035, 'bandpass', 950 + i * 115);
+        break;
       case 'steam':
         for (const at of [t, t + .4]) {
           tone(g, o, 'sine', 321, at, .25, .3, 305);
@@ -317,6 +323,20 @@ export class Sound {
         [0, 5, 9].forEach((n, i) => marimba(g, o, hz(76 + n), t + i * 0.07, 0.35));
         break;
     }
+  }
+
+  /** All playable pitches belong to F major pentatonic. */
+  band(instrument: 'drum' | 'bar' | 'bell' | 'horn', degree: number) {
+    const g = this.g;
+    if (!g || !this.running) return;
+    const note = [65, 67, 69, 72, 74][degree];
+    const t = g.ctx.currentTime + .005;
+    if (instrument === 'drum') {
+      tone(g, g.sfx, 'sine', hz(note - 24), t, .22, .24);
+      noise(g, g.sfx, t, .08, .05, 'lowpass', 400);
+    } else if (instrument === 'bar') marimba(g, g.sfx, hz(note), t, .22);
+    else if (instrument === 'bell') bell(g, g.sfx, hz(note + 12), t, .15);
+    else tone(g, g.sfx, 'triangle', hz(note - 12), t, .13, .29, undefined, .035);
   }
 
   setMusic(m: Music) {

@@ -25,7 +25,7 @@ export function gapBetween(a: Line | undefined, b: Line | undefined): number {
  */
 export const EFFECT_LEAD: Record<Effect, number> = {
   puni: 0.2, boing: 0.3, pop: 0.2, sparkle: 0.35, chomp: 0.28, crank: 0.4, roll: 0.6, open: 0.35,
-  steam: .55, rail: .35, engine: .48, horn: .22, crossing: .55,
+  steam: .55, rail: .35, engine: .48, horn: .22, crossing: .55, propeller: .28, crackle: .25,
   soft: 0.45, flutter: 0.4, whoosh: 0.45, chime: 1.0, land: 0.2, peek: 0.15,
 };
 

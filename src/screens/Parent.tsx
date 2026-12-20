@@ -154,7 +154,7 @@ export function Parent({ save, photos, onSettings, onWake, onExtra, onSleep, mig
         </div>
         <div className="p-field">あそびの段階
           <Choice<LevelSetting> name="level" value={s.level} options={[['auto', '自動'], [0, 'L0'], [1, 'L1'], [2, 'L2'], [3, 'L3']]} onChange={(v) => onSettings({ level: v })} />
-          <small className="mut">自動：別の日にも1回目でできたら1段上げ、迷いが続いたら1段下げます。ことば L0図鑑→L1 2枚→L2 3枚→L3 同じ仲間。パンは ひとつ→ふたつ→みっつ→3個中2個。ばあ L0布1枚→2か所→3か所→2人から指名。</small>
+          <small className="mut">自動：別の日にも1回目でできたら1段上げ、迷いが続いたら1段下げます。ことばは絵本から同じ仲間の選択へ進み、慣れた語を組み合わせた2語の問いが出ます。パンはひとつ→ふたつ→みっつ→2人に1個ずつのわけっこ。ばあ L0布1枚→2か所→3か所→2人から指名。</small>
         </div>
         <div className="p-field">おやすみの あとに出す絵
           <Choice<NextUp> name="nextUp" value={s.nextUp} options={[['none', 'なし'], ['bath', 'おふろ'], ['meal', 'ごはん'], ['bed', 'ねんね']]} onChange={(v) => onSettings({ nextUp: v })} />
