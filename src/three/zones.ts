@@ -2,6 +2,11 @@ import * as THREE from 'three';
 import { bake, group, Kit } from './kit';
 import type { Zone } from '../logic/journey';
 
+/** Forest-station locomotive layout along x: the funnel/boiler end is the front and faces +x (right). */
+export const ENGINE = { wheelX: .58, boilerX: .26, cabX: -.54, funnelX: .67 };
+/** Harbor delivery truck: the red cab is the front and faces +x (right); the load sits behind it. */
+export const TRUCK = { cabX: .59, loadX: -.35 };
+
 type Feature = { id: string; label: string; root: THREE.Group; motion: (t: number) => void; started: number };
 export class ZoneStage {
   private readonly kit = new Kit();
@@ -139,11 +144,11 @@ export class ZoneStage {
         for (let i = 0; i < 16; i++) part(roots, 'b', wood, [.35,.08,1.35], [(i - 7.5) * .63, .02, -1.85]);
         for (const z of [-2.3,-1.4]) part(roots, 'b', k.toon(0x69675d), [10,.1,.075], [0,.08,z]);
         const engine = group(roots, [1.8,.12,-1.86]);
-        for (const x of [-.63,.53]) for (const z of [-.43,.43]) part(engine,'y',k.toon(0x454348),[.24,.13,.24],[x,.24,z],[Math.PI/2,0,0]);
-        part(engine,'y',red,[.43,1.31,.43],[-.26,.71,0],[0,0,Math.PI/2]);
-        part(engine,'rb',jade,[.66,.85,.86],[.54,.82,0]);
-        part(engine,'b',aqua,[.35,.33,.055],[.56,1.0,.454]);
-        part(engine,'y',wood,[.14,.66,.14],[-.67,1.04,0]);
+        for (const x of [-ENGINE.wheelX, ENGINE.wheelX]) for (const z of [-.43,.43]) part(engine,'y',k.toon(0x454348),[.24,.13,.24],[x,.24,z],[Math.PI/2,0,0]);
+        part(engine,'y',red,[.43,1.31,.43],[ENGINE.boilerX,.71,0],[0,0,Math.PI/2]);
+        part(engine,'rb',jade,[.66,.85,.86],[ENGINE.cabX,.82,0]);
+        part(engine,'b',aqua,[.35,.33,.055],[ENGINE.cabX + .02,1.0,.454]);
+        part(engine,'y',wood,[.14,.66,.14],[ENGINE.funnelX,1.04,0]);
         feature('crossing', 'ふみきり', -3, -1.3, (g, m) => {
           part(g, 'y', wood, [.14, 1.35, .14], [0,.68,0]);
           m.position.y = 1.04;
@@ -172,9 +177,9 @@ export class ZoneStage {
         for (let i=0;i<9;i++) part(roots,'b',cream,[3.9,.047,.28],[0,.25,-4.53+i*.31]);
         const truck = group(roots, [.8,.05,-2.09]);
         for(const x of [-.57,.57]) for(const z of [-.4,.4]) part(truck,'y',k.toon(0x48474c),[.24,.14,.24],[x,.25,z],[Math.PI/2,0,0]);
-        part(truck,'rb',k.toon(0xf3a454),[1.5,.47,.79],[-.35,.58,0]);
-        part(truck,'rb',red,[.72,.77,.82],[.59,.64,0]);
-        part(truck,'b',aqua,[.42,.28,.08],[.65,.87,.44]);
+        part(truck,'rb',k.toon(0xf3a454),[1.5,.47,.79],[TRUCK.loadX,.58,0]);
+        part(truck,'rb',red,[.72,.77,.82],[TRUCK.cabX,.64,0]);
+        part(truck,'b',aqua,[.42,.28,.08],[TRUCK.cabX + .06,.87,.44]);
         feature('lighthouse','とうだい',-3,-2.4,(g,m)=>{
           for(let i=0;i<6;i++) part(g,'y',i%2?cream:red,[.58-i*.033,.39,.58-i*.033],[0,.2+i*.385,0]);
           part(g,'k',red,[.52,.55,.52],[0,2.86,0]);

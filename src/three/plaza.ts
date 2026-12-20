@@ -7,6 +7,7 @@ import { ZoneStage } from './zones';
 import { instantOk } from '../input/guard';
 import type { Zone } from '../logic/journey';
 import { bake, group, Kit } from './kit';
+import { airshipOrbit } from '../logic/heading';
 import { airship, capsule, chibi, decoration, photoStand, robot, type Rig } from './rigs';
 
 export type Phase = 'day' | 'evening' | 'night';
@@ -788,8 +789,9 @@ export class WorldHost {
         c.a += dt * 0.25 * slow;
         const rx = Math.min(5.6, this.halfW * 0.92 + 0.4);
         const hide = this.bedtime ? 1 : 0;
-        c.root.position.set(rx * Math.cos(c.a), 5.6 + hide * 6 + 0.25 * Math.sin(t * 1.7), -3 + 2.2 * Math.sin(c.a));
-        c.root.rotation.y = -c.a + Math.PI / 2 + 0.35 * Math.sin(t * 0.8) * 0;
+        const orbit = airshipOrbit(c.a, rx);
+        c.root.position.set(orbit.x, 5.6 + hide * 6 + 0.25 * Math.sin(t * 1.7), orbit.z);
+        c.root.rotation.y = orbit.rotY;
         if (c.loop > 0) {
           c.loop = Math.max(0, c.loop - dt * 1.1);
           c.root.rotation.z = (1 - c.loop) * Math.PI * 2;

@@ -25,6 +25,7 @@ export function BreadArt({ bread, baked = true }: { bread?: Bread; baked?: boole
 export function VehicleArt({ vehicle, muddy = 0 }: { vehicle: Vehicle; muddy?: number }) {
   return <svg viewBox="0 0 220 130" aria-hidden="true">
     <ellipse cx="110" cy="112" rx="102" ry="11" fill="#304033" opacity=".16" />
+    <g transform={vehicle === 'truck' ? undefined : 'translate(220 0) scale(-1 1)'}>
     {vehicle === 'train' ? <>
       <path d="M13 94 29 77h21v22H13z" fill="#cc514d" />
       <rect x="30" y="48" width="95" height="49" rx="24" fill="#ae563d" />
@@ -52,6 +53,7 @@ export function VehicleArt({ vehicle, muddy = 0 }: { vehicle: Vehicle; muddy?: n
     </>}
     {(vehicle === 'train' ? [48, 100, 139, 190] : vehicle === 'truck' ? [54, 168] : []).map(x =>
       <g key={x}><circle cx={x} cy="99" r="16" fill="#343d49"/><circle cx={x} cy="99" r="8" fill="#c4ced2"/></g>)}
+    </g>
     {Array.from({ length: Math.ceil(muddy * 10) }, (_, i) =>
       <ellipse key={i} cx={35 + i * 16} cy={65 + i % 3 * 10} rx={7 + i % 6} ry="6" fill="#88604b"/>)}
   </svg>;

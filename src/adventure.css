@@ -89,6 +89,7 @@
 .route-vehicle svg { width:100%; }
 .vehicle-load { position:absolute; right:7%; top:40%; width:15%; max-width:80px; }
 [data-vehicle=truck] .vehicle-load { right:auto; left:11%; top:19%; }
+[data-vehicle=train] .vehicle-load, [data-vehicle=airship] .vehicle-load { right:auto; left:7%; }
 [data-stage=travel] .route-vehicle { animation:trundle .75s ease-in-out infinite alternate; }
 [data-stage=travel] .route-lane { animation:road .55s linear infinite; }
 @keyframes trundle { to { transform:translateY(4px) rotate(.65deg); } }
@@ -165,9 +166,9 @@
 .route-camp[data-vehicle=airship] .route-lane { display: none; }
 [data-vehicle=airship] .route-vehicle { bottom: 24%; }
 [data-vehicle=airship][data-stage=travel] .route-vehicle { animation: airship-float 3.4s ease-in-out infinite alternate; }
-@keyframes airship-float { from { translate: -10% 6%; rotate: -3deg; } to { translate: 13% -19%; rotate: 2deg; } }
+@keyframes airship-float { from { translate: 0 6%; rotate: -2deg; } to { translate: 0 -14%; rotate: 2deg; } }
 .night-train .route-vehicle { animation: bedtime-roll 4s ease-in-out both; }
-.night-lantern { position: absolute; top: 32%; left: 37%; font-size: clamp(25px, 7vmin, 62px); filter: drop-shadow(0 0 19px #ffbd60); }
+.night-lantern { position: absolute; top: 32%; left: 63%; font-size: clamp(25px, 7vmin, 62px); filter: drop-shadow(0 0 19px #ffbd60); }
 @keyframes bedtime-roll { from { translate: -78% 0; } to { translate: 62% 0; } }
 [data-zone=camp] .zone-dot { border-color: #fff1b3; box-shadow: 0 0 15px #ffd48f; }
 [data-zone=camp] .shutter-target { background: #fff8df; padding: 18px; box-shadow: 0 5px 0 #b78b71; }
