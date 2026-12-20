@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { chibiIds, type CastId, type ChibiId } from '../characters';
 import { DECO_NAME, type DecoId, type Prize } from '../logic/gacha';
 import { ZoneStage } from './zones';
+import { instantOk } from '../input/guard';
 import type { Zone } from '../logic/journey';
 import { bake, group, Kit } from './kit';
 import { airship, capsule, chibi, decoration, photoStand, robot, type Rig } from './rigs';
@@ -26,6 +27,8 @@ type Actor = Rig & {
   fresh?: boolean;
 };
 
+/** Hit spheres are this much larger than each friend's body. */
+export const HIT_SLOP = 1.25;
 const CAPSULE_TOYS: readonly DecoId[] = ['swing', 'lantern', 'seesaw', 'tunnel', 'conveyor', 'whale-spray'];
 const CAPSULE_COLORS = [0xff7f6a, 0x3d8bea, 0xf2b90f, 0x49b267, 0xff8fb8];
 const DOOR = { x: 0, z: -4.2 };
@@ -632,7 +635,8 @@ export class WorldHost {
     for (const a of this.actors) {
       if (a.state === 'gone' || !a.root.visible) continue;
       this.sph.center.set(a.root.position.x, a.root.position.y + a.hitY, a.root.position.z);
-      this.sph.radius = a.hitR;
+      // an invisible sphere a size larger than the body: small fingers land a little off
+      this.sph.radius = a.hitR * HIT_SLOP;
       if (this.ray.ray.intersectSphere(this.sph, this.tmp)) {
         const depth = this.tmp.distanceTo(this.cam.position);
         this.tmp.copy(this.sph.center).project(this.cam);
@@ -653,7 +657,10 @@ export class WorldHost {
   }
 
   private onDown = (e: PointerEvent) => {
-    if (!e.isPrimary || !this.active) return;
+    // any finger counts (a hand may rest on the screen edge); the edge itself does not
+    if (!this.active) return;
+    this.pressed = undefined;
+    if (!instantOk(e.clientX, e.clientY)) return;
     const a = this.pick(e);
     this.pressed = a;
     if (!a || a.state === 'asleep' || a.state === 'gone') return;
@@ -665,10 +672,12 @@ export class WorldHost {
     this.events.press?.(a.name);
   };
 
-  private onClick = (e: MouseEvent) => {
+  private onClick = () => {
     if (!this.active) return;
-    const a = this.pick(e);
-    if (!a || a !== this.pressed) return;
+    // The friend the finger landed on answers even if it walked on (or the finger
+    // slid) before the release.
+    const a = this.pressed;
+    if (!a) return;
     this.pressed = undefined;
     if (this.bedtime) {
       if (a.state === 'bed' && a.y === 0) this.tuck(a);

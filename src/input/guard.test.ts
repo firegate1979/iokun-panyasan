@@ -43,3 +43,47 @@ describe('toddler touch guard', () => {
     expect(g.allow(0)).toBe(false);
   });
 });
+
+describe('v2.0.1: a resting hand and instant play objects', () => {
+  it('a thumb resting on the screen edge never voids the other finger', () => {
+    const g = new TouchGuard();
+    g.down(1, 4, 400, W, H); // the holding hand
+    g.down(2, 200, 400, W, H); // the tap
+    expect(g.held).toBe(false);
+    g.up(2, 50);
+    expect(g.allow(50)).toBe(true);
+  });
+  it('two fingers inside the screen are still a palm', () => {
+    const g = new TouchGuard();
+    g.down(1, 4, 400, W, H);
+    g.down(2, 200, 400, W, H);
+    g.down(3, 240, 450, W, H);
+    expect(g.held).toBe(true);
+    g.up(3, 10);
+    g.up(2, 20);
+    expect(g.allow(20)).toBe(false);
+  });
+  it('the click after an instant press belongs only to the object that answered', () => {
+    const g = new TouchGuard();
+    const bread = { contains: (n: unknown) => n === crumb || n === bread, isConnected: true } as unknown as Element;
+    const crumb = { name: 'crumb' } as unknown as EventTarget;
+    const other = { name: 'other' } as unknown as EventTarget;
+    g.down(7, 200, 400, W, H);
+    g.claimPress(bread, 7);
+    g.up(7, 100);
+    expect(g.swallows(crumb, 120)).toBe(false); // its own click: the object dedupes it
+    expect(g.swallows(other, 120)).toBe(true); // the screen changed under the finger: no ghost tap
+    expect(g.swallows(other, 100 + 451)).toBe(false); // later clicks are untouched
+  });
+  it('a new press releases the claim, and a vanished object cannot keep it', () => {
+    const g = new TouchGuard();
+    const gone = { contains: () => true, isConnected: false } as unknown as Element;
+    const target = { name: 'target' } as unknown as EventTarget;
+    g.down(1, 200, 400, W, H);
+    g.claimPress(gone, 1);
+    expect(g.swallows(target, 10)).toBe(true);
+    g.up(1, 20);
+    g.down(2, 100, 300, W, H);
+    expect(g.swallows(target, 30)).toBe(false);
+  });
+});

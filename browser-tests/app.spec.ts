@@ -119,7 +119,12 @@ test('パンを どうぞ is errorless and stops by itself', async ({ page }) =>
   await expect(page.getByTestId('game-feed')).toBeVisible();
   await expectBigAndVisible(page, '.bun');
   for (let r = 4; r >= 1; r--) {
-    const need = Number(await page.locator('.game.feed').getAttribute('data-need'));
+    // v2.0.1: buns answer the very first touch (no waiting for the opening words), so a
+    // retry tap landing during the change of rounds already feeds the next friend.
+    if ((await screen(page)) !== 'feed') break;
+    r = Math.min(r, await roundsLeft(page));
+    const need = Number(await page.locator('.game.feed').getAttribute('data-need', { timeout: 3000 }).catch(() => '0'));
+    if (!need) break;
     await tapUntil(page, '.bun:not(.gone)', async () => (await roundsLeft(page)) < r || (await screen(page)) !== 'feed'
       || (await page.locator('.wish i.on').count()) >= need);
     // never more than asked for

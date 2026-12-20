@@ -3,10 +3,10 @@ import { sound } from '../audio/sound';
 import { bakeOrder, DOUGH_COLORS, matchRound, MATCH_NAMES, SHAPES, startWash, TOPPINGS, washStep, type Bread,
   type Journey, type JourneyAction, type MatchAxis, type Vehicle, type WashMode, type Zone } from '../logic/journey';
 import type { DecoId } from '../logic/gacha';
-import { guard } from '../input/guard';
+import { guard, instantOk } from '../input/guard';
 import { Bun, HouseIcon } from '../ui/art';
 import { Friend } from '../ui/Friend';
-import { Tap } from '../ui/Tap';
+import { Poke, Tap } from '../ui/Tap';
 import { anim } from '../ui/fx';
 import { useIdleAssist } from './useIdleAssist';
 
@@ -62,12 +62,12 @@ export function StopButtons({ zone, basket, earnedCapsule, onKitchen, onBoard }:
 }) {
   const invite = basket.length > 0 && !earnedCapsule;
   return <div className="stop-buttons">
-    {zone === 'plaza' && <Tap className="stop-btn" label="ぱんづくり" data-testid="go-bake" onTap={onKitchen}><Bun /></Tap>}
+    {zone === 'plaza' && <Tap instant className="stop-btn" label="ぱんづくり" data-testid="go-bake" onTap={onKitchen}><Bun /></Tap>}
     <Tap className={`stop-btn${invite && zone !== 'forest' ? ' invite' : ''}`} label={zone === 'forest' ? 'きしゃで かえる' : 'もりの えきゆき'} data-testid="go-train" onTap={() => onBoard('train')}><VehicleArt vehicle="train" /></Tap>
     <Tap className={`stop-btn${invite && zone === 'forest' ? ' invite' : ''}`} label={zone === 'harbor' ? 'とらっくで かえる' : 'うみべの みなとゆき'} data-testid="go-truck" onTap={() => onBoard('truck')}><VehicleArt vehicle="truck" /></Tap>
     <Tap className={`stop-btn${invite && zone === 'harbor' ? ' invite' : ''}`} label={zone === 'camp' ? 'ひこうせんで かえる' : 'ほしぞら きゃんぷゆき'}
       data-testid="go-airship" onTap={() => onBoard('airship')}><VehicleArt vehicle="airship" /></Tap>
-    {basket.length > 0 && <div className="bread-basket" aria-hidden="true" data-testid="bread-basket">{basket.map((bread, i) => <BreadArt key={i} bread={bread} />)}</div>}
+    {basket.length > 0 && <Poke className="bread-basket" data-testid="bread-basket">{basket.map((bread, i) => <BreadArt key={i} bread={bread} />)}</Poke>}
   </div>;
 }
 
@@ -86,39 +86,40 @@ export function Kitchen({ state, level, visit, act, assist, close, unlocked }: {
     return () => clearTimeout(timer);
   }, [stage, act]);
   useIdleAssist(assist, () => { if (stage !== 'oven') close(); });
+  const shapeItems = SHAPES.map((shape, i) => ({ shape, i })).filter(({ shape, i }) => i < 3 || unlocked.includes(`${shape}-pan`));
+  const toppingItems = TOPPINGS.map((topping, i) => ({ topping, i })).filter(({ topping, i }) => i < 4 || unlocked.includes(topping));
   return <section className="screen adventure kitchen" data-testid="kitchen" data-stage={stage}>
     <div className="kitchen-wall" aria-hidden="true"><i/><i/><i/></div>
     <div className="worktable">
       <div className="oven-frame" data-stage={stage}><i/><i/><i/></div>
-      {stage === 'knead' && <Tap className="adventure-action dough" label="きじを こねる" data-testid="knead" onTap={() => act({ type: 'knead' })}>
+      {stage === 'knead' && <Tap instant className="adventure-action dough" label="きじを こねる" data-testid="knead" onTap={() => act({ type: 'knead' })}>
         <span className="dough-ball" style={{ '--presses': state.presses } as CSSProperties} />
       </Tap>}
       {stage === 'top' && level >= 2 && <div className="bake-request" aria-label="なかまの おねがい">
-        <Friend k="rabbit" size={72} /><BreadArt bread={request} />
+        <Friend k="rabbit" size={72} /><Poke><BreadArt bread={request} /></Poke>
       </div>}
       {stage === 'top' && <div className="pan-work">
-        <div className="ingredient-row">
-          {SHAPES.map((shape, i) => (i < 3 || unlocked.includes(`${shape}-pan`)) && <Tap key={shape} className="ingredient" label={shapes[i]} data-testid={`shape-${shape}`} onTap={() => act({ type: 'shape', shape })}><BreadArt bread={{ shape }} baked={false} /></Tap>)}
+        <div className="ingredient-row shape-row" data-n={shapeItems.length} style={{ '--n': shapeItems.length } as CSSProperties}>
+          {shapeItems.map(({ shape, i }) => <Tap instant key={shape} className="ingredient" label={shapes[i]} data-testid={`shape-${shape}`} onTap={() => act({ type: 'shape', shape })}><BreadArt bread={{ shape }} baked={false} /></Tap>)}
         </div>
-        <div className="proofing-row">
-          <div className="proofing-board"><BreadArt bread={state.bread} baked={false} /></div>
-          <div className="dough-colors">
-            {DOUGH_COLORS.map((color, i) => <Tap key={color} className={`dough-color dough-${color}`}
-              label={['きいろい きじ', 'ぴんくの きじ', 'みどりの きじ'][i]}
-              data-testid={`dough-${color}`} onTap={() => act({ type: 'color', color })}><span aria-hidden="true" /></Tap>)}
-          </div>
+        <Poke className="proofing-board" data-testid="proofing-bread"><BreadArt bread={state.bread} baked={false} /></Poke>
+        <div className="dough-colors">
+          {DOUGH_COLORS.map((color, i) => <Tap instant key={color} className={`dough-color dough-${color}`}
+            label={['きいろい きじ', 'ぴんくの きじ', 'みどりの きじ'][i]}
+            data-testid={`dough-${color}`} onTap={() => act({ type: 'color', color })}><span aria-hidden="true" /></Tap>)}
         </div>
-        <div className="ingredient-row">
-          {TOPPINGS.map((topping, i) => (i < 4 || unlocked.includes(topping)) && <Tap key={topping} className="ingredient" label={toppings[i]} data-testid={`top-${topping}`} onTap={() => {
+        <div className="ingredient-row topping-row" data-n={toppingItems.length} style={{ '--n': toppingItems.length } as CSSProperties}>
+          {toppingItems.map(({ topping, i }) => <Tap instant key={topping} className="ingredient" label={toppings[i]} data-testid={`top-${topping}`} onTap={() => {
             void sound.say([i < 4 ? `word.w_${topping}.name` : `deco.${topping}`], 'pop');
             act({ type: 'topping', topping });
           }}><span className="emoji" aria-hidden="true">{ingredients[i]}</span></Tap>)}
         </div>
+        <Tap instant className="adventure-action oven-action" data-testid="bake-oven" label="かまどで やく" onTap={() => act({ type: 'oven' })}><span className="emoji" aria-hidden="true">🔥</span></Tap>
       </div>}
-      {(stage === 'oven' || stage === 'baked') && <div className={`oven-bread ${stage}`}><BreadArt bread={state.bread} /></div>}
+      {stage === 'oven' && <Poke className="oven-bread oven"><BreadArt bread={state.bread} /></Poke>}
+      {stage === 'baked' && <Tap instant className="oven-bread baked" label="やきたて ぱん" data-testid="baked-bread" onTap={close}><BreadArt bread={state.bread} /></Tap>}
     </div>
-    {stage === 'top' && <Tap className="adventure-action oven-action" data-testid="bake-oven" label="かまどで やく" onTap={() => act({ type: 'oven' })}><span className="emoji" aria-hidden="true">🔥</span></Tap>}
-    {stage === 'baked' && <Tap className="adventure-action oven-action invite" data-testid="bake-done" label="かごに いれる" onTap={close}><span className="emoji" aria-hidden="true">🧺</span></Tap>}
+    {stage === 'baked' && <Tap instant className="adventure-action oven-action basket-action invite" data-testid="bake-done" label="かごに いれる" onTap={close}><span className="emoji" aria-hidden="true">🧺</span></Tap>}
     {stage !== 'oven' && stage !== 'baked' && <HomeExit close={close} />}
   </section>;
 }
@@ -151,18 +152,18 @@ export function Ride({ state, act, assist, close, deliver }: {
     </div>}
     <div className="route-lane" />
     {stage === 'arrived' && <div className="route-friend"><Friend size={156} k={to === 'forest' ? 'deer' : to === 'harbor' ? 'seal' : to === 'camp' ? 'wolf' : 'bear'} /></div>}
-    <div className="route-vehicle"><VehicleArt vehicle={vehicle} />{cargo && stage !== 'load' && <div className="vehicle-load"><BreadArt bread={cargo} /></div>}</div>
-    {stage === 'load' && <Tap className="adventure-action route-action invite" label="ぱんを のせる" data-testid="ride-load" onTap={() => act({ type: 'loaded' })}><BreadArt bread={cargo} /></Tap>}
-    {stage === 'ready' && <Tap className="adventure-action route-action invite" label="しゅっぱつ" data-testid="ride-depart" onTap={() => act({ type: 'depart' })}><VehicleArt vehicle={vehicle} /></Tap>}
+    <div className="route-vehicle"><VehicleArt vehicle={vehicle} />{cargo && stage !== 'load' && <Poke className="vehicle-load"><BreadArt bread={cargo} /></Poke>}</div>
+    {stage === 'load' && <Tap instant className="adventure-action route-action invite" label="ぱんを のせる" data-testid="ride-load" onTap={() => act({ type: 'loaded' })}><BreadArt bread={cargo} /></Tap>}
+    {stage === 'ready' && <Tap instant className="adventure-action route-action invite" label="しゅっぱつ" data-testid="ride-depart" onTap={() => act({ type: 'depart' })}><VehicleArt vehicle={vehicle} /></Tap>}
     {stage === 'travel' && <div className="route-controls">
-      <Tap className="adventure-action" label={train ? 'きてき' : airship ? 'べる' : 'くらくしょん'} data-testid="ride-horn" onTap={() => { sound.effect(train ? 'steam' : airship ? 'chime' : 'horn'); act({ type: 'signal' }); }}><span className="emoji" aria-hidden="true">📯</span></Tap>
-      <Tap className="adventure-action" label={train ? 'ふみきり' : airship ? 'ぷろぺら' : 'みちの おと'} data-testid="ride-crossing" onTap={() => {
+      <Tap instant className="adventure-action" label={train ? 'きてき' : airship ? 'べる' : 'くらくしょん'} data-testid="ride-horn" onTap={() => { sound.effect(train ? 'steam' : airship ? 'chime' : 'horn'); act({ type: 'signal' }); }}><span className="emoji" aria-hidden="true">📯</span></Tap>
+      <Tap instant className="adventure-action" label={train ? 'ふみきり' : airship ? 'ぷろぺら' : 'みちの おと'} data-testid="ride-crossing" onTap={() => {
         setCrossing(v => !v);
         sound.effect(train ? 'crossing' : airship ? 'propeller' : 'engine');
         act({ type: 'signal' });
       }}><span className="emoji" aria-hidden="true">{crossing ? '🟡' : train ? '🚧' : airship ? '☁️' : '🛣️'}</span></Tap>
     </div>}
-    {stage === 'arrived' && <Tap className="adventure-action route-action invite" label={cargo ? 'ぱんを どうぞ' : 'おりる'} data-testid="ride-deliver" onTap={deliver}>
+    {stage === 'arrived' && <Tap instant className="adventure-action route-action invite" label={cargo ? 'ぱんを どうぞ' : 'おりる'} data-testid="ride-deliver" onTap={deliver}>
       {cargo ? <BreadArt bread={cargo} /> : <HouseIcon />}
     </Tap>}
     {(stage === 'load' || stage === 'ready') && <HomeExit close={close} />}
@@ -211,9 +212,11 @@ export function MatchGame({ level, round, assist, done }: { level: number; round
   return <section ref={root} className="screen adventure matching" data-testid="game-match" data-axis={axis}>
     {!landed && <div className="match-sample" data-testid="match-sample" data-target={target}
       onPointerDown={e => {
-        if (!e.isPrimary) return;
+        if (drag.current || !instantOk(e.clientX, e.clientY)) return;
+        sound.unlock();
+        sound.effect('puni');
         drag.current = { x: e.clientX, y: e.clientY };
-        e.currentTarget.setPointerCapture(e.pointerId);
+        try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* ignore */ }
       }} onPointerMove={e => {
         if (!drag.current) return;
         e.currentTarget.style.transform = `translate(${e.clientX - drag.current.x}px, ${e.clientY - drag.current.y}px)`;
@@ -221,14 +224,14 @@ export function MatchGame({ level, round, assist, done }: { level: number; round
         if (!drag.current) return;
         drag.current = null;
         e.currentTarget.style.transform = '';
-        if (!guard.allow(performance.now())) return;
+        // a deliberate carry onto a tray counts even with a hand resting on the edge
         const item = document.elementsFromPoint(e.clientX, e.clientY).map(el => el.closest<HTMLElement>('[data-option]')).find(Boolean);
         if (item) choose(Number(item.dataset.option));
       }} onPointerCancel={e => { drag.current = null; e.currentTarget.style.transform = ''; }}>
       <MatchPiece axis={axis} index={target} />
     </div>}
     <div className="match-options">{Array.from({ length: count }, (_, i) =>
-      <Tap key={i} squish={false} quiet className={`match-tray${helps >= 2 ? i === target ? ' invite' : ' faded' : ''}${landed && i === target ? ' matched' : ''}`}
+      <Tap key={i} instant squish={false} quiet className={`match-tray${helps >= 2 ? i === target ? ' invite' : ' faded' : ''}${landed && i === target ? ' matched' : ''}`}
         data-option={i} label={MATCH_NAMES[axis][i]} onTap={() => choose(i)} disabled={landed || (helps >= 2 && i !== target)}>
         <MatchPiece axis={axis} index={i} />
       </Tap>)}</div>

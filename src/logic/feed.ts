@@ -36,3 +36,26 @@ export function shareBread(state: Sharing, seat: number): Sharing {
 }
 
 export const COUNT_WORDS = ['ひとつ', 'ふたつ', 'みっつ'] as const;
+
+export type Point = { x: number; y: number };
+
+/**
+ * Which bun does a touch at (x, y) mean? The closest one still on the plate, so a
+ * slap on the rim or between two buns always sends one. Undefined when none is left.
+ */
+export function nearestBun(centers: readonly Point[], free: readonly boolean[], x: number, y: number): number | undefined {
+  let best: number | undefined;
+  let bd = Infinity;
+  centers.forEach((c, i) => {
+    if (!free[i]) return;
+    const d = (c.x - x) ** 2 + (c.y - y) ** 2;
+    if (d < bd) {
+      bd = d;
+      best = i;
+    }
+  });
+  return best;
+}
+
+/** The friend to serve when the shared bread itself is tapped: the first one still waiting. */
+export const nextSeat = (state: Sharing): number | undefined => [0, 1].find(seat => !state.served.includes(seat));

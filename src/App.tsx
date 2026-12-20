@@ -656,7 +656,7 @@ export default function App() {
           {closing !== 'last' && (
             <>
               <nav className="dock" aria-label="あそび">
-                {arrivalGames(zone).map(k => <Tap key={k} className={`dock-btn ${k}-btn`} label={playLabel[k]} onTap={() => k === 'music' ? openBand() : startGame(k)} disabled={!playable} data-testid={`go-${k}`}>{playArt[k]}</Tap>)}
+                {arrivalGames(zone).map(k => <Tap key={k} instant className={`dock-btn ${k}-btn`} label={playLabel[k]} onTap={() => k === 'music' ? openBand() : startGame(k)} disabled={!playable} data-testid={`go-${k}`}>{playArt[k]}</Tap>)}
               </nav>
               {playable && <>
                 <StopButtons zone={zone} basket={save.basket} earnedCapsule={save.pendingCapsule === true} onKitchen={() => { startGame('bake'); if (screenRef.current === 'bake') advance({ type: 'kitchen' }); }} onBoard={board} />

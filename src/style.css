@@ -62,9 +62,12 @@ label.haptic { display: inline-grid; place-items: center; }
   background: linear-gradient(180deg, transparent, #fff6e6cc 30%, #fff1d6); }
 .landscape .dock { top: 0; right: 0; bottom: 0; width: var(--dock); flex-direction: column; padding: var(--safe-t) var(--safe-r) var(--safe-b) 10px;
   background: linear-gradient(90deg, transparent, #fff6e6cc 30%, #fff1d6); }
-.dock-btn { width: clamp(100px, 27vw, 128px); height: clamp(100px, 27vw, 128px); border-radius: 34px; background: #fff;
+.dock-btn { width: clamp(100px, 28vw, 136px); height: clamp(100px, 28vw, 136px); border-radius: 34px; background: #fff;
   box-shadow: 0 8px 0 #e6c48f, 0 14px 24px #c4874033; padding: 16px; display: grid; place-items: center; }
-.landscape .dock-btn { width: clamp(98px, 26vh, 124px); height: clamp(98px, 26vh, 124px); }
+.landscape .dock-btn { width: clamp(98px, 26vh, 136px); height: clamp(98px, 26vh, 136px); }
+.portrait .dock { gap: 8px; }
+/* an invisible margin around each play button: a near miss still counts */
+.dock-btn::after, .stop-btn::after, .ingredient::after, .dough-color::after, .match-tray::after, .route-action::after { content: ""; position: absolute; inset: -4px; }
 .dock-btn:disabled, .dock-btn[aria-disabled="true"] { opacity: .45; filter: saturate(.4); }
 .word-btn { background: #fff4f4; }
 .feed-btn { background: #fff7e3; }
@@ -146,13 +149,19 @@ label.haptic { display: inline-grid; place-items: center; }
 .wish { display: flex; gap: 12px; background: #fff; padding: 12px 18px; border-radius: 999px; box-shadow: 0 6px 0 #ead2a8; }
 .wish i { width: 30px; height: 30px; border-radius: 50%; border: 4px dashed var(--crust); transition: all .3s cubic-bezier(.3, 1.6, .5, 1); }
 .wish i.on { background: var(--bun); border-style: solid; transform: scale(1.15); }
-.plate-wrap { position: relative; width: min(92vw, 520px); display: grid; place-items: center; }
-.landscape .plate-wrap { width: min(46vw, 520px); }
-.plate-art { position: absolute; left: 0; right: 0; bottom: -18px; height: 70px; }
-.buns { position: relative; display: flex; gap: 14px; justify-content: center; padding-bottom: 14px; }
-.bun { width: clamp(100px, 26vw, 140px); height: clamp(100px, 26vw, 140px); border: 0; padding: 6px; background: none; cursor: grab; touch-action: none; }
-.landscape .bun { width: clamp(100px, 24vh, 140px); height: clamp(100px, 24vh, 140px); }
-.bun.is-down { transform: scale(1.08) !important; }
+.plate-wrap { position: relative; flex: 1 1 auto; align-self: stretch; min-height: 0; display: grid; place-items: center; touch-action: none; cursor: pointer; }
+/* v2.0.1 giant buns: two across a phone (three make a little hill), three in a row when wide. The whole
+   plate area is the target: a touch anywhere sends the touched bun or the nearest one left. */
+.buns { --bun: min(43vw, 22vh, 180px); position: relative; display: grid; grid-template-columns: repeat(2, var(--bun)); gap: 10px 12px; justify-content: center; justify-items: center; padding-bottom: 14px; }
+.buns-1 { --bun: min(52vw, 26vh, 210px); grid-template-columns: var(--bun); }
+.buns-3 > .bun:last-of-type { grid-column: 1 / -1; }
+.landscape .buns { --bun: min(36vh, 17vw, 190px); }
+.landscape .buns-1 { --bun: min(44vh, 22vw, 230px); }
+.landscape .buns-3 { grid-template-columns: repeat(3, var(--bun)); }
+.landscape .buns-3 > .bun:last-of-type { grid-column: auto; }
+.plate-art { position: absolute; z-index: 0; left: -7%; right: -7%; bottom: -10px; height: min(46%, 120px); }
+.bun { position: relative; z-index: 1; width: var(--bun); height: var(--bun); border: 0; padding: 4px; background: none; cursor: pointer; touch-action: none; }
+.bun .bread-art { width: 100%; max-width: none; }
 .bun.gone { pointer-events: none; }
 .bun.rest { opacity: .55; filter: saturate(.6); pointer-events: none; }
 
