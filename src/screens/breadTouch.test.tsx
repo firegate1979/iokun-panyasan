@@ -142,7 +142,7 @@ describe('パンを どうぞ: no busy time, no dead touch', () => {
 describe('<Tap instant>: play objects answer on touch-down', () => {
   it('fires on the landing finger, keeps firing if it slips away, and never twice for one press', () => {
     const onTap = vi.fn();
-    render(createElement(Tap, { instant: true, label: 'ぱん', onTap }, 'x'));
+    render(createElement(Tap, { instant: true, label: 'ぱん', onTap, children: 'x' }));
     const btn = host.querySelector('button')!;
     touch(btn, 300, 300, 1, false);
     expect(onTap).toHaveBeenCalledTimes(1);
@@ -158,7 +158,7 @@ describe('<Tap instant>: play objects answer on touch-down', () => {
 
   it('ordinary buttons (exits) still wait for the release', () => {
     const onTap = vi.fn();
-    render(createElement(Tap, { label: 'もどる', onTap }, 'x'));
+    render(createElement(Tap, { label: 'もどる', onTap, children: 'x' }));
     const btn = host.querySelector('button')!;
     touch(btn, 300, 300);
     expect(onTap).not.toHaveBeenCalled();
