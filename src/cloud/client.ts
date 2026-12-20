@@ -322,14 +322,22 @@ export class CloudSave {
     const save = async (next: SlotState) => { st = next; await this.put('slot:' + slot, next); };
     try {
       for (let attempt = 0; attempt < 4; attempt++) {
-        const res = await this.post('/sync/v2/save/pull', {app: a.app, deviceId: dev.deviceId, slot,
-          have: {resetEpoch: st.resetEpoch, revision: st.revision}}, dev.key) as {
-          resetEpoch: number; revision: number; schemaV: number; updatedAt: number|null; serverNow: number; applied: number; doc: Doc|null; capabilities?: unknown};
+        const request = {app: a.app, deviceId: dev.deviceId, slot, have: {resetEpoch: st.resetEpoch, revision: st.revision}};
+        type Pull = {
+          resetEpoch: number; revision: number; schemaV: number; updatedAt: number|null; serverNow: number; applied: number; doc: Doc|null; capabilities?: {ioStoredSchema?: number}};
+        const canonical = a.app === 'io' && st.shadow?.v === 2;
+        let res = await this.post('/sync/v2/save/pull', canonical ? {...request,schemaV:2} : request, dev.key) as Pull;
+        // An older client has the same pull shape. Request the canonical schema
+        // only when the Worker indicates that it served a legacy projection.
+        if (!canonical && a.app === 'io' && res.schemaV === 1 && res.capabilities?.ioStoredSchema === 2) {
+          res = await this.post('/sync/v2/save/pull', {...request, schemaV:2,
+            have: {resetEpoch:0,revision:0}}, dev.key) as Pull;
+        }
         if (res.schemaV > a.schemaV) { await save({...st, lastError: 'update'}); this.lastError = 'update'; return {state: 'error', changed}; }
         const sameRev = res.resetEpoch === st.resetEpoch && res.revision === st.revision;
         const schema = fallback ? 1 : a.negotiate?.(res) ?? a.schemaV;
         const normalize = (doc: Doc) => a.normalize?.(doc, schema) ?? doc;
-        const rawRemote = sameRev ? st.shadow : res.doc;
+        const rawRemote = res.doc ?? (sameRev ? st.shadow : null);
         if (!sameRev && res.revision > 0 && !rawRemote) throw new HttpError(502, 'service');
         const R = rawRemote ? normalize(rawRemote) : null;
         const pendingApplied = st.pending && res.applied >= st.pending.opSeq;
