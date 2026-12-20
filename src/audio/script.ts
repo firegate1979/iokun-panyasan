@@ -28,7 +28,7 @@ export const calleeName = (c: Callee) => (c === 'photo' ? 'なかま' : c === 'r
 // ------------------------------------------------------------------ friends' own voices
 type Said = [show: string, say: string];
 type FriendLines = { greet: [string, string, string?, string?]; hungry?: string; eat?: [Said, Said]; full?: string; hello?: Said };
-const FRIEND: Record<CastId, FriendLines> = {
+const FRIEND: Partial<Record<CastId, FriendLines>> = {
   bear: { greet: ['はーい！ こむぎだよ！', 'いらっしゃいませー！', 'はーい！こむぎだよ！', 'いらっしゃいませー！'] },
   rabbit: { greet: ['みみだよ！ ぴょん ぴょん！', 'あそぼー！', 'みみだよ！ぴょん、ぴょん！'], eat: [['あーん、ぱくっ！', 'あーん、ぱくっ！'], ['あむっ！', 'あむっ！']] },
   elephant: { greet: ['ぱおーん！ ぱおだよ！', 'おはなで、こんにちは！', 'パオーン！ぱおだよ！', 'お鼻で、こんにちは！'] },
@@ -47,7 +47,7 @@ const FRIEND: Record<CastId, FriendLines> = {
 };
 
 function friendLines(id: CastId): Line[] {
-  const f = FRIEND[id];
+  const f: FriendLines = FRIEND[id] ?? { greet: [`${CHIBI[id as ChibiId].name}だよ！`, 'いっしょに あそぼう！'] };
   const [g1, g2, s1 = g1, s2 = g2] = f.greet;
   const out = [L(`${id}.greet1`, id, 'cheer', g1, s1), L(`${id}.greet2`, id, 'happy', g2, s2)];
   if (id === 'airship') return out;
@@ -58,7 +58,8 @@ function friendLines(id: CastId): Line[] {
     L(`${id}.eat2`, id, 'eat', ...(f.eat?.[1] ?? ['もぐ もぐ！', 'もぐ、もぐ！'])),
     L(`${id}.full`, id, 'happy', f.full ?? 'おいしーい！ ごちそうさま！', robot ? 'ほかほか、満タン！ごちそうさま！' : 'おいしーい！ごちそうさま！',
       robot ? undefined : "オイシ'イイ、ゴチソオサマ'"),
-    L(`${id}.baa`, id, 'burst', 'ばあっ！', 'ばあっ！', "バ'アッ"),
+    id === 'kitten' ? L('kitten.baa', id, 'burst', 'ばあーっ！', 'ばあーっ！', "バ'アアッ") :
+      L(`${id}.baa`, id, 'burst', 'ばあっ！', 'ばあっ！', "バ'アッ"),
     L(`${id}.hello`, id, 'hello', ...(f.hello ?? ['やっほー！', 'やっほー！', "ヤッホ'オ"]) as [string, string, string?]),
     L(`${id}.sleep`, id, 'sleepy', 'むにゃ むにゃ…… おやすみ……', 'むにゃむにゃ……おやすみ……'),
   );
@@ -113,7 +114,7 @@ const WORD_VOICE: Record<string, { call: string; callSay?: string; sound: string
 export const ASK_VARIANTS = 3;
 
 function wordLinesFor(w: Word): Line[] {
-  const v = WORD_VOICE[w.id];
+  const v = WORD_VOICE[w.id] ?? { call: w.name, sound: w.sound };
   const c = v.call;
   const cs = v.callSay ?? c;
   const ss = v.soundSay ?? v.sound;
@@ -242,21 +243,62 @@ function calleeLines(c: Callee): Line[] {
   return out;
 }
 
-const PRIZE_FRIENDS: readonly CastId[] = ['penguin', 'fox', 'pig', 'mouse', 'lion'];
+const PRIZE_FRIENDS: readonly CastId[] = ['penguin', 'fox', 'pig', 'mouse', 'lion', ...chibiIds.slice(10, 18)];
 const DECOS = Object.keys(DECO_NAME) as DecoId[];
-const DECO_SAY: Record<DecoId, string> = {
+const DECO_SAY: Partial<Record<DecoId, string>> = {
   croissant: 'クロワッサン', donut: 'ドーナツ', melonpan: 'メロンパン', baguette: 'バゲット', pretzel: 'プレッツェル', cupcake: 'カップケーキ',
 };
 
+const JOURNEY: Line[] = [
+  N('bake.knead', 'guide', 'きじを、ぷにぷにしてみよう。', '生地を、ぷにぷにしてみよう。'),
+  N('bake.top', 'guide', 'かたちと、すきな ぐを えらんでね。', '形と、好きな具を選んでね。'),
+  N('bake.done', 'cheer', 'ほかほか！ かごに いれて、とどけよう。', 'ほかほか！かごに入れて、届けよう。'),
+  N('ride.load', 'guide', 'ぱんを、にもつだいに のせよう。', 'パンを、荷物台に載せよう。'),
+  N('ride.forest', 'cheer', 'しゅっぱーつ！ もりの えきへ、いってらっしゃーい！', '出発！森の駅へ、いってらっしゃーい！'),
+  N('ride.harbor', 'cheer', 'しゅっぱーつ！ うみべの みなとへ！', '出発！海辺の港へ！'),
+  N('ride.plaza', 'warm', 'ぱんやさんへ、かえろう。', 'パン屋さんへ、帰ろう。'),
+  N('ride.arrive', 'found', 'ついたよ！ なかまに ぱんを どうぞ。', '着いたよ！仲間にパンをどうぞ。'),
+  N('ride.visit', 'found', 'ついたよ！ なかまが まっていたね。', '着いたよ！仲間が待っていたね。'),
+  N('match.start', 'ask', 'おなじのは、どれかな？'),
+  N('match.help', 'teach', 'おなじのは……こっち！'),
+  N('match.done', 'praise', 'ぴったんこ！ おなじだね。'),
+  N('wash.start', 'guide', 'ごしごし。こすって あわあわに しよう。'),
+  N('wash.rinse', 'guide', 'しゃわあで、じゃあー。', 'シャワーで、じゃあー。'),
+  N('wash.dry', 'guide', 'たおるで、ふきふき。', 'タオルで、拭き拭き。'),
+  N('wash.tidy', 'guide', 'おもちゃを、はこへ ぽん！', 'おもちゃを、箱へポン！'),
+  N('wash.done', 'praise', 'ぴっかぴか！ ありがとう。'),
+  N('yard.fountain', 'found', 'おみずが、ばしゃばしゃ。'),
+  N('yard.windmill', 'found', 'かざぐるまが、くるくる。'),
+  N('yard.crossing', 'found', 'ふみきり、かんかん。'),
+  N('yard.stump', 'found', 'きりかぶから、ばあ！'),
+  N('yard.slide', 'found', 'どんぐりが、ころころ。'),
+  N('yard.picnic', 'warm', 'しーとで、ぴくにっく。'),
+  N('yard.lighthouse', 'found', 'とうだいが、ぴかー。'),
+  N('yard.crane', 'found', 'くれーんが、がしゃん。'),
+  N('yard.sandcastle', 'found', 'すなで、おしろが できたね。'),
+  N('yard.shower', 'found', 'おみずが、じゃー。'),
+  N('yard.wave', 'warm', 'なみが、ちゃぷちゃぷ。'),
+];
+
+const legacyFriends = new Set<string>([...chibiIds.slice(0, 10), 'robot', 'airship', 'photo']);
+export function expansionVoice(l: Line) {
+  if (l.role !== 'onee') return !legacyFriends.has(l.role);
+  const [type, key] = l.id.split('.');
+  if (type === 'word') return !WORD_VOICE[key];
+  if (type === 'deco') return !DECO_SAY[key as DecoId];
+  if (['where1', 'where2', 'goodnight', 'prize'].includes(type)) return !legacyFriends.has(key);
+  return JOURNEY.some(row => row.id === l.id);
+}
+
 export const SCRIPT: readonly Line[] = (() => {
-  const all: Line[] = [...ONEE, ...IOKUN];
+  const all: Line[] = [...ONEE, ...IOKUN, ...JOURNEY];
   for (const c of CALLEES) all.push(...calleeLines(c));
   for (const id of PRIZE_FRIENDS) {
     const n = id === 'robot' ? ROBOT.name : CHIBI[id as ChibiId].name;
     all.push(N(`prize.${id}`, 'cheer', `ぽん！ ${n}が、ひろばに やってきた！`, `ポン！${n}が、広場にやってきた！`));
   }
-  for (const d of DECOS) all.push(N(`deco.${d}`, 'cheer', `${DECO_NAME[d]}の、かざりが ついたよ！`, `${DECO_SAY[d]}の、飾りがついたよ！`));
-  for (const w of WORDS) all.push(...wordLinesFor(w));
+  for (const d of DECOS) all.push(N(`deco.${d}`, 'cheer', `${DECO_NAME[d]}の、かざりが ついたよ！`, `${DECO_SAY[d] ?? DECO_NAME[d]}の、飾りがついたよ！`));
+  for (const w of WORDS) all.push(...wordLinesFor(w).filter(l => WORD_VOICE[w.id] || !/ask[23]$/.test(l.id)));
   for (const id of [...chibiIds, 'robot', 'airship'] as CastId[]) all.push(...friendLines(id));
   return all;
 })();

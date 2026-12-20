@@ -1,6 +1,6 @@
 import { devices, expect, test, type Browser, type Page } from '@playwright/test';
 import { fakeCloud } from '../src/cloud/fakeServer';
-import { boot, openParent, roundsLeft, screen, seed, tapUntil } from './helpers';
+import { boot, deliverCapsule, openParent, returnFromForest, roundsLeft, screen, seed, tapUntil } from './helpers';
 
 // Two iPads (separate browser contexts = separate storage) against one family
 // cloud. The Worker is an in-memory fake routed at the real public origin, so
@@ -47,9 +47,11 @@ async function playWord(page: Page) {
   for (let r = 4; r >= 1; r--) {
     await tapUntil(page, '.card[data-target]', async () => (await roundsLeft(page)) < r || (await screen(page)) !== 'word');
   }
+  await deliverCapsule(page);
   await expect(page.getByTestId('gacha')).toBeVisible();
   await tapUntil(page, '[data-testid=gacha-handle]', async () => page.getByTestId('gacha-capsule').isVisible());
   await tapUntil(page, '[data-testid=gacha-capsule]', async () => (await screen(page)) === 'plaza');
+  await returnFromForest(page);
 }
 const save = (page: Page) => page.evaluate(() => window.__iokun.save());
 const resume = (page: Page) => page.evaluate(() => window.dispatchEvent(new Event('pageshow')));
@@ -83,7 +85,7 @@ test('2 iPads: いお continues on another iPad, and offline play on both conver
   // reopening the app on B shows the short cloud loading and keeps the progress
   await B.page.reload();
   await expect(B.page.getByTestId('cloud-loading')).toBeVisible();
-  await expect(B.page.getByTestId('cloud-loading')).toHaveText(/つづきを よみこみちゅう/);
+  await expect(B.page.getByTestId('cloud-loading')).toHaveAttribute('aria-label', /つづきを よみこみちゅう/);
   await expect(B.page.getByTestId('cloud-loading')).toHaveCount(0, { timeout: 5000 });
   await B.page.waitForFunction(() => (window.__iokun?.plaza()?.calls ?? 0) > 0);
   expect((await save(B.page)).opened).toBe(1);

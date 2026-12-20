@@ -1,8 +1,11 @@
 // 🍎 ことばタッチ「どれかな？」 — no text, no buzzer, always ends in success.
+import { VehicleCard } from '../ui/VehicleCard';
+import { VehicleArt } from './Journey';
 import { useIdleAssist } from './useIdleAssist';
 import { useEffect, useRef, useState } from 'react';
 import { cues } from '../audio/lines';
 import { sound } from '../audio/sound';
+import { coreWords, offlineWords } from '../audio/packs';
 import type { Word } from '../logic/catalog';
 import { makeWordRound, startWord, touchWord, type WordPlay } from '../logic/word';
 import { Swatch } from '../ui/art';
@@ -13,13 +16,31 @@ import { Tap } from '../ui/Tap';
 export type RoundResult = { firstTry?: boolean; words?: string[]; count?: number };
 
 function Card({ w }: { w: Word }) {
+  if (w.cat === 'work') return <VehicleCard id={w.id} />;
+  if (w.id === 'w_steam' || w.id === 'w_truck') return <VehicleArt vehicle={w.id === 'w_steam' ? 'train' : 'truck'} />;
   return w.cat === 'color' ? <Swatch color={w.pic} /> : <span className="emoji">{w.pic}</span>;
 }
 
-export function WordGame({ level, recent, first, assist, onRound }: {
+type WordProps = {
   level: number; recent: readonly string[]; first: boolean; assist: boolean; onRound: (r: RoundResult) => void;
-}) {
-  const [round] = useState(() => makeWordRound(level, recent, Math.random));
+};
+
+function OfflineRound(props: WordProps) {
+  const [pool, setPool] = useState<readonly Word[]>();
+  useEffect(() => {
+    let active = true;
+    void offlineWords().catch(() => coreWords).then(words => { if (active) setPool(words); });
+    return () => { active = false; };
+  }, []);
+  return pool ? <WordRoundScreen {...props} pool={pool} /> : null;
+}
+
+export function WordGame(props: WordProps) {
+  return navigator.onLine === false ? <OfflineRound {...props} /> : <WordRoundScreen {...props} />;
+}
+
+function WordRoundScreen({ level, recent, first, assist, onRound, pool }: WordProps & { pool?: readonly Word[] }) {
+  const [round] = useState(() => makeWordRound(level, recent, Math.random, pool));
   const [play, setPlayState] = useState<WordPlay>(() => startWord(round));
   const playRef = useRef(play);
   const setPlay = (p: WordPlay) => { playRef.current = p; setPlayState(p); };

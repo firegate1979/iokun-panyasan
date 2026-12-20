@@ -3,6 +3,8 @@
 import * as THREE from 'three';
 import { chibiIds, type CastId, type ChibiId } from '../characters';
 import type { DecoId, Prize } from '../logic/gacha';
+import { ZoneStage } from './zones';
+import type { Zone } from '../logic/journey';
 import { bake, group, Kit } from './kit';
 import { airship, capsule, chibi, decoration, photoStand, robot, type Rig } from './rigs';
 
@@ -26,7 +28,7 @@ type Actor = Rig & {
 
 const CAPSULE_COLORS = [0xff7f6a, 0x3d8bea, 0xf2b90f, 0x49b267, 0xff8fb8];
 const DOOR = { x: 0, z: -4.2 };
-const DECO_SPOTS: Record<DecoId, [number, number, number]> = {
+const DECO_SPOTS: Partial<Record<DecoId, [number, number, number]>> = {
   croissant: [-3.6, -3.2, 1.2],
   donut: [3.6, -3.4, 1.1],
   melonpan: [-5.2, -0.6, 1.1],
@@ -62,9 +64,16 @@ function zzzTexture() {
   return t;
 }
 
-export class Plaza {
+export class WorldHost {
   readonly renderer: THREE.WebGLRenderer;
   private scene = new THREE.Scene();
+  private homeStage = group(this.scene);
+  private stage?: ZoneStage;
+  private zone: Zone = 'plaza';
+  private disposed = false;
+  private delays = new Set<ReturnType<typeof setTimeout>>();
+  private dpr = Math.min(globalThis.devicePixelRatio || 1, 1.5);
+  private samples: number[] = [];
   private cam = new THREE.PerspectiveCamera(40, 1, 0.1, 120);
   private kit = new Kit();
   private hemi = new THREE.HemisphereLight(0xfff6e6, 0x8fc07a, 1.7);
@@ -108,7 +117,7 @@ export class Plaza {
 
   constructor(private canvas: HTMLCanvasElement, private events: PlazaEvents = {}) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance' });
-    this.renderer.setPixelRatio(Math.min(globalThis.devicePixelRatio || 1, 2));
+    this.renderer.setPixelRatio(this.dpr);
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.sun.position.set(5, 10, 7);
     this.scene.add(this.hemi, this.sun);
@@ -117,7 +126,7 @@ export class Plaza {
     this.shutter = this.buildShutter();
     this.setShutter(false, false, true);
     this.moon = this.buildStage();
-    this.daybed = group(this.scene, [-2.23, 0, 2.0]);
+    this.daybed = group(this.homeStage, [-2.23, 0, 2.0]);
     const k = this.kit;
     const pine = k.toon(0xd57e53);
     k.part(this.daybed, 'rb', pine, [1.9, .34, 1.28], [0, .28, 0]);
@@ -128,21 +137,51 @@ export class Plaza {
     for (const x of [-.72, .72])
       for (const z of [-.46, .46])
         k.part(this.daybed, 's', pine, [.15, .24, .15], [x, .13, z]);
+    this.quilt.userData.keep = true;
+    bake(this.daybed);
     const ship = this.make('airship');
     ship.state = 'walk';
     this.scene.add(ship.root);
     this.actors.push(ship);
     canvas.addEventListener('pointerdown', this.onDown);
     canvas.addEventListener('click', this.onClick);
-    this.raf = requestAnimationFrame(this.frame);
+    document.addEventListener('visibilitychange', this.visibility);
+    this.setZone('plaza');
+    this.visibility();
+  }
+
+  setZone(zone: Zone) {
+    if (this.stage && zone === this.zone) return;
+    this.stage?.dispose();
+    this.zone = zone;
+    this.homeStage.visible = zone === 'plaza';
+    this.stage = new ZoneStage(this.scene, zone);
+    this.refreshDecorations();
+    const ship = this.actors.find(actor => actor.fly);
+    if (ship) ship.root.visible = zone === 'plaza';
+  }
+
+  zoneTargets() {
+    return this.stage?.features.map(({id, label, root}) => ({
+      id, label, point: this.project(root.position.clone().setY(id === 'lighthouse' ? 1.7 : .85)),
+    })) ?? [];
+  }
+
+  playFeature(id: string) {
+    this.stage?.play(id);
+    if (id === 'stump' || id === 'picnic') this.allJump();
+  }
+
+  wave() {
+    for (const actor of this.ground().slice(0, 3)) actor.wave = 2;
   }
 
   private buildShutter() {
-    const g = group(this.scene, [0, this.shutterGoal, -4.33]);
+    const g = group(this.homeStage, [0, this.shutterGoal, -4.33]);
     for (let i = 0; i < 8; i++) {
       this.kit.part(g, 'rb', this.shutterMat, [1.36, .2, .16], [0, i * .21, 0]);
     }
-    const housing = group(this.scene, [0, 1.85, -4.23]);
+    const housing = group(this.homeStage, [0, 1.85, -4.23]);
     this.kit.part(housing, 'rb', this.shutterMat, [1.54, .31, .32], [0, 0, 0]);
     return g;
   }
@@ -194,7 +233,7 @@ export class Plaza {
   // ---------------------------------------------------------------- stage
   private buildStage() {
     const k = this.kit;
-    const s = this.scene;
+    const s = this.homeStage;
     const ground = group(s);
     k.part(ground, 'y', k.toon(0x9fdc84), [30, 0.4, 30], [0, -0.21, 0]);
     k.part(ground, 'y', k.toon(0xb4e797), [11, 0.4, 11], [0, -0.2, 0]);
@@ -225,16 +264,20 @@ export class Plaza {
       m.userData.p = i / 3;
       return m;
     });
+    const trees = group(s);
     for (const [x, z, sc] of [[-6.8, -3.4, 1.15], [6.8, -3.8, 1.25], [-8, 1.8, 0.95], [8, 1.2, 1.05], [-4.6, -6.6, 1], [4.8, -6.8, 0.9]]) {
-      const t = group(s, [x, 0, z]);
+      const t = group(trees, [x, 0, z]);
       t.scale.setScalar(sc);
       k.part(t, 'y', k.toon(0xa86a3a), [0.22, 1.3, 0.22], [0, 0.65, 0]);
       k.part(t, 's', k.toon(0x58ad5c), [1.05, 1, 1.05], [0, 2, 0]);
       k.part(t, 's', k.toon(0x6cc56d), [0.72, 0.7, 0.72], [0.15, 2.85, 0.1]);
       k.part(t, 's', k.gloss(0xff6b5a), [0.12, 0.12, 0.12], [0.6, 2.2, 0.75]);
       k.part(t, 's', k.gloss(0xff6b5a), [0.12, 0.12, 0.12], [-0.5, 2.5, 0.7]);
-      bake(t);
+      t.updateMatrixWorld();
+      for (const mesh of [...t.children]) trees.attach(mesh);
+      t.removeFromParent();
     }
+    bake(trees);
     const white = k.basic(0xffffff);
     this.clouds = [[-7, 7.4, -10], [2, 8.3, -12], [8, 7, -9]].map((p) => {
       const g = group(s, p);
@@ -265,7 +308,6 @@ export class Plaza {
   }
 
   private actorize(rig: Rig): Actor {
-    for (const e of rig.eyes.children) e.userData.sy = e.scale.y;
     return Object.assign(rig, {
       x: 0, z: 0, y: 0, vy: 0, h: 0, th: 0, spin: 0, sqv: 0, sqx: 1, ph: Math.random() * 6, state: 'idle' as const,
       idle: 0.4 + Math.random() * 1.6, wave: 0, grow: 1, tx: 0, tz: 0, blink: 2 + Math.random() * 3, a: Math.random() * 6, loop: 0,
@@ -280,7 +322,8 @@ export class Plaza {
     for (let i = 0; i < 24; i++) {
       const x = (Math.random() * 2 - 1) * this.halfW;
       const z = -1.2 + Math.random() * 4.2;
-      if (this.ground().every((c) => Math.abs(c.x - x) + Math.abs(c.z - z) > 1.7)) return [x, z];
+      const nearFeature = this.stage?.features.some(f => Math.hypot(f.root.position.x - x, f.root.position.z - z) < 1.35);
+      if (!nearFeature && this.ground().every(c => Math.abs(c.x - x) + Math.abs(c.z - z) > 1.7)) return [x, z];
     }
     return [0, 2.6];
   }
@@ -320,7 +363,7 @@ export class Plaza {
   /** Friends who live in the plaza and how many may be out at once. */
   setRoster(cast: readonly CastId[], crowd: number) {
     this.roster = cast.filter((c) => c !== 'airship');
-    this.crowd = crowd;
+    this.crowd = this.zone === 'plaza' ? crowd : Math.min(8, crowd);
     const want = new Set(this.roster);
     for (const a of this.ground()) if (a.id !== 'photo' && !want.has(a.id as CastId)) this.leave(a);
     this.fillCrowd(false);
@@ -351,14 +394,22 @@ export class Plaza {
     }
   }
 
+  private refreshDecorations() {
+    for (const [id, object] of this.decos) object.visible = object.userData.zone === this.zone;
+  }
+
   setDecorations(ids: readonly DecoId[]) {
     for (const id of ids) {
       if (this.decos.has(id)) continue;
       const g = decoration(this.kit, id);
-      const [x, z, s] = DECO_SPOTS[id];
+      const n = this.decos.size - 6;
+      const [x, z, s] = DECO_SPOTS[id] ?? [Math.cos(n * 1.9) * 6, Math.sin(n * 1.9) * 4 - 2, .48];
       g.position.set(x, 0, z);
       g.scale.setScalar(s);
       g.userData.base = s;
+      const zones: Zone[] = ['forest', 'harbor', 'plaza'];
+      g.userData.zone = DECO_SPOTS[id] ? 'plaza' : zones[((n % 3) + 3) % 3];
+      g.visible = g.userData.zone === this.zone;
       this.decos.set(id, g);
       this.scene.add(g);
     }
@@ -381,13 +432,13 @@ export class Plaza {
       const a = this.actorize(photoStand(this.kit, tex, url));
       this.photos.set(url, a);
       this.enter(a, undefined, true);
-      setTimeout(() => this.jump(a), 500);
+      this.after(500, () => this.jump(a));
     }
   }
 
   // ---------------------------------------------------------------- capsule drop
   drop(prize: Prize) {
-    const [x, z] = prize.type === 'deco' ? [DECO_SPOTS[prize.id][0] * 0.6, DECO_SPOTS[prize.id][1] * 0.5 + 1] : this.freeSpot();
+    const [x, z] = prize.type === 'deco' ? [(DECO_SPOTS[prize.id]?.[0] ?? 2) * 0.6, (DECO_SPOTS[prize.id]?.[1] ?? -1) * 0.5 + 1] : this.freeSpot();
     const g = capsule(this.kit, CAPSULE_COLORS[this.drops.length % CAPSULE_COLORS.length]);
     g.position.set(x, 9, z);
     this.scene.add(g);
@@ -411,7 +462,7 @@ export class Plaza {
       const out = this.visibleCast();
       if (out.length >= this.crowd && out.length) this.goHome(out.find((o) => o !== a) ?? out[0]);
       this.enter(a, [d.x, d.z], true);
-      setTimeout(() => this.jump(a), 650);
+      this.after(650, () => this.jump(a));
     } else if (p.type === 'deco') {
       this.setDecorations([p.id]);
       const g = this.decos.get(p.id);
@@ -421,6 +472,14 @@ export class Plaza {
   }
 
   // ---------------------------------------------------------------- actions
+  private after(ms: number, action: () => void) {
+    const timer = setTimeout(() => {
+      this.delays.delete(timer);
+      if (!this.disposed) action();
+    }, ms);
+    this.delays.add(timer);
+  }
+
   private jump(a: Actor) {
     if (a.state === 'asleep' || a.state === 'gone') return;
     if (a.fly) {
@@ -447,7 +506,7 @@ export class Plaza {
   }
 
   private setEyes(a: Actor, open: number) {
-    for (const e of a.eyes.children) e.scale.y = (e.userData.sy ?? 1) * Math.max(0.12, open);
+    a.eyes.scale.y = Math.max(0.12, open);
   }
 
   setPhase(phase: Phase) {
@@ -546,8 +605,15 @@ export class Plaza {
       this.sph.center.set(a.root.position.x, a.root.position.y + a.hitY, a.root.position.z);
       this.sph.radius = a.hitR;
       if (this.ray.ray.intersectSphere(this.sph, this.tmp)) {
-        // at bedtime a friend still waiting for a blanket wins over a closer sleeper or passer-by
-        const d = this.tmp.distanceTo(this.cam.position) - (this.bedtime && a.state === 'bed' ? 1000 : 0);
+        const depth = this.tmp.distanceTo(this.cam.position);
+        this.tmp.copy(this.sph.center).project(this.cam);
+        const x = (this.tmp.x - this.ndc.x) * r.width / 2;
+        const y = (this.tmp.y - this.ndc.y) * r.height / 2;
+        const center = x * x + y * y;
+        // A deliberate center tap takes precedence over a neighboring hit sphere.
+        // Bedtime still prioritizes friends who are waiting for a blanket.
+        const d = this.bedtime ? depth - (a.state === 'bed' ? 1000 : 0) :
+          center < 144 ? center - 1000 : depth;
         if (d < bd) {
           bd = d;
           best = a;
@@ -623,17 +689,38 @@ export class Plaza {
   }
 
   setActive(on: boolean) {
+    if (!on && this.active) this.renderer.render(this.scene, this.cam);
     this.active = on;
-    if (on) this.last = performance.now();
+    this.visibility();
   }
 
   // ---------------------------------------------------------------- loop
-  private frame = (now: number) => {
-    this.raf = requestAnimationFrame(this.frame);
-    if (!this.active || document.hidden) {
-      this.last = now;
+  private visibility = () => {
+    if (this.disposed || !this.active || document.hidden) {
+      cancelAnimationFrame(this.raf);
+      this.raf = 0;
       return;
     }
+    if (!this.raf) {
+      this.last = performance.now();
+      this.fpsAt = this.last;
+      this.frames = 0;
+      this.raf = requestAnimationFrame(this.frame);
+    }
+  };
+
+  private frame = (now: number) => {
+    this.raf = requestAnimationFrame(this.frame);
+    this.samples.push(now - this.last);
+    if (this.samples.length >= 240) {
+      const p95 = this.samples.sort((a, b) => a - b)[227];
+      this.samples.length = 0;
+      if (p95 > 20 && this.dpr > 1) {
+        this.dpr = Math.max(1, this.dpr - .25);
+        this.renderer.setPixelRatio(this.dpr);
+      }
+    }
+    if (this.active && this.phase !== 'night') this.stage?.update(now);
     const dt = Math.max(0, Math.min(0.05, (now - (this.last || now)) / 1000));
     this.last = now;
     this.update(dt, now / 1000);
@@ -881,6 +968,7 @@ export class Plaza {
     }
     const info = this.renderer.info.render;
     return {
+      zone: this.zone, geometries: this.renderer.info.memory.geometries, textures: this.renderer.info.memory.textures,
       webgl2: typeof WebGL2RenderingContext !== 'undefined' && gl instanceof WebGL2RenderingContext,
       gpu,
       calls: info.calls,
@@ -920,6 +1008,16 @@ export class Plaza {
   }
 
   dispose() {
+    if (this.disposed) return;
+    this.disposed = true;
+    this.delays.forEach(clearTimeout);
+    this.delays.clear();
+    document.removeEventListener('visibilitychange', this.visibility);
+    this.stage?.dispose();
+    for (const actor of this.bench.values()) this.scene.add(actor.root);
+    this.kit.disposeTree(this.scene);
+    this.zzzTex.dispose();
+    this.textures.forEach(texture => texture.dispose());
     cancelAnimationFrame(this.raf);
     this.canvas.removeEventListener('pointerdown', this.onDown);
     this.canvas.removeEventListener('click', this.onClick);

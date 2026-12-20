@@ -55,8 +55,8 @@ describe('script v1.1 (おねえさん + 12 なかま)', () => {
 
   it('each friend speaks with its own voice, おねえさん with hers', () => {
     const vv = Object.entries(CAST).filter(([r]) => r !== 'onee');
-    expect(vv).toHaveLength(12);
-    expect(new Set(vv.map(([, v]) => v.speaker)).size).toBe(12);
+    expect(vv).toHaveLength(22);
+    expect(new Set(vv.map(([, v]) => v.speaker)).size).toBe(22);
     for (const [, v] of vv) expect(v.engine).toBe('voicevox');
     expect(CAST.onee).toMatchObject({ engine: 'aivis', speaker: '花音' });
     for (const id of chibiIds) for (const k of ['greet1', 'hungry', 'eat1', 'full', 'baa', 'sleep']) expect(ids.has(`${id}.${k}`), `${id}.${k}`).toBe(true);
@@ -86,7 +86,10 @@ describe('script v1.1 (おねえさん + 12 なかま)', () => {
 
   it('praise has 8+ wordings (plus いおくん ones) and asks come in 3 wordings', () => {
     expect(SCRIPT.filter((l) => l.id.startsWith('praise.')).length).toBeGreaterThanOrEqual(8);
-    for (const w of WORDS) expect(new Set([1, 2, 3].map((n) => SCRIPT.find((l) => l.id === `word.${w.id}.ask${n}`)!.show)).size).toBe(3);
+    for (const [i, w] of WORDS.entries()) {
+      const asks = SCRIPT.filter(l => l.id.startsWith(`word.${w.id}.ask`));
+      expect(new Set(asks.map(l => l.show)).size).toBe(i < 40 ? 3 : 1);
+    }
   });
 
   it('random variants never repeat the previous one', () => {
@@ -186,7 +189,7 @@ describe('voice pack (pre-recorded, 44.1 kHz / 96 kbps MP3)', () => {
 
   it('every callee has where / goodnight lines', () => {
     for (const c of CALLEES) for (const k of ['where1', 'where2', 'goodnight']) expect(ids.has(`${k}.${c}`), `${k}.${c}`).toBe(true);
-    expect(Object.keys(CHIBI)).toHaveLength(10);
+    expect(Object.keys(CHIBI)).toHaveLength(20);
   });
 });
 

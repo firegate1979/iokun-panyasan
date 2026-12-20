@@ -14,7 +14,8 @@ describe('見える カプセル', () => {
   it('every friend of the first wave (10 animals + robot) is reachable', () => {
     const all = new Set([...STARTERS, ...friendsUnlocked(PRIZES.length)]);
     for (const id of ['bear', 'rabbit', 'elephant', 'chick', 'frog', 'penguin', 'fox', 'pig', 'mouse', 'lion', 'robot']) expect(all.has(id as never)).toBe(true);
-    expect(decosUnlocked(PRIZES.length)).toHaveLength(6);
+    expect(PRIZES).toHaveLength(36);
+    expect(decosUnlocked(PRIZES.length)).toHaveLength(23);
   });
   it('the window shows exactly what comes out', () => {
     for (let i = 0; i < PRIZES.length; i++) expect(prizeAt(i)).toBe(PRIZES[i]);

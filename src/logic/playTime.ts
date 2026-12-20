@@ -7,7 +7,7 @@ const JST_OFFSET = 9 * 60 * MINUTE;
 
 export const TIME_LIMITS = [10, 20, 30, 0] as const;
 export type TimeLimit = typeof TIME_LIMITS[number];
-export type PlayTime = { day: string; usedMs: number; budgetMs: number; wakes: number; lockGen?: number; warned: boolean };
+export type PlayTime = { day: string; usedMs: number; syncedUsedMs?: number; budgetMs: number; wakes: number; lockGen?: number; warned: boolean };
 export type ClockSample = { wall: number; mono: number };
 
 export function dayKey(now = new Date()): string {

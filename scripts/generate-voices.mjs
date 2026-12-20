@@ -27,15 +27,16 @@ const force = new Set((process.argv.find((a) => a.startsWith('--force='))?.slice
 try {
   const bundle = join(temp, 'script.mjs');
   await build({
-    stdin: { contents: "export { SCRIPT } from './src/audio/script.ts'; export { voiceOf } from './src/audio/cast.ts';", resolveDir: root, loader: 'ts' },
+    stdin: { contents: "export { SCRIPT, expansionVoice } from './src/audio/script.ts'; export { voiceOf } from './src/audio/cast.ts';", resolveDir: root, loader: 'ts' },
     bundle: true, format: 'esm', platform: 'node', outfile: bundle, logLevel: 'error',
   });
-  const { SCRIPT, voiceOf } = await import(pathToFileURL(bundle).href);
+  const { SCRIPT, expansionVoice, voiceOf } = await import(pathToFileURL(bundle).href);
   const jobs = SCRIPT.map((l) => {
     const v = voiceOf(l.role);
-    const key = JSON.stringify([RENDER, v.engine, v.styleId, l.role, l.emotion, l.say, l.kana ?? '']);
+    const targetLufs = expansionVoice(l) ? -16.5 : undefined;
+    const key = JSON.stringify([targetLufs ? 'v2.0A-r1' : RENDER, v.engine, v.styleId, l.role, l.emotion, l.say, l.kana ?? '']);
     const file = createHash('sha1').update(key).digest('hex').slice(0, 12);
-    return { ...l, engine: v.engine, styleId: v.styleId, credit: v.credit, name: file, file: join(outDir, file + '.mp3') };
+    return { ...l, targetLufs, engine: v.engine, styleId: v.styleId, credit: v.credit, name: file, file: join(outDir, file + '.mp3') };
   });
   if (process.argv.includes('--list')) {
     for (const j of jobs) console.log(`${j.id}\t${j.credit}\t${j.emotion}\t${j.show}\t${j.say}\t${j.kana ?? ''}`);
@@ -52,7 +53,7 @@ function generate(jobs) {
     const python = process.env.VOICE_PYTHON ?? join(tmpdir(), 'iokun-voice-lab', 'venv', process.platform === 'win32' ? 'Scripts/python.exe' : 'bin/python');
     const list = join(temp, 'jobs.json');
     const report = join(temp, 'report.json');
-    writeFileSync(list, JSON.stringify(todo.map(({ id, file, engine, styleId, role, emotion, say, kana }) => ({ id, file, engine, styleId, role, emotion, say, kana }))));
+    writeFileSync(list, JSON.stringify(todo.map(({ id, file, engine, styleId, role, emotion, say, kana, targetLufs }) => ({ id, file, engine, styleId, role, emotion, say, kana, targetLufs }))));
     execFileSync(python, ['-I', join(root, 'scripts', 'voice_render.py'), list, report], { stdio: 'inherit', env: { ...process.env, PYTHONIOENCODING: 'utf-8' } });
     const reportOut = process.env.VOICE_REPORT;
     if (reportOut) {

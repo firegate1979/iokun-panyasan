@@ -43,7 +43,7 @@ export function shuffle<T>(items: readonly T[], rng: Rng): T[] {
   return a;
 }
 
-/** Pick the least recently asked word so the 40 words rotate evenly. */
+/** Pick the least recently asked word so the words rotate evenly. */
 export function nextTarget(recent: readonly string[], rng: Rng, pool: readonly Word[] = WORDS): Word {
   const fresh = pool.filter((w) => !recent.includes(w.id));
   if (fresh.length) return pick(fresh, rng);
@@ -59,21 +59,24 @@ export function nextTarget(recent: readonly string[], rng: Rng, pool: readonly W
   return best;
 }
 
-export function makeWordRound(level: number, recent: readonly string[], rng: Rng): WordRound {
+export function makeWordRound(level: number, recent: readonly string[], rng: Rng, pool = WORDS): WordRound {
+  const categoryWords = (cat: Word['cat']) => pool === WORDS ? wordsIn(cat) : pool.filter(w => w.cat === cat);
+  const available = CATEGORIES.filter(c => categoryWords(c).length > 0);
   if (level <= 0) {
-    const cat = pick(CATEGORIES, rng);
-    return { level: 0, cards: shuffle(wordsIn(cat), rng).slice(0, 4) };
+    const cat = pick(available, rng);
+    const cards = shuffle(categoryWords(cat), rng);
+    return { level: 0, cards: [...cards, ...shuffle(pool.filter(w => w.cat !== cat), rng)].slice(0, 4) };
   }
-  const target = nextTarget(recent, rng);
+  const target = nextTarget(recent, rng, pool);
   const n = level === 1 ? 2 : 3;
   let distractors: Word[];
-  if (level >= 3) {
+  if (level >= 3 && categoryWords(target.cat).length >= n) {
     // Same category: finer discrimination (りんご / ばなな / ぶどう).
-    distractors = shuffle(wordsIn(target.cat).filter((w) => w.id !== target.id), rng).slice(0, n - 1);
+    distractors = shuffle(categoryWords(target.cat).filter((w) => w.id !== target.id), rng).slice(0, n - 1);
   } else {
     // Different categories: the easiest contrast.
-    const cats = shuffle(CATEGORIES.filter((c) => c !== target.cat), rng).slice(0, n - 1);
-    distractors = cats.map((c) => pick(wordsIn(c), rng));
+    const cats = shuffle(available.filter((c) => c !== target.cat), rng).slice(0, n - 1);
+    distractors = cats.map((c) => pick(categoryWords(c), rng));
   }
   return { level, target, cards: shuffle([target, ...distractors], rng) };
 }

@@ -29,7 +29,7 @@ function ipad(cloud: ReturnType<typeof fakeCloud>) {
     async login() { await client.login(); cloud.approveAll(); expect(await client.checkLogin()).toBe(true); },
   };
 }
-const round = (kind: 'word' | 'feed' | 'peek') => (s: Save) => finishSession(noteRound(recordOutcome(s, kind, true), kind, true, 1), kind);
+const round = (kind: 'word' | 'feed' | 'peek' | 'match' | 'wash' | 'bake' | 'ride') => (s: Save) => finishSession(noteRound(recordOutcome(s, kind, true), kind, true, 1), kind);
 
 describe('いおくん family cloud', () => {
   it('continues on iPad B what was played on iPad A (start-up pull)', async () => {
@@ -67,7 +67,7 @@ describe('いおくん family cloud', () => {
       const s = d.save;
       expect(s.opened).toBe(4);                    // 1 + 1 (A) + 2 (B)
       expect(s.today.sessions).toBe(3);
-      expect(s.today.rounds).toEqual({ word: 1, feed: 1, peek: 1 });
+      expect(s.today.rounds).toMatchObject({ word: 1, feed: 1, peek: 1 });
       expect(s.stats?.rounds).toBe(3);
       expect(s.today.prizes).toBe(4);
     }
@@ -172,6 +172,66 @@ describe('いおくん family cloud', () => {
     expect(next.playTime.wakes).toBe(1);
     expect(fromDoc(toDoc(start), sleep(next)).today.asleep).toBe(true);
     expect(fromDoc(oldLock, freshSave()).today.asleep).toBe(true);
+  });
+
+  it('falls back after E_SCHEMA and recovers all expansion progress when capabilities upgrade', async () => {
+    const cloud = fakeCloud();
+    cloud.supportIoSchema(2, true);
+    const a = ipad(cloud), b = ipad(cloud);
+    await a.login(); await b.login();
+    a.play(s => {
+      const next = round('ride')(round('bake')(round('wash')(round('match')(round('word')(s)))));
+      return { ...noteWord(next, 'w_excavator'), opened: 14, v2Opened: 3, playTime: { ...s.playTime, usedMs: 180_000 },
+        today: { ...next.today, words: ['w_excavator', 'w_dog'], trips: { forest: 1 }, visits: { forest: 1 } } };
+    });
+    expect((await a.client.sync('io')).state).toBe('synced');
+    expect(isIoView(cloud.pushes.at(-1)?.view)).toBe(true);
+    expect(a.save.today.rounds?.wash).toBe(1);
+    expect(a.save.stats?.words.w_excavator).toBe(1);
+    expect(a.save.v2Opened).toBe(3);
+    await b.client.sync('io');
+    expect(b.save.today.rounds?.ride).toBe(0);
+    cloud.supportIoSchema(2);
+    expect((await a.client.sync('io')).state).toBe('synced');
+    expect((await b.client.sync('io')).state).toBe('synced');
+    expect(b.save.today.rounds).toMatchObject({ word: 1, match: 1, wash: 1, bake: 1, ride: 1 });
+    expect(b.save.v2Opened).toBe(3);
+    expect(b.save.stats?.words.w_excavator).toBe(1);
+    expect(b.save.today.visits?.forest).toBe(1);
+    expect(b.save.today.usedSec).toBe(180);
+    const shot = cloud.pushes.at(-1)!;
+    expect(JSON.parse(shot.bytes).schemaV).toBe(2);
+    expect(shot.cards.at(-1)).toMatchObject({ v: 2, minutes: 3, trips: { forest: 1 }, events: 5 });
+    expect(shot.bytes).not.toMatch(/pendingCapsule|budgetMs|basket|nickname|https?:/i);
+  });
+
+  it('merges equal first-time v2 counters after both devices establish the same shadow', async () => {
+    const cloud = fakeCloud();
+    cloud.supportIoSchema(2);
+    const a = ipad(cloud), b = ipad(cloud);
+    await a.login(); await b.login();
+    a.play(round('word'));
+    await a.client.sync('io'); await b.client.sync('io');
+    cloud.setMode('offline');
+    a.play(s => noteWord(round('match')(s), 'w_excavator'));
+    b.play(s => noteWord(round('match')(s), 'w_excavator'));
+    cloud.setMode('v2');
+    await a.client.sync('io'); await b.client.sync('io'); await a.client.sync('io');
+    expect(a.save.stats?.words.w_excavator).toBe(2);
+    expect(b.save.today.rounds?.match).toBe(2);
+  });
+
+  it('drops stale v2 bedtime locks while retaining played seconds and a new grant', () => {
+    const initial = freshSave();
+    const slept = sleep({ ...initial, playTime: { ...initial.playTime, usedMs: 90_000 } });
+    const granted = wake(slept, true);
+    const doc = toDoc(granted, 2);
+    doc.days[dayKey()].lockGen = 0;
+    const result = fromDoc(doc, initial);
+    expect(result.today).toMatchObject({ asleep: false, usedSec: 90, grant: 1 });
+    expect(result.playTime.wakes).toBe(1);
+    expect(result.playTime.usedMs).toBe(0);
+    expect(fromDoc(toDoc(sleep(granted), 2), result).today.asleep).toBe(true);
   });
 
   it('stays quiet on an old Worker without v2 (HTTP 404)', async () => {

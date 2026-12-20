@@ -1,0 +1,55 @@
+import { LEGACY_WORDS, WORDS } from '../logic/catalog';
+import { voiceManifest } from './voiceManifest';
+
+export const VOICE_CACHE = 'iokun-voice-packs-v2';
+const samples = new Set(LEGACY_WORDS.filter((_, i) => i % 8 < 2).map(w => w.id));
+export function voicePack(clip: string) {
+  if (clip.startsWith('word.w_')) {
+    const id = clip.split('.')[1];
+    if (samples.has(id)) return 'core';
+    const word = WORDS.find(w => w.id === id);
+    return word ? `words-${word.cat}` : 'core';
+  }
+  if (/^(ride\.forest|yard\.(crossing|stump|slide|picnic)|match\.)/.test(clip)) return 'forest';
+  if (/^(ride\.harbor|yard\.(lighthouse|crane|sandcastle|shower|wave)|wash\.)/.test(clip)) return 'harbor';
+  if (/^(io\.|intro\.|night\.|next\.|gacha\.|bake\.|ride\.|bear\.|rabbit\.|elephant\.|feed\.)/.test(clip)) return 'core';
+  if (/^goodnight\.(bear|rabbit|elephant|chick|frog|robot)$/.test(clip) || clip === 'word.book') return 'core';
+  const prefix = clip.split('.')[0];
+  return `voices-${prefix.charCodeAt(0) % 6}`;
+}
+
+export const voicePacks: Record<string, string[]> = {};
+for (const [clip, file] of Object.entries(voiceManifest)) {
+  const pack = voicePack(clip);
+  const entries = voicePacks[pack] ??= [];
+  if (!entries.includes(file)) entries.push(file);
+}
+
+export function prefetchVoicePack(pack: string) {
+  if (typeof navigator === 'undefined' || !navigator.serviceWorker) return;
+  void navigator.serviceWorker.ready.then(reg => (navigator.serviceWorker.controller ?? reg.active)?.postMessage({ type: 'IO_VOICE_PACK', pack })).catch(() => {});
+}
+
+export function queueVoicePacks() {
+  prefetchVoicePack('all');
+}
+
+export const coreWords = WORDS.filter(w => samples.has(w.id));
+const clipFileName = (clip: string) => voiceManifest[clip] ? `${voiceManifest[clip]}.mp3` : '';
+
+async function installedVoiceFiles() {
+  const cache = await caches.open(VOICE_CACHE);
+  return new Set((await cache.keys()).map(req => new URL(req.url).pathname.split('/').at(-1)));
+}
+
+export async function offlineWords() {
+  const saved = await installedVoiceFiles();
+  return WORDS.filter(w => samples.has(w.id) || ['ask1', 'name', 'that', 'here'].every(phase =>
+    saved.has(clipFileName(`word.${w.id}.${phase}`))));
+}
+
+export async function offlinePackStatus() {
+  const saved = await installedVoiceFiles();
+  const packs = Object.entries(voicePacks).filter(([id]) => id !== 'core');
+  return { ready: packs.filter(([, files]) => files.every(file => saved.has(`${file}.mp3`))).length, total: packs.length };
+}

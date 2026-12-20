@@ -1,5 +1,7 @@
 // Device-local progress and settings (localStorage). Photos are never stored
 // here: they live only in the separate IndexedDB store in src/photo.
+import { LEGACY_PRIZE_COUNT } from './gacha';
+import { BASKET_SIZE, DOUGH_COLORS, SHAPES, TOPPINGS, type Bread, type Zone } from './journey';
 import { initialLevel, record, type GameKind, type LevelSetting, type LevelState, type Outcome } from './zpd';
 import { dayKey, grantTime, migrateLimit, newPlayTime, TIME_LIMITS, type PlayTime, type TimeLimit } from './playTime';
 export { dayKey } from './playTime';
@@ -35,6 +37,11 @@ export type DayLog = {
   prizes?: number;
   ff?: Record<string, number>;
   rep?: number;
+  visits?: Partial<Record<Zone, number>>;
+  trips?: Partial<Record<Exclude<Zone, 'plaza'>, number>>;
+  usedSec?: number;
+  grant?: number;
+  lockGen?: number;
 };
 
 /** v1.2 cumulative counts for the parents' view (numbers and fixed word IDs only). */
@@ -45,10 +52,17 @@ export type Stats = {
   rounds: number;
   repeats: number;
 };
-export const emptyStats = (): Stats => ({ words: {}, feed: { 1: 0, 2: 0, 3: 0, 4: 0 }, kinds: { word: 0, feed: 0, peek: 0 }, rounds: 0, repeats: 0 });
+export const KINDS = ['word', 'feed', 'peek', 'match', 'wash', 'bake', 'ride'] as const;
+export const gameCounts = (): Record<GameKind, number> => ({ word: 0, feed: 0, peek: 0, match: 0, wash: 0, bake: 0, ride: 0 });
+export const emptyStats = (): Stats => ({ words: {}, feed: { 1: 0, 2: 0, 3: 0, 4: 0 }, kinds: gameCounts(), rounds: 0, repeats: 0 });
 
 export type Save = {
-  v: 1;
+  v: 2;
+  cloudEpoch: number;
+  legacyBase: number;
+  v2Opened: number;
+  basket: Bread[];
+  zone: Zone;
   settings: Settings;
   opened: number;
   zpd: Record<GameKind, LevelState>;
@@ -73,18 +87,21 @@ export const DEFAULT_SETTINGS: Settings = {
   nextUp: 'none',
 };
 
-export const KINDS: readonly GameKind[] = ['word', 'feed', 'peek'];
-
 export const emptyDay = (day: string): DayLog => ({
-  day, sessions: 0, asleep: false, plays: { word: 0, feed: 0, peek: 0 }, words: [], counts: [], found: 0,
+  day, sessions: 0, asleep: false, plays: gameCounts(), words: [], counts: [], found: 0,
 });
 
 export function freshSave(day = dayKey()): Save {
   return {
-    v: 1,
+    v: 2,
+    cloudEpoch: 0,
+    legacyBase: 0,
+    v2Opened: 0,
+    basket: [],
+    zone: 'plaza',
     settings: { ...DEFAULT_SETTINGS },
     opened: 0,
-    zpd: { word: initialLevel('word'), feed: initialLevel('feed'), peek: initialLevel('peek') },
+    zpd: Object.fromEntries(KINDS.map(k => [k, initialLevel(k)])) as Save['zpd'],
     recentWords: [],
     today: emptyDay(day),
     playTime: newPlayTime(day),
@@ -95,13 +112,29 @@ export function freshSave(day = dayKey()): Save {
 /** A new calendar day wakes the bakery up again; yesterday moves to history. */
 export function rollDay(save: Save, day = dayKey()): Save {
   if (save.today.day === day) return save;
-  const history = [...save.history, save.today].filter((d) => d.sessions || d.words.length || d.counts.length || d.found || d.rounds?.word || d.rounds?.feed || d.rounds?.peek).slice(-14);
+  const history = [...save.history, dayProgress(save.today, save.playTime)].filter(hasProgress).slice(-14);
   return { ...save, today: emptyDay(day), playTime: newPlayTime(day), history };
 }
 
-export function finishSession(save: Save, kind: GameKind): Save {
+export const hasProgress = (d: DayLog) => !!(d.sessions || d.words.length || d.counts.length || d.found ||
+  d.usedSec || d.visits || KINDS.some(k => d.rounds?.[k]));
+export const dayProgress = (d: DayLog, t: PlayTime): DayLog => ({
+  ...d, usedSec: (d.usedSec ?? 0) + Math.floor(Math.max(0, t.usedMs - (t.syncedUsedMs ?? 0)) / 1000), grant: t.wakes, lockGen: t.lockGen ?? d.lockGen ?? (d.asleep ? t.wakes : -1),
+});
+
+export function addBread(save: Save, bread: Bread): Save {
+  return { ...save, basket: [...save.basket, bread].slice(-BASKET_SIZE) };
+}
+export function visitZone(save: Save, zone: Zone, delivered: boolean): Save {
+  const d = save.today;
+  const visits = { ...d.visits, [zone]: (d.visits?.[zone] ?? 0) + 1 };
+  const trips = delivered && zone !== 'plaza' ? { ...d.trips, [zone]: (d.trips?.[zone] ?? 0) + 1 } : d.trips;
+  return { ...save, zone, today: { ...d, visits, trips }, ...(delivered ? { basket: save.basket.slice(1), pendingCapsule: true } : {}) };
+}
+
+export function finishSession(save: Save, kind: GameKind, session = true): Save {
   const plays = { ...save.today.plays, [kind]: save.today.plays[kind] + 1 };
-  return { ...save, today: { ...save.today, sessions: save.today.sessions + 1, plays } };
+  return { ...save, today: { ...save.today, sessions: save.today.sessions + Number(session), plays } };
 }
 
 export const sleep = (save: Save): Save => ({
@@ -115,15 +148,18 @@ export const wake = (save: Save, extra = false): Save => ({
   playTime: grantTime(save.playTime, save.settings.timeLimit, extra),
 });
 
+export const prizeProgress = (s: Pick<Save, 'legacyBase' | 'opened' | 'v2Opened'>) =>
+  Math.min(LEGACY_PRIZE_COUNT, s.opened) + s.v2Opened;
+
 export function openCapsule(save: Save): Save {
   const { pendingCapsule: _, ...rest } = save;
-  return { ...rest, opened: save.opened + 1, today: { ...save.today, prizes: (save.today.prizes ?? 0) + 1 } };
+  return { ...rest, opened: save.opened + 1, v2Opened: save.v2Opened + Number(save.opened >= LEGACY_PRIZE_COUNT && prizeProgress(save) < 36), today: { ...save.today, prizes: (save.today.prizes ?? 0) + 1 } };
 }
 
 /** One finished round (for the parents' view and the family report). */
 export function noteRound(save: Save, kind: GameKind, firstTry: boolean | undefined, level: number): Save {
   const stats = save.stats ?? emptyStats();
-  const rounds = { word: 0, feed: 0, peek: 0, ...save.today.rounds };
+  const rounds = { ...gameCounts(), ...save.today.rounds };
   rounds[kind] += 1;
   const today: DayLog = { ...save.today, rounds };
   const next: Stats = { ...stats, kinds: { ...stats.kinds, [kind]: stats.kinds[kind] + 1 }, rounds: stats.rounds + 1 };
@@ -161,12 +197,13 @@ export function noteFound(save: Save): Save {
   return { ...save, today: { ...save.today, found: save.today.found + 1 } };
 }
 
-const KEY = 'iokun-panyasan-v1';
+export const LEGACY_SAVE_KEY = 'iokun-panyasan-v1';
+const KEY = 'iokun-panyasan-v2';
 export { sanitize as sanitizeSave };
 
 function sanitize(raw: unknown, day: string): Save {
   const base = freshSave(day);
-  if (!raw || typeof raw !== 'object' || (raw as Save).v !== 1) return base;
+  if (!raw || typeof raw !== 'object' || ![1, 2].includes((raw as Save).v)) return base;
   const r = raw as Partial<Save>;
   const s = { ...base.settings, ...(r.settings ?? {}) };
   const migrated = r.settings != null && !TIME_LIMITS.includes(r.settings.timeLimit);
@@ -182,26 +219,46 @@ function sanitize(raw: unknown, day: string): Save {
     if (zpd.word.level === 0) zpd.word = { ...zpd.word, hist: [] };
     if (zpd.peek.level === 0) zpd.peek = { ...zpd.peek, hist: [] };
   }
+  const opened = Math.max(0, Math.floor(Number(r.opened) || 0));
+  const cleanDay = (d: DayLog): DayLog => ({ ...emptyDay(d.day), ...d, plays: { ...gameCounts(), ...d.plays },
+    ...(d.rounds ? { rounds: { ...gameCounts(), ...d.rounds } } : {}) });
   return rollDay({
-    v: 1,
+    v: 2,
+    cloudEpoch: Number.isSafeInteger(r.cloudEpoch) ? Math.max(0, r.cloudEpoch ?? 0) : 0,
+    legacyBase: r.v === 2 ? Math.max(0, Number(r.legacyBase) || 0) : opened,
+    v2Opened: r.v === 2 ? Math.max(0, Math.min(25, Number(r.v2Opened) || 0)) : 0,
+    zone: r.zone === 'forest' || r.zone === 'harbor' ? r.zone : 'plaza',
+    basket: Array.isArray(r.basket) ? r.basket.filter(b => b && SHAPES.includes(b.shape) &&
+      (!b.topping || TOPPINGS.includes(b.topping)) && (!b.color || DOUGH_COLORS.includes(b.color))).slice(-BASKET_SIZE) : [],
     settings: s,
-    opened: Math.max(0, Number(r.opened) || 0),
+    opened,
     zpd,
     recentWords: Array.isArray(r.recentWords) ? r.recentWords.slice(-30) : [],
-    today: r.today && typeof r.today.day === 'string' ? { ...emptyDay(r.today.day), ...r.today } : base.today,
+    today: r.today && typeof r.today.day === 'string' ? cleanDay(r.today) : base.today,
     playTime: r.playTime?.day === day && [r.playTime.usedMs, r.playTime.budgetMs, r.playTime.wakes]
       .every(n => Number.isFinite(n) && n >= 0) ? { ...r.playTime, warned: r.playTime.warned === true } : base.playTime,
     ...(migrated || r.migrationNotice === true ? { migrationNotice: true } : {}),
     ...(r.pendingCapsule === true ? { pendingCapsule: true } : {}),
-    history: Array.isArray(r.history) ? r.history.slice(-14) : [],
-    ...(r.stats && typeof r.stats === 'object' ? { stats: { ...emptyStats(), ...r.stats } } : {}),
+    history: Array.isArray(r.history) ? r.history.filter(d => d && typeof d.day === 'string').slice(-14).map(cleanDay) : [],
+    ...(r.stats && typeof r.stats === 'object' ? { stats: { ...emptyStats(), ...r.stats, kinds: { ...gameCounts(), ...r.stats.kinds } } } : {}),
   }, day);
 }
 
-export function loadSave(storage: Pick<Storage, 'getItem'> | undefined = globalThis.localStorage, day = dayKey()): Save {
+export function loadSave(storage: (Pick<Storage, 'getItem'> & Partial<Pick<Storage, 'setItem'>>) | undefined = globalThis.localStorage, day = dayKey()): Save {
   try {
-    const text = storage?.getItem(KEY);
-    return sanitize(text ? JSON.parse(text) : undefined, day);
+    const read = (key: string) => {
+      const raw = storage?.getItem(key);
+      if (!raw) return undefined;
+      try { return JSON.parse(raw); } catch { return undefined; }
+    };
+    const current = read(KEY);
+    if (current?.v === 2 || current?.v === 1) return sanitize(current, day);
+    const old = read(LEGACY_SAVE_KEY);
+    const migrated = sanitize(old, day);
+    if (old?.v === 1) {
+      try { storage?.setItem?.(KEY, JSON.stringify(migrated)); } catch { /* keep the original save */ }
+    }
+    return migrated;
   } catch {
     return freshSave(day);
   }

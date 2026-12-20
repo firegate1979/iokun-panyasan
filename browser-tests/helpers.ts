@@ -2,7 +2,7 @@ import { expect, type Page } from '@playwright/test';
 import { freshSave, SAVE_KEY, type Save } from '../src/logic/save';
 
 export type Debug = {
-  webgl2: boolean; gpu: string; calls: number; triangles: number; fps: number; phase: string; bedtime: boolean; shutterClosed: boolean;
+  geometries: number; textures: number; webgl2: boolean; gpu: string; calls: number; triangles: number; fps: number; phase: string; bedtime: boolean; shutterClosed: boolean;
   names: string[]; ids: string[]; photos: number; decos: string[]; sleeping: number; waitingForBed: number;
   dropping: number; beds: number[]; grounded: number[]; states: string[];
 };
@@ -28,7 +28,12 @@ export function seed(patch: (s: Save) => Save = (s) => s): Save {
 }
 
 /** Load the app (optionally with a seeded save) and collect console errors. */
-export async function boot(page: Page, save?: Save) {
+export async function boot(page: Page, save?: Save, accelerateRide = true) {
+  if (accelerateRide) await page.addInitScript(() => {
+    const schedule = window.setTimeout.bind(window);
+    Object.defineProperty(window, 'setTimeout', { value: (handler: TimerHandler, timeout?: number, ...args: unknown[]) =>
+      schedule(handler, timeout === 20_000 ? 650 : timeout, ...args) });
+  });
   const errors: string[] = [];
   page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
   page.on('pageerror', (e) => errors.push(e.message));
@@ -130,4 +135,22 @@ export async function jpegWithExif(page: Page): Promise<Buffer> {
     return [0xff, 0xd8, ...app1, ...src.slice(2)];
   });
   return Buffer.from(bytes);
+}
+
+/** Older screen tests drive the new delivery step with a shorter travel animation. */
+export async function deliverCapsule(page: Page) {
+  await expect(page.getByTestId('bread-basket')).toBeVisible();
+  await page.getByTestId('go-train').click();
+  await page.getByTestId('ride-load').click();
+  await page.getByTestId('ride-depart').click();
+  await page.getByTestId('ride-deliver').click();
+  await page.getByTestId('delivery-capsule').click();
+}
+
+export async function returnFromForest(page: Page) {
+  await expect(page.getByTestId('go-train')).toBeVisible();
+  await page.getByTestId('go-train').click();
+  await page.getByTestId('ride-depart').click();
+  await page.getByTestId('ride-deliver').click();
+  await expect(page.locator('.app')).toHaveAttribute('data-zone', 'plaza');
 }

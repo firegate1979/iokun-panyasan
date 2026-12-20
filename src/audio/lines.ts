@@ -2,7 +2,7 @@
 // the clip played last time for the same moment. Clip ids live in ./script.ts.
 import type { CastId } from '../characters';
 import type { Prize } from '../logic/gacha';
-import { ASK_VARIANTS, SCRIPT, type Callee } from './script';
+import { ASK_VARIANTS, line, SCRIPT, type Callee } from './script';
 
 /** A playable step: a clip id, or a pause in seconds. */
 export type Step = string | number;
@@ -40,9 +40,9 @@ export const cues = {
 
   // ことば
   wordIntro: (): Step[] => ['intro.word'],
-  ask: (wordId: string): string => pickFresh('ask', Array.from({ length: ASK_VARIANTS }, (_, i) => `word.${wordId}.ask${i + 1}`)),
+  ask: (wordId: string): string => pickFresh('ask', Array.from({ length: ASK_VARIANTS }, (_, i) => `word.${wordId}.ask${i + 1}`).filter(id => line(id) && (globalThis.navigator?.onLine !== false || id.endsWith('.ask1')))),
   /** Asking again (the child tapped the guide): always a different wording. */
-  askAgain: (wordId: string): string => pickFresh('ask', Array.from({ length: ASK_VARIANTS }, (_, i) => `word.${wordId}.ask${i + 1}`)),
+  askAgain: (wordId: string): string => pickFresh('ask', Array.from({ length: ASK_VARIANTS }, (_, i) => `word.${wordId}.ask${i + 1}`).filter(id => line(id) && (globalThis.navigator?.onLine !== false || id.endsWith('.ask1')))),
   book: (): string => pickFresh('book', ['book.touch', 'book.which']),
   named: (wordId: string): Step[] => [`word.${wordId}.name`],
   correct: (wordId: string): Step[] => [pickFresh('found', [...FOUND]), `word.${wordId}.name`, cues.praise()],

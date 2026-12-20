@@ -61,12 +61,12 @@ describe('ことばタッチ: errorless transitions', () => {
       for (const r of [r1, r2, r3]) expect(r.cards.map((c) => c.id)).toContain(r.target!.id);
     }
   });
-  it('rotates through all 40 words before repeating', () => {
+  it('rotates through all 80 words before repeating', () => {
     const recent: string[] = [];
-    for (let i = 0; i < 40; i++) recent.push(nextTarget(recent, Math.random).id);
-    expect(new Set(recent).size).toBe(40);
+    for (let i = 0; i < WORDS.length; i++) recent.push(nextTarget(recent, Math.random).id);
+    expect(new Set(recent).size).toBe(80);
     expect(nextTarget(recent, Math.random).id).toBe(recent[0]);
     expect(recent.every((id) => wordById(id))).toBe(true);
-    expect(WORDS).toHaveLength(40);
+    expect(WORDS).toHaveLength(80);
   });
 });

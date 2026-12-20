@@ -229,9 +229,9 @@ def limit(x, ceiling=10 ** (-1 / 20), release=.05):
     return (x * out).astype(np.float32)
 
 
-def master(x, emotion):
+def master(x, emotion, target_lufs=None):
     x = fades(trim(x))
-    target = TARGET.get(emotion, DEFAULT_TARGET)
+    target = TARGET.get(emotion, DEFAULT_TARGET) if target_lufs is None else target_lufs
     for _ in range(3):
         l = loudness(x)
         x = (x * 10 ** ((target - l) / 20)).astype(np.float32)
@@ -256,7 +256,7 @@ def main(jobs_path, report_path):
         for attempt in range(3):
             try:
                 x, kana = synth(job)
-                y = master(x, job["emotion"])
+                y = master(x, job["emotion"], job.get("targetLufs"))
                 encode(y, job["file"])
                 with lock:
                     report[job["id"]] = {"kana": kana, "sec": round(len(y) / SR, 3), "lufs": round(loudness(y), 2),

@@ -1,4 +1,4 @@
-// Shared verbatim by モジカズ・カイザー / かけモン / いおくんのパンやさん.
+// Shared protocol used by モジカズ・カイザー / かけモン / いおくんのパンやさん.
 // Family cloud save v2 client: LINE WORKS device login, pull → 3-way merge →
 // push (revision CAS) on launch, foreground return, child selection/start and
 // after every completed round. Local play never waits for the network for
@@ -13,9 +13,12 @@ export interface CloudAdapter {
   app: CloudApp;
   slots: readonly string[];
   schemaV: number;
+  /** An app may negotiate its document schema independently of the sync protocol. */
+  negotiate?(pull: {schemaV: number; capabilities?: unknown}): number;
+  normalize?(doc: Doc, schemaV: number): Doc;
   rules: Rules;
   /** Local save as a cloud document (device-only fields may remain; they are stripped). */
-  read(slot: string): {doc: Doc|null; token: string|null};
+  read(slot: string, schemaV?: number): {doc: Doc|null; token: string|null};
   /** Persist a merged document; keep this device's local-only fields. False when `token` is stale. */
   write(slot: string, doc: Doc, token: string|null): boolean;
   epoch(doc: Doc): number;
@@ -314,20 +317,25 @@ export class CloudSave {
     if (globalThis.navigator?.onLine === false) return {state: 'offline', changed: false};
     const a = this.adapter;
     let changed = false;
+    let fallback = false;
     let st = await this.slotState(slot);
     const save = async (next: SlotState) => { st = next; await this.put('slot:' + slot, next); };
     try {
       for (let attempt = 0; attempt < 4; attempt++) {
         const res = await this.post('/sync/v2/save/pull', {app: a.app, deviceId: dev.deviceId, slot,
           have: {resetEpoch: st.resetEpoch, revision: st.revision}}, dev.key) as {
-          resetEpoch: number; revision: number; schemaV: number; updatedAt: number|null; serverNow: number; applied: number; doc: Doc|null};
+          resetEpoch: number; revision: number; schemaV: number; updatedAt: number|null; serverNow: number; applied: number; doc: Doc|null; capabilities?: unknown};
         if (res.schemaV > a.schemaV) { await save({...st, lastError: 'update'}); this.lastError = 'update'; return {state: 'error', changed}; }
         const sameRev = res.resetEpoch === st.resetEpoch && res.revision === st.revision;
-        const R: Doc|null = sameRev ? st.shadow : res.doc;
-        if (!sameRev && res.revision > 0 && !R) throw new HttpError(502, 'service');
-        let S: Doc|undefined = st.shadow ?? undefined;
-        if (st.pending && res.applied >= st.pending.opSeq) S = st.pending.doc; // our earlier push landed (lost ACK)
-        const local = a.read(slot);
+        const schema = fallback ? 1 : a.negotiate?.(res) ?? a.schemaV;
+        const normalize = (doc: Doc) => a.normalize?.(doc, schema) ?? doc;
+        const rawRemote = sameRev ? st.shadow : res.doc;
+        if (!sameRev && res.revision > 0 && !rawRemote) throw new HttpError(502, 'service');
+        const R = rawRemote ? normalize(rawRemote) : null;
+        const pendingApplied = st.pending && res.applied >= st.pending.opSeq;
+        const rawShadow = pendingApplied ? st.pending!.doc : st.shadow;
+        const S = rawShadow ? normalize(rawShadow) : undefined;
+        const local = a.read(slot, schema);
         const L = local.doc ? stripLocal(local.doc, a.rules) : null;
         if (!L && !R) { await save({...st, lastSync: Date.now(), lastError: undefined, deferred: false}); return {state: 'synced', changed}; }
         const offset = res.serverNow - Date.now();
@@ -341,11 +349,12 @@ export class CloudSave {
           else if (eR > eL) M = R;
           else {
             const shadow = S && a.epoch(S) === eL ? S : undefined;
-            M = merge3(shadow, L, R, {rules: a.rules, preferLocal});
+            M = merge3(shadow, L, R, {rules: a.rules, preferLocal, countNewDeltas: schema === 2 && !!a.negotiate});
             if (!a.validate(slot, M)) M = preferLocal ? L : R;
             if (!dominates(a.manifest(M), a.manifest(R))) M = R; // never regress the cloud
           }
         }
+        if (a.normalize && M !== R) M = normalize(M);
         if (L && R && M === R && !deepEqual(L, R)) {
           // Local progress that could not be merged is kept on this device for recovery.
           await this.put('backup:' + slot, {savedAt: Date.now(), doc: L}).catch(() => undefined);
@@ -358,9 +367,9 @@ export class CloudSave {
         }
         // M already contains R: R becomes the shadow before pushing, so a failed
         // push can never add the same remote delta twice on the next attempt.
-        await save({...st, shadow: R, resetEpoch: res.resetEpoch, revision: res.revision, deferred: false,
+        await save({...st, shadow: rawRemote, resetEpoch: res.resetEpoch, revision: res.revision, deferred: false,
           pending: st.pending && res.applied >= st.pending.opSeq ? undefined : st.pending});
-        if (R && deepEqual(M, R)) {
+        if (R && schema === res.schemaV && deepEqual(M, R)) {
           await save({...st, pending: undefined, lastSync: Date.now(), lastError: undefined});
           return {state: 'synced', changed};
         }
@@ -368,16 +377,21 @@ export class CloudSave {
         await save({...st, opSeq, pending: {opSeq, doc: M}});
         try {
           const r = await this.post('/sync/v2/save/push', {app: a.app, deviceId: dev.deviceId, slot,
-            base: {resetEpoch: res.resetEpoch, revision: res.revision}, opSeq, resetEpoch: a.epoch(M), schemaV: a.schemaV,
+            base: {resetEpoch: res.resetEpoch, revision: res.revision}, opSeq, resetEpoch: a.epoch(M), schemaV: schema,
             doc: M, manifest: a.manifest(M), cards: a.cards(slot, M), view: a.view(slot, M)}, dev.key) as {revision: number; resetEpoch: number};
           await save({...st, shadow: M, revision: r.revision, resetEpoch: r.resetEpoch, pending: undefined, lastSync: Date.now(), lastError: undefined});
           this.lastError = undefined;
           return {state: 'synced', changed};
         } catch (e) {
+          if (e instanceof HttpError && e.code === 'E_SCHEMA' && a.negotiate && schema === 2 && res.schemaV <= 1) {
+            fallback = true;
+            await save({...st, pending: undefined});
+            continue;
+          }
           if (!(e instanceof HttpError) || e.status !== 409) throw e;
           if (e.code === 'E_REGRESS') {
             // Defensive: the server refuses to lose progress. Keep the cloud copy.
-            if (R && a.safe(slot) && a.write(slot, R, a.read(slot).token)) { changed = true; a.applied?.(slot); }
+            if (R && a.safe(slot) && a.write(slot, R, a.read(slot, schema).token)) { changed = true; a.applied?.(slot); }
             await save({...st, shadow: R, pending: undefined, lastError: 'E_REGRESS'});
             return {state: 'synced', changed};
           }

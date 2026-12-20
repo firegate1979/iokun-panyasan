@@ -10,6 +10,7 @@ export class Kit {
   readonly G: Record<GeoKey, THREE.BufferGeometry>;
   private mats = new Map<string, THREE.Material>();
   private gradient: THREE.DataTexture;
+  private vertexToon: THREE.MeshToonMaterial;
 
   constructor() {
     const G = {
@@ -34,6 +35,7 @@ export class Kit {
     this.gradient = new THREE.DataTexture(new Uint8Array([120, 185, 232, 255]), 4, 1, THREE.RedFormat);
     this.gradient.minFilter = this.gradient.magFilter = THREE.NearestFilter;
     this.gradient.needsUpdate = true;
+    this.vertexToon = new THREE.MeshToonMaterial({ gradientMap: this.gradient, vertexColors: true });
   }
 
   toon(color: number) {
@@ -65,6 +67,42 @@ export class Kit {
       this.mats.set(k, m);
     }
     return m;
+  }
+
+  disposeTree(root: THREE.Object3D) {
+    const geometries = new Set<THREE.BufferGeometry>(Object.values(this.G));
+    root.traverse(object => {
+      if (object instanceof THREE.Mesh) geometries.add(object.geometry);
+    });
+    geometries.forEach(geometry => geometry.dispose());
+    this.mats.forEach(material => material.dispose());
+    this.gradient.dispose();
+    this.vertexToon.dispose();
+  }
+
+  /** Batch differently colored opaque parts while preserving each animated pivot. */
+  bakeToon(pivot: THREE.Object3D) {
+    const parts = pivot.children.filter((child): child is THREE.Mesh<THREE.BufferGeometry, THREE.MeshToonMaterial> =>
+      child instanceof THREE.Mesh && child.material instanceof THREE.MeshToonMaterial && !child.userData.keep);
+    if (parts.length < 2) return;
+    const geometries = parts.map(mesh => {
+      mesh.updateMatrix();
+      const geo = mesh.geometry.clone().applyMatrix4(mesh.matrix);
+      const color = new Float32Array(geo.attributes.position.count * 3);
+      const { r, g, b } = mesh.material.color;
+      for (let i = 0; i < color.length; i += 3) {
+        color[i] = r;
+        color[i + 1] = g;
+        color[i + 2] = b;
+      }
+      geo.setAttribute('color', new THREE.BufferAttribute(color, 3));
+      return geo;
+    });
+    const merged = mergeGeometries(geometries, false);
+    geometries.forEach(geo => geo.dispose());
+    if (!merged) return;
+    pivot.remove(...parts);
+    pivot.add(new THREE.Mesh(merged, this.vertexToon));
   }
 
   part(parent: THREE.Object3D, g: GeoKey, m: THREE.Material, s: readonly number[], p: readonly number[], r?: readonly number[]) {

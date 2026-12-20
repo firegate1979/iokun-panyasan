@@ -78,5 +78,5 @@ export function CloudPanel({cloud, names}: {cloud: CloudSave; names: Record<stri
 /** Shown while the cloud progress is pulled at start (≤ 1.5 s, then local). */
 export function CloudLoading({show}: {show: boolean}) {
   if (!show) return null;
-  return <div className="cloud-loading" role="status" aria-live="polite" data-testid="cloud-loading"><span>☁️</span> つづきを よみこみちゅう…</div>;
+  return <div className="cloud-loading" role="status" aria-label="つづきを よみこみちゅう" data-testid="cloud-loading"><span aria-hidden="true">☁️</span></div>;
 }

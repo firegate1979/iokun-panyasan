@@ -1,3 +1,4 @@
+import { voicePacks } from './src/audio/packs';
 import react from '@vitejs/plugin-react';
 import { defineConfig, type Plugin } from 'vitest/config';
 import { VitePWA } from 'vite-plugin-pwa';
@@ -35,8 +36,13 @@ function csp(): Plugin {
 
 export default defineConfig({
   base: './',
-  build: { chunkSizeWarningLimit: 900 },
+  build: {
+    chunkSizeWarningLimit: 550,
+    rollupOptions: { output: { manualChunks: id => /[/\\]node_modules[/\\]three[/\\]/.test(id) ? 'three' : undefined } },
+  },
   plugins: [react(), csp(), VitePWA({
+    strategies: 'injectManifest',
+    srcDir: 'src', filename: 'sw.ts',
     registerType: 'autoUpdate',
     injectRegister: false,
     includeAssets: ['icons/icon.svg', 'icons/apple-touch-icon.png'],
@@ -53,19 +59,13 @@ export default defineConfig({
         { src: 'icons/icon-maskable.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
       ],
     },
-    workbox: {
-      clientsClaim: true,
-      cleanupOutdatedCaches: true,
+    injectManifest: {
       maximumFileSizeToCacheInBytes: 3 * 1024 * 1024,
-      navigateFallback: 'index.html',
-      // App shell + every voice clip, so it works offline from the first launch.
-      // Photo slots are never URLs: they stay in IndexedDB and are not cached here.
-      globPatterns: ['**/*.{js,css,html,svg,png,webmanifest,mp3}'],
+      globPatterns: ['**/*.{js,css,html,svg,png,webmanifest}', ...voicePacks.core.map(file => `voices/${file}.mp3`)],
       // The filesystem can enumerate the same assets in a different order on CI.
       manifestTransforms: [async (entries) => ({
         manifest: entries.sort((a, b) => (a.url < b.url ? -1 : a.url > b.url ? 1 : 0)),
       })],
-      runtimeCaching: [],
     },
   })],
   test: { include: ['src/**/*.test.{ts,tsx}'], environment: 'node' },

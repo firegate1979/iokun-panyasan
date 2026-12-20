@@ -7,8 +7,8 @@ import { VoicePlayer } from './voice';
 
 export type Effect =
   | 'puni' | 'boing' | 'pop' | 'sparkle' | 'chomp' | 'crank' | 'roll' | 'open'
-  | 'soft' | 'flutter' | 'whoosh' | 'chime' | 'land' | 'peek';
-export const EFFECTS: readonly Effect[] = ['puni', 'boing', 'pop', 'sparkle', 'chomp', 'crank', 'roll', 'open', 'soft', 'flutter', 'whoosh', 'chime', 'land', 'peek'];
+  | 'soft' | 'flutter' | 'whoosh' | 'chime' | 'land' | 'peek' | 'steam' | 'rail' | 'engine' | 'horn' | 'crossing';
+export const EFFECTS: readonly Effect[] = ['puni', 'boing', 'pop', 'sparkle', 'chomp', 'crank', 'roll', 'open', 'soft', 'flutter', 'whoosh', 'chime', 'land', 'peek', 'steam', 'rail', 'engine', 'horn', 'crossing'];
 export type Music = 'day' | 'night' | 'off';
 export type SoundSettings = { volume: number; voice: boolean; music: boolean };
 
@@ -239,6 +239,30 @@ export class Sound {
     const t = g.ctx.currentTime + 0.005;
     const o = g.sfx;
     switch (name) {
+      case 'steam':
+        for (const at of [t, t + .4]) {
+          tone(g, o, 'sine', 321, at, .25, .3, 305);
+          tone(g, o, 'triangle', 436, at, .16, .32, 424);
+          tone(g, o, 'sine', 643, at, .07, .25, 622);
+        }
+        break;
+      case 'rail':
+        for (const at of [t, t + .11, t + .39, t + .50]) tone(g, o, 'triangle', 120, at, .32, .11, 54);
+        break;
+      case 'engine':
+        tone(g, o, 'triangle', 65, t, .2, .68, 109);
+        tone(g, o, 'triangle', 43, t, .2, 1.15, 72);
+        break;
+      case 'horn':
+        tone(g, o, 'triangle', 248, t, .2, .22, 232);
+        tone(g, o, 'sine', 307, t, .32, .23, 298);
+        break;
+      case 'crossing':
+        for (const at of [t, t + .4, t + .8]) {
+          tone(g, o, 'triangle', 1107, at, .25, .19, 1012);
+          tone(g, o, 'sine', 1694, at, .09, .14, 1644);
+        }
+        break;
       case 'puni': // squish on press
         tone(g, o, 'sine', 520 * pitch, t, 0.5, 0.16, 300 * pitch);
         tone(g, o, 'triangle', 260 * pitch, t, 0.2, 0.1, 200 * pitch);

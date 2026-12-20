@@ -1,7 +1,7 @@
-// Fixed 40-word catalog: 5 categories x 8 words. IDs never change once shipped
+// Append-only catalog. The first 40 positions and IDs never change once shipped
 // (records and the parent view refer to them).
 
-export type Category = 'animal' | 'vehicle' | 'food' | 'color' | 'feeling';
+export type Category = 'animal' | 'vehicle' | 'food' | 'color' | 'feeling' | 'work' | 'produce' | 'life';
 
 export type Word = {
   id: string;
@@ -14,14 +14,17 @@ export type Word = {
   pic: string;
 };
 
-export const CATEGORIES: readonly Category[] = ['animal', 'vehicle', 'food', 'color', 'feeling'];
+export const CATEGORIES: readonly Category[] = ['animal', 'vehicle', 'food', 'color', 'feeling', 'work', 'produce', 'life'];
 
 export const CATEGORY_LABEL: Record<Category, string> = {
   animal: 'どうぶつ',
   vehicle: 'のりもの',
   food: 'たべもの',
   color: 'いろ',
-  feeling: 'きもち',
+  feeling: 'きもち・ようす',
+  work: 'はたらくくるま',
+  produce: 'くだもの・やさい',
+  life: 'からだ・せいかつ',
 };
 
 export const WORDS: readonly Word[] = [
@@ -69,8 +72,49 @@ export const WORDS: readonly Word[] = [
   { id: 'w_yummy', cat: 'feeling', name: 'おいしい', sound: 'もぐ もぐ', pic: '😋' },
   { id: 'w_hurt', cat: 'feeling', name: 'いたい', sound: 'いたいの とんでけ', pic: '🤕' },
   { id: 'w_shy', cat: 'feeling', name: 'もじもじ', sound: 'てれ てれ', pic: '☺️' },
+  { id: 'w_dino', cat: 'animal', name: 'きょうりゅう', sound: 'がおー', pic: '🦕' },
+  { id: 'w_whale', cat: 'animal', name: 'くじら', sound: 'ぷしゅー', pic: '🐋' },
+  { id: 'w_truck', cat: 'vehicle', name: 'とらっく', sound: 'ぶろろん', pic: '🚚' },
+  { id: 'w_steam', cat: 'vehicle', name: 'きしゃ', sound: 'ぽっぽー', pic: '🚂' },
+  { id: 'w_cheese', cat: 'food', name: 'ちーず', sound: 'とろーり', pic: '🧀' },
+  { id: 'w_chocolate', cat: 'food', name: 'ちょこれーと', sound: 'とろーり', pic: '🍫' },
+  { id: 'w_purple', cat: 'color', name: 'むらさき', sound: 'ぶどうのいろ', pic: '#a978d6' },
+  { id: 'w_brown', cat: 'color', name: 'ちゃいろ', sound: 'ぱんのいろ', pic: '#a46340' },
+  { id: 'w_large', cat: 'feeling', name: 'おおきい', sound: 'おおきくのびて', pic: '🐘' },
+  { id: 'w_small', cat: 'feeling', name: 'ちいさい', sound: 'ちいさくまるく', pic: '🐭' },
+  { id: 'w_excavator', cat: 'work', name: 'しょべるかー', sound: 'ほりほり', pic: '🚜' },
+  { id: 'w_police', cat: 'work', name: 'ぱとかー', sound: 'うーうー', pic: '🚓' },
+  { id: 'w_ambulance', cat: 'work', name: 'きゅうきゅうしゃ', sound: 'ぴーぽー', pic: '🚑' },
+  { id: 'w_bullet', cat: 'work', name: 'しんかんせん', sound: 'びゅーん', pic: '🚄' },
+  { id: 'w_dump', cat: 'work', name: 'だんぷかー', sound: 'ざざー', pic: '🚚' },
+  { id: 'w_mixer', cat: 'work', name: 'みきさーしゃ', sound: 'ぐるぐる', pic: '🚛' },
+  { id: 'w_crane', cat: 'work', name: 'くれーんしゃ', sound: 'すーっ', pic: '🏗️' },
+  { id: 'w_tractor', cat: 'work', name: 'とらくたー', sound: 'がたがた', pic: '🚜' },
+  { id: 'w_garbage', cat: 'work', name: 'ごみしゅうしゅうしゃ', sound: 'ぎゅっ', pic: '🚛' },
+  { id: 'w_forklift', cat: 'work', name: 'ふぉーくりふと', sound: 'すいーっ', pic: '🚜' },
+  { id: 'w_melon', cat: 'produce', name: 'めろん', sound: 'あまーい', pic: '🍈' },
+  { id: 'w_peach', cat: 'produce', name: 'もも', sound: 'いいにおい', pic: '🍑' },
+  { id: 'w_pear', cat: 'produce', name: 'なし', sound: 'しゃくしゃく', pic: '🍐' },
+  { id: 'w_orangefruit', cat: 'produce', name: 'みかん', sound: 'あまずっぱい', pic: '🍊' },
+  { id: 'w_watermelon', cat: 'produce', name: 'すいか', sound: 'しゃりしゃり', pic: '🍉' },
+  { id: 'w_carrot', cat: 'produce', name: 'にんじん', sound: 'ぽりぽり', pic: '🥕' },
+  { id: 'w_tomato', cat: 'produce', name: 'とまと', sound: 'つやつや', pic: '🍅' },
+  { id: 'w_corn', cat: 'produce', name: 'とうもろこし', sound: 'つぶつぶ', pic: '🌽' },
+  { id: 'w_cucumber', cat: 'produce', name: 'きゅうり', sound: 'ぱりぱり', pic: '🥒' },
+  { id: 'w_acorn', cat: 'produce', name: 'どんぐり', sound: 'ころころ', pic: '🌰' },
+  { id: 'w_hand', cat: 'life', name: 'て', sound: 'ぱちぱち', pic: '✋' },
+  { id: 'w_foot', cat: 'life', name: 'あし', sound: 'とことこ', pic: '🦶' },
+  { id: 'w_eye', cat: 'life', name: 'め', sound: 'ぱちぱち', pic: '👀' },
+  { id: 'w_nose', cat: 'life', name: 'はな', sound: 'くんくん', pic: '👃' },
+  { id: 'w_ear', cat: 'life', name: 'みみ', sound: 'おとがきこえる', pic: '👂' },
+  { id: 'w_eat', cat: 'life', name: 'たべる', sound: 'もぐもぐ', pic: '🥄' },
+  { id: 'w_run', cat: 'life', name: 'はしる', sound: 'たったった', pic: '🏃' },
+  { id: 'w_wash', cat: 'life', name: 'あらう', sound: 'ごしごし', pic: '🫧' },
+  { id: 'w_wipe', cat: 'life', name: 'ふく', sound: 'きゅっきゅ', pic: '🧽' },
+  { id: 'w_tidy', cat: 'life', name: 'かたづける', sound: 'ぽんぽん', pic: '🧺' },
 ];
 
+export const LEGACY_WORDS = WORDS.slice(0, 40);
 const byId = new Map(WORDS.map((w) => [w.id, w]));
 export const wordById = (id: string): Word | undefined => byId.get(id);
 export const wordsIn = (cat: Category): Word[] => WORDS.filter((w) => w.cat === cat);
@@ -81,5 +125,8 @@ export const HOME_IDEA: Record<Category, (w: Word) => string> = {
   vehicle: (w) => `窓の外やおもちゃで「${w.name}、どれかな？」。見つけたら「${w.sound}」と一緒に言ってみましょう。`,
   food: (w) => `おやつのとき本物の${w.name}を指さして「これ、なあに？」。食べながら「${w.sound}」。`,
   color: (w) => `おうちで${w.name}いろのものを一緒にさがしてみましょう（服・おもちゃ・食べもの）。`,
+  work: w => `おさんぽで「${w.name}」をさがしてみましょう。`,
+  produce: w => `お店や食卓で「${w.name}」を見つけてみましょう。`,
+  life: w => `おうちで「${w.name}」を指さしたり、まねしたりして遊びましょう。`,
   feeling: (w) => `絵本の表情を見て「${w.name}かな？」。大人が表情をまねして見せるだけで十分です。`,
 };

@@ -13,6 +13,7 @@ type Props = {
   style?: CSSProperties;
   disabled?: boolean;
   squish?: boolean;
+  quiet?: boolean;
   [data: `data-${string}`]: string | number | boolean | undefined;
 };
 
@@ -23,7 +24,7 @@ export function supportsSwitchHaptics() {
     && (/iPhone|iPad|iPod/.test(navigator.userAgent) || navigator.platform === 'MacIntel');
 }
 
-export function Tap({ children, onTap, label, className = '', style, disabled, squish = true, ...data }: Props) {
+export function Tap({ children, onTap, label, className = '', style, disabled, squish = true, quiet = false, ...data }: Props) {
   const [native] = useState(supportsSwitchHaptics);
   const [down, setDown] = useState(false);
   const ref = useRef<HTMLElement | null>(null);
@@ -32,7 +33,7 @@ export function Tap({ children, onTap, label, className = '', style, disabled, s
       if (disabled || !e.isPrimary) return;
       sound.unlock();
       if (squish) setDown(true);
-      sound.effect('puni');
+      if (!quiet) sound.effect('puni');
     },
     onPointerUp: () => setDown(false),
     onPointerCancel: () => setDown(false),
@@ -41,7 +42,7 @@ export function Tap({ children, onTap, label, className = '', style, disabled, s
   const cls = `tap ${className}${down ? ' is-down' : ''}`;
   const fire = () => {
     if (disabled) return;
-    sound.buzz();
+    if (!quiet) sound.buzz();
     onTap();
   };
   if (native) {

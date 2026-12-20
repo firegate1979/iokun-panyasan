@@ -11,6 +11,8 @@ export function fakeCloud(origin = 'https://family.test') {
   const pushes: Pushed[] = [];
   let devices = 0;
   let mode: 'v2'|'missing'|'offline' = 'v2';
+  let ioSchema = 1;
+  let rejectSchema2 = false;
   let beforePush: ((slot: string) => void|Promise<void>)|undefined;
   const slot = (s: string) => {
     if (!slots.has(s)) slots.set(s, {resetEpoch: 0, revision: 0, doc: null, manifest: {}, applied: {}, updatedAt: null});
@@ -39,12 +41,14 @@ export function fakeCloud(origin = 'https://family.test') {
     if (path === '/sync/v2/save/pull') {
       const s = slot(body.slot);
       const same = s.resetEpoch === body.have.resetEpoch && s.revision === body.have.revision;
-      return json({resetEpoch: s.resetEpoch, revision: s.revision, schemaV: 1, updatedAt: s.updatedAt, serverNow: Date.now(),
+      return json({resetEpoch: s.resetEpoch, revision: s.revision, schemaV: s.doc?.v === 2 ? 2 : 1, capabilities: { ioSchema }, updatedAt: s.updatedAt, serverNow: Date.now(),
         applied: s.applied[body.deviceId] ?? 0, doc: same ? null : s.doc && structuredClone(s.doc)});
     }
     if (path === '/sync/v2/save/push') {
       await beforePush?.(body.slot);
       const s = slot(body.slot);
+      if (body.schemaV === 2 && (ioSchema < 2 || rejectSchema2)) return json({ code: 'E_SCHEMA' }, 409);
+      if (s.doc?.v === 2 && body.schemaV < 2) return json({ code: 'E_SCHEMA' }, 409);
       if (s.resetEpoch !== body.base.resetEpoch || s.revision !== body.base.revision) return json({code: 'E_CONFLICT'}, 409);
       if (body.resetEpoch < s.resetEpoch) return json({code: 'E_EPOCH'}, 409);
       if (body.resetEpoch === s.resetEpoch && Object.entries(s.manifest).some(([k, n]) => (body.manifest[k] ?? 0) < n))
@@ -61,6 +65,7 @@ export function fakeCloud(origin = 'https://family.test') {
     fetch: (input: RequestInfo|URL, init?: RequestInit) => handle(String(input), init ?? {}),
     approveAll() { for (const [, l] of logins) if (l.state === 'pending') { devices++; l.state = 'approved'; l.deviceId = ('D' + devices + 'y'.repeat(24)).slice(0, 24); } },
     setMode(m: typeof mode) { mode = m; },
+    supportIoSchema(version: number, reject = false) { ioSchema = version; rejectSchema2 = reject; },
     onPush(fn: typeof beforePush) { beforePush = fn; },
     /** Simulate a lost ACK: the next push is stored but the response is dropped. */
     dropNextAck() {

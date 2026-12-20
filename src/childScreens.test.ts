@@ -8,7 +8,7 @@ import { allCastNames } from './characters';
 
 const KANJI = /[\u4E00-\u9FFF]/;
 const KATAKANA = /[\u30A1-\u30FA\u30FD-\u30FF]/;
-const childFiles = ['App.tsx', 'screens/WordGame.tsx', 'screens/FeedGame.tsx', 'screens/PeekGame.tsx', 'screens/Gacha.tsx', 'ui/Tap.tsx', 'ui/Friend.tsx', 'ui/art.tsx'];
+const childFiles = ['App.tsx', 'screens/WordGame.tsx', 'screens/FeedGame.tsx', 'screens/PeekGame.tsx', 'screens/Gacha.tsx', 'screens/Journey.tsx', 'ui/Tap.tsx', 'ui/Friend.tsx', 'ui/art.tsx'];
 
 describe('child screens', () => {
   it('labels on child screens are hiragana or symbols only', () => {

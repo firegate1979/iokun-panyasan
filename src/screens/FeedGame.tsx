@@ -6,13 +6,15 @@ import { calleeOf, cues } from '../audio/lines';
 import { sound } from '../audio/sound';
 import { give, makeFeedRound, startFeed, type FeedPlay } from '../logic/feed';
 import { guard } from '../input/guard';
+import type { Bread } from '../logic/journey';
+import { BreadArt } from './Journey';
 import { Bun, Plate } from '../ui/art';
 import { Friend, type FriendKey } from '../ui/Friend';
 import { anim, burst, speak } from '../ui/fx';
 import type { RoundResult } from './WordGame';
 
-export function FeedGame({ level, eater, first, assist, onRound }: {
-  level: number; eater: FriendKey; first: boolean; assist: boolean; onRound: (r: RoundResult) => void;
+export function FeedGame({ level, bread, eater, first, assist, onRound }: {
+  level: number; bread?: Bread; eater: FriendKey; first: boolean; assist: boolean; onRound: (r: RoundResult) => void;
 }) {
   const [round] = useState(() => makeFeedRound(level));
   const play = useRef<FeedPlay>(startFeed(round));
@@ -146,7 +148,7 @@ export function FeedGame({ level, eater, first, assist, onRound }: {
             <button key={i} type="button" className={`bun${gone.includes(i) ? ' gone' : ''}${eaten >= round.need && !gone.includes(i) ? ' rest' : ''}`}
               aria-label="ぱん" data-bun={i} {...drag(i)}
               onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); send(i, e.currentTarget); } }}>
-              <Bun glaze={['#f0bd76', '#f3c886', '#eab56a'][i % 3]} />
+              {bread && i === 0 ? <BreadArt bread={bread} /> : <Bun glaze={['#f0bd76', '#f3c886', '#eab56a'][i % 3]} />}
             </button>
           ))}
         </div>

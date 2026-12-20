@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { join } from 'node:path';
-import { boot, debug, expectBigAndVisible, hold, openParent, roundsLeft, screen, seed, spoken, tapActor, tapUntil } from './helpers';
+import { boot, debug, deliverCapsule, returnFromForest, expectBigAndVisible, hold, openParent, roundsLeft, screen, seed, spoken, tapActor, tapUntil } from './helpers';
 
 const app = (page: Page) => page.locator('.app');
 const save = (page: Page) => page.evaluate(() => window.__iokun.save());
@@ -63,6 +63,7 @@ test('three reward loops, reloads around a reward and repeatable daytime naps', 
     for (let r = 4; r >= 1; r--) {
       await tapUntil(page, target, async () => (await screen(page)) !== kind || (await roundsLeft(page)) < r);
     }
+    await deliverCapsule(page);
     await expect(page.getByTestId('gacha')).toBeVisible();
     if (i === 1) {
       await page.reload();
@@ -74,6 +75,7 @@ test('three reward loops, reloads around a reward and repeatable daytime naps', 
       expect((await save(page)).opened).toBe(0);
     }
     await claimCapsule(page);
+    await returnFromForest(page);
     if (i === 2) await page.reload();
     await expect(page.getByTestId('go-word')).toBeEnabled();
     expect((await save(page)).opened).toBe(i);
@@ -148,11 +150,11 @@ test('JST timer, parent controls, sunset, final reward, shutter, tuck and wake',
   await expect(app(page)).toHaveAttribute('data-closing', 'last');
   await checkChildScreen(page);
   await answerRound(page, 1);
-  await claimCapsule(page);
+  expect((await save(page)).basket).toHaveLength(1);
   await expect(page.getByTestId('shutter')).toBeVisible();
   await expectBigAndVisible(page, '[data-testid=shutter]');
   await expect(page.locator('.dock')).toHaveCount(0);
-  expect((await save(page)).opened).toBe(1);
+  expect((await save(page)).opened).toBe(0);
   await page.getByTestId('shutter').click();
   expect(await app(page).evaluate(el => el.scrollTop)).toBe(0);
   expect((await save(page)).today.asleep).toBe(true);

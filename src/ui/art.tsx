@@ -216,6 +216,13 @@ export function DecoArt({ id }: { id: DecoId }) {
       return (<svg viewBox="0 0 100 100" aria-hidden="true"><path d="M50 74 C18 74 16 30 36 30 C50 30 58 56 70 66 M50 74 C82 74 84 30 64 30 C50 30 42 56 30 66" stroke="#b8702c" strokeWidth="11" fill="none" strokeLinecap="round" /></svg>);
     case 'cupcake':
       return (<svg viewBox="0 0 100 100" aria-hidden="true"><path d="M24 54 L76 54 L68 88 L32 88 Z" fill="#8fd6c4" /><ellipse cx="50" cy="48" rx="30" ry="18" fill="#fff1f5" /><circle cx="50" cy="30" r="7" fill="#ff5a6a" /></svg>);
+    default: {
+      const icons: Partial<Record<DecoId, string>> = { fountain:'⛲', windmill:'🎐', slide:'🛝', picnic:'🧺',
+        lighthouse:'🏮', sandcastle:'🏰', 'round-pan':'🥯', 'triangle-pan':'🥐', 'square-pan':'🍞',
+        strawberry:'🍓', chocolate:'🍫', cheese:'🧀', melon:'🍈', 'train-flag':'🚩', 'truck-flag':'🏁',
+        'gold-wheel':'🛞', 'flower-rack':'🌷' };
+      return <span aria-hidden="true" className="emoji">{icons[id]}</span>;
+    }
   }
 }
 

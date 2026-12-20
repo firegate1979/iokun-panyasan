@@ -2,7 +2,7 @@
 // of every child screen in every viewport.
 import { expect, test } from '@playwright/test';
 import { join } from 'node:path';
-import { boot, debug, hold, jpegWithExif, openParent, roundsLeft, screen, seed, spoken, tapActor, tapUntil } from './helpers';
+import { boot, debug, deliverCapsule, hold, jpegWithExif, openParent, roundsLeft, screen, seed, spoken, tapActor, tapUntil } from './helpers';
 
 const SHOT_DIR = process.env.SHOT_DIR;
 const review = (name: string) => join('test-results', 'review', name);
@@ -56,6 +56,7 @@ test('capsule and おやすみ ねんね', async ({ page }, info) => {
       || (await page.locator('.wish i.on').count()) >= 1);
     await expect.poll(async () => (await roundsLeft(page)) < r || (await screen(page)) !== 'feed', { timeout: 20000 }).toBe(true);
   }
+  await deliverCapsule(page);
   await tapUntil(page, '[data-testid=gacha-handle]', async () => page.getByTestId('gacha-capsule').isVisible());
   await page.waitForTimeout(1200);
   await page.screenshot({ path: review(`gacha-${info.project.name}.png`) });
@@ -83,7 +84,7 @@ test('capsule and おやすみ ねんね', async ({ page }, info) => {
 
 test('parent: photo slot, 3D photo stand and today record', async ({ page }, info) => {
   const errors = await boot(page, seed((s) => ({ ...s, opened: 3, settings: { ...s.settings, timeLimit: 0 },
-    today: { ...s.today, sessions: 2, plays: { word: 1, feed: 1, peek: 0 }, words: ['w_apple', 'w_dog', 'w_train', 'w_red'], counts: [1, 2, 2] } })));
+    today: { ...s.today, sessions: 2, plays: { ...s.today.plays, word: 1, feed: 1, peek: 0 }, words: ['w_apple', 'w_dog', 'w_train', 'w_red'], counts: [1, 2, 2] } })));
   await openParent(page);
   await page.getByTestId('photo-input').setInputFiles({ name: 'toy.jpg', mimeType: 'image/jpeg', buffer: await jpegWithExif(page) });
   await expect(page.locator('.slot.filled')).toHaveCount(1, { timeout: 15000 });

@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import {
-  boot, debug, expectBigAndVisible, hold, jpegWithExif, openParent, roundsLeft, screen, seed, spoken, tapActor, tapUntil,
+  boot, debug, deliverCapsule, expectBigAndVisible, hold, jpegWithExif, openParent, roundsLeft, screen, seed, spoken, tapActor, tapUntil,
 } from './helpers';
 
 const unlimited = () => seed((s) => ({ ...s, settings: { ...s.settings, timeLimit: 0 } }));
@@ -63,6 +63,7 @@ test('ことば session → capsule → new 3D friend → bedtime ritual → loc
   for (let r = 4; r >= 1; r--) {
     await tapUntil(page, '.card[data-target]', async () => (await roundsLeft(page)) < r || (await screen(page)) !== 'word');
   }
+  await deliverCapsule(page);
   await expect(page.getByTestId('gacha')).toBeVisible();
   await expectBigAndVisible(page, '[data-testid=gacha-handle]');
   await expect(page.getByTestId('gacha-window').locator('svg')).toBeVisible();
@@ -131,6 +132,7 @@ test('パンを どうぞ is errorless and stops by itself', async ({ page }) =>
   // the friend answers in its own voice, おねえさん counts
   expect((await spoken(page)).some((s) => s.endsWith('.full'))).toBe(true);
   expect((await spoken(page)).some((s) => s.startsWith('feed.count'))).toBe(true);
+  await deliverCapsule(page);
   await expect(page.getByTestId('gacha')).toBeVisible();
   await tapUntil(page, '[data-testid=gacha-handle]', async () => page.getByTestId('gacha-capsule').isVisible());
   await tapUntil(page, '[data-testid=gacha-capsule]', async () => (await screen(page)) === 'plaza');
@@ -153,6 +155,7 @@ test('いない いない ばあ: butterflies instead of "wrong", always found',
   }
   expect((await spoken(page)).some((s) => s.endsWith('.baa'))).toBe(true);
   expect((await spoken(page)).some((s) => s.startsWith('peek.found') || s === 'io.found')).toBe(true);
+  await deliverCapsule(page);
   await expect(page.getByTestId('gacha')).toBeVisible();
   expect(errors).toEqual([]);
 });

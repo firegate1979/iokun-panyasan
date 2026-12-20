@@ -1,5 +1,6 @@
 // 保護者ゲートの奥: 見守り記録・なかま写真スロット・設定。大人向け画面（漢字可）。
-import { useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { offlinePackStatus, queueVoicePacks } from '../audio/packs';
 import { ENGINE_CREDITS, voiceCredits } from '../audio/cast';
 import { CATEGORY_LABEL, HOME_IDEA, wordById, WORDS } from '../logic/catalog';
 import { COUNT_WORDS } from '../logic/feed';
@@ -10,7 +11,7 @@ import { SLOT_COUNT } from '../photo/photoStore';
 
 export type PhotoSlot = { slot: number; url: string };
 
-const KIND_LABEL = { word: 'ことばタッチ', feed: 'パンをどうぞ', peek: 'いないいないばあ' } as const;
+const KIND_LABEL = { word: 'ことばタッチ', feed: 'パンをどうぞ', peek: 'いないいないばあ', match: 'ぴったんこ', wash: 'ごしごし', bake: 'パンづくり', ride: 'のりもの配達' } as const;
 
 function Choice<T extends string | number>({ value, options, onChange, name }: {
   value: T; options: readonly (readonly [T, string])[]; onChange: (v: T) => void; name: string;
@@ -26,6 +27,7 @@ function Choice<T extends string | number>({ value, options, onChange, name }: {
 }
 
 export function homeIdea(save: Save): string {
+  if (save.today.rounds?.wash) return '手を洗うときに「ごしごし、あわあわ、じゃー」と、手の動きに合わせて声をかけてみましょう。';
   const last = save.today.words.length ? wordById(save.today.words[save.today.words.length - 1]) : undefined;
   if (last) return HOME_IDEA[last.cat](last);
   if (save.today.plays.feed) return 'おやつを「ひとつ どうぞ」「ふたつ どうぞ」と一つずつ手渡しして、「いち、に」と一緒に数えてみましょう。';
@@ -42,6 +44,15 @@ export function Parent({ save, photos, onSettings, onWake, onExtra, onSleep, mig
   const t = save.today;
   const file = useRef<HTMLInputElement>(null);
   const [confirmClear, setConfirmClear] = useState(false);
+  const [packs, setPacks] = useState<{ready: number; total: number}>();
+  useEffect(() => {
+    if (!('caches' in window) || !('serviceWorker' in navigator)) return;
+    let active = true;
+    const read = () => void offlinePackStatus().then(status => { if (active) setPacks(status); }).catch(() => {});
+    read();
+    const timer = setInterval(read, 2000);
+    return () => { active = false; clearInterval(timer); };
+  }, []);
   const words = t.words.map((id) => wordById(id)).filter(Boolean);
   const counts = useMemo(() => [...new Set(t.counts)].sort(), [t.counts]);
   const label = s.nickname.trim() || 'いお';
@@ -61,7 +72,7 @@ export function Parent({ save, photos, onSettings, onWake, onExtra, onSleep, mig
         <h2>あそぶ時間</h2>
         {migrated && <p className="chip" data-testid="timer-migration">カプセルの回数から、あそぶ時間の設定に変わりました。</p>}
         <Choice<TimeLimit> name="time" value={s.timeLimit} options={[[10, '10ぷん'], [20, '20ぷん'], [30, '30ぷん'], [0, 'きめない']]} onChange={(v) => onSettings({ timeLimit: v })} />
-        <p className="mut sm">{t.asleep ? 'おやすみ中' : s.timeLimit ? `あと 約${minutesLeft}分` : '時間の上限なし'}。この端末で、子ども画面を表示している時間を数えます。</p>
+        <p className="mut sm">{t.asleep ? 'おやすみ中' : s.timeLimit ? `あと 約${minutesLeft}分` : '時間の上限なし'}。子ども画面を表示している時間を数えます。</p>
         <div className="p-actions">
           <button type="button" className="p-main" onClick={onExtra} disabled={s.timeLimit === 0} data-testid="extra-time">＋5ふん</button>
           <button type="button" className="p-sub" onClick={onSleep} disabled={t.asleep} data-testid="sleep-now">いますぐ おやすみ</button>
@@ -75,13 +86,13 @@ export function Parent({ save, photos, onSettings, onWake, onExtra, onSleep, mig
           {(Object.keys(KIND_LABEL) as (keyof typeof KIND_LABEL)[]).map((k) => (
             <div key={k} className="p-stat"><b>{t.plays[k]}</b><span>{KIND_LABEL[k]}</span></div>
           ))}
-          <div className="p-stat"><b>{t.prizes ?? t.sessions}</b><span>カプセル</span></div>
+          <div className="p-stat"><b>{t.prizes ?? 0}</b><span>カプセル</span></div>
         </div>
         <p className="p-row"><b>ふれたことば</b>{words.length ? words.map((w) => <span key={w!.id} className="chip">{w!.name}<small>{CATEGORY_LABEL[w!.cat]}</small></span>) : <span className="mut">まだありません</span>}</p>
         <p className="p-row"><b>かず</b>{counts.length ? counts.map((n) => <span key={n} className="chip">{COUNT_WORDS[n - 1]} どうぞ</span>) : <span className="mut">まだありません</span>}</p>
         <p className="p-row"><b>みつけた</b><span className="chip">{t.found} かい</span></p>
         <div className="p-idea"><b>おうちで試すこと</b><p data-testid="home-idea">{homeIdea(save)}</p></div>
-        <p className="mut sm">点数・正答率・ランキング・発達の判定は記録しません。記録はこの端末に保存し、保護者が家族クラウドにログインした場合だけ、進み具合（回数・ことばの種類）を家族専用サーバーへ送ります。写真は送りません。</p>
+        <p className="mut sm">点数・正答率・ランキング・発達の判定は記録しません。記録はこの端末に保存し、保護者が家族クラウドにログインした場合だけ、進み具合（回数・ことばの種類・訪れた場所・あそび時間の目安）を家族専用サーバーへ送ります。写真は送りません。</p>
         {save.history.length > 0 && (
           <details className="p-hist"><summary>これまで（{save.history.length}日）</summary>
             <ul>{[...save.history].reverse().map((d) => (
@@ -151,6 +162,12 @@ export function Parent({ save, photos, onSettings, onWake, onExtra, onSleep, mig
         <p className="sm mut">iPhone / iPad では「アクセスガイド」（設定 › アクセシビリティ）を併用すると、ホーム画面へ出てしまう事故を防げます。</p>
         <p className="sm mut">収録語彙 {WORDS.length} 語・キャラクターはすべてオリジナルです。</p>
       </section>
+
+      {packs && <section className="p-card" aria-label="オフラインの音声">
+        <h2>オフラインの音声</h2>
+        <p className="sm">追加音声パックの準備 {packs.ready} / {packs.total}</p>
+        <button type="button" className="p-main" disabled={packs.ready === packs.total} onClick={queueVoicePacks}>ぜんぶ保存</button>
+      </section>}
 
       <footer className="p-credits" aria-label="音声クレジット" data-testid="voice-credits">
         <h2>音声クレジット</h2>

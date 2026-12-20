@@ -47,8 +47,18 @@ function baseRig(kit: Kit, id: Rig['id'], name: string, scale: number): Rig {
   };
 }
 
-function finish(r: Rig) {
-  for (const g of [r.size, r.head, r.armL, r.armR, r.legL, r.legR, r.tail]) if (g) bake(g);
+function finish(r: Rig, kit: Kit) {
+  for (const g of [r.size, r.head, r.armL, r.armR, r.legL, r.legR, r.tail]) {
+    if (!g) continue;
+    kit.bakeToon(g);
+    bake(g);
+  }
+  if (r.eyes.children.length) {
+    const center = r.eyes.children.reduce((sum, mesh) => sum + mesh.position.y, 0) / r.eyes.children.length;
+    for (const mesh of r.eyes.children) mesh.position.y -= center;
+    r.eyes.position.y = center;
+    bake(r.eyes);
+  }
   return r;
 }
 
@@ -157,7 +167,7 @@ export function chibi(kit: Kit, key: ChibiId): Rig {
     kit.part(h, 's', w, [0.4, 0.36, 0.4], [0, 1.14, 0.04]);
   }
   addBlanket(kit, r, 0x9fc8ff);
-  return finish(r);
+  return finish(r, kit);
 }
 
 /** Mecha rig: same pivots, box body. Oven robot ごとごと. */
@@ -194,7 +204,7 @@ export function robot(kit: Kit): Rig {
   r.hitR = 1.45;
   r.hitY = 1.5;
   addBlanket(kit, r, 0xffd0a8, 1.3);
-  return finish(r);
+  return finish(r, kit);
 }
 
 /** Flying rig: crescent airship くるりごう. */
@@ -217,7 +227,7 @@ export function airship(kit: Kit): Rig {
   r.hitR = 1.7;
   r.hitY = 0.4;
   bake(cab);
-  return finish(r);
+  return finish(r, kit);
 }
 
 /** Family photo stand: hops along with the friends, always facing you. */
@@ -243,7 +253,7 @@ export function photoStand(kit: Kit, texture: THREE.Texture, url: string): Rig {
   r.hitR = 1.25;
   r.hitY = 1.3;
   addBlanket(kit, r, 0xffe08a, 1.1);
-  return finish(r);
+  return finish(r, kit);
 }
 
 function addBlanket(kit: Kit, r: Rig, color: number, w = 1) {
@@ -291,6 +301,26 @@ export function decoration(kit: Kit, id: DecoId): THREE.Group {
       kit.part(g, 's', kit.gloss(0xfff1f5), [0.45, 0.32, 0.45], [0, 0.48, 0]);
       kit.part(g, 's', kit.gloss(0xff5a6a), [0.1, 0.1, 0.1], [0, 0.82, 0]);
       break;
+    default: {
+      const prop = ['fountain', 'windmill', 'slide', 'picnic', 'lighthouse', 'sandcastle'].indexOf(id);
+      const topping = ['strawberry', 'chocolate', 'cheese', 'melon'].indexOf(id);
+      if (prop >= 0) {
+        const colors = [0x69cbe6, 0xf08770, 0x80b96e, 0xfb9ca7, 0xe05d50, 0xecca89];
+        const trim = kit.toon(colors[prop]);
+        const shape = ['y', 'p', 'rb', 'b', 'y', 'rb'] as const;
+        kit.part(g, shape[prop], trim, [1.0, [0.3, 1.1, .27, .09, 1.5, .6][prop], .82], [0,.48,0]);
+        kit.part(g, 's', light, [.22,.23,.22], [0,.83,0]);
+      } else if (id.endsWith('-pan') || topping >= 0) {
+        const shape = id === 'triangle-pan' ? 'p' : id === 'square-pan' ? 'rb' : 's';
+        kit.part(g, shape, topping >= 0 ? kit.gloss([0xf67482, 0x975a3e, 0xffd56a, 0x8ada8d][topping]) : crust,
+          [.65,.44,.63], [0,.44,0]);
+      } else if (id === 'gold-wheel') {
+        kit.part(g, 't', kit.gloss(0xeeb75a), [.56,.56,.5], [0,.61,0]);
+      } else {
+        kit.part(g, 'y', light, [.06,1.12,.06], [0,.56,0]);
+        kit.part(g, 'rb', kit.gloss(id === 'truck-flag' ? 0xf38854 : 0x81c5a8), [.65,.4,.08], [.3,.91,0]);
+      }
+    }
   }
   const shadow = kit.part(g, 'd', kit.basic(0x3b2a14, 0.18), [0.7, 0.7, 1], [0, 0.02, 0], [-Math.PI / 2, 0, 0]);
   shadow.userData.keep = true;
