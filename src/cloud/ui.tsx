@@ -11,7 +11,7 @@ const errors: Record<string, string> = {
   denied: 'ログインが拒否されました。', expired: 'ログインの受付時間（10分）が過ぎました。もう一度お試しください。',
   revoked: 'この端末の登録は解除されています。もう一度ログインしてください。',
   update: 'アプリを最新版に更新してください（ホーム画面から開き直すと更新されます）。',
-  E_REGRESS: 'クラウドの記録を守るため、この端末の古い記録は端末内に退避しました。',
+  E_REGRESS: 'クラウドの記録と この端末の記録を あわせなおしています（どちらの記録も消しません）。',
 };
 
 export function useCloudStatus(cloud: CloudSave) {

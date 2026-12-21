@@ -222,8 +222,10 @@ export function ioAdapter(hooks: {safe: () => boolean; applied: (save: Save) => 
     validate: (_s, d) => isDoc(d),
     manifest: d => ioManifest(d as unknown as IoDoc),
     cards(_s, d) {
-      const doc = d as unknown as IoDoc, today = dayKey(), y = new Date(Date.now() - 86_400_000);
-      return [ioCard(doc, dayKey(y)), ioCard(doc, today)].filter(Boolean) as never;
+      // today, yesterday and the day before (the Worker accepts ≤ 3 cards from
+      // that window): play synced a day or two late still reaches the report.
+      const doc = d as unknown as IoDoc, now = Date.now();
+      return [2, 1, 0].map(n => ioCard(doc, dayKey(new Date(now - n * 86_400_000)))).filter(Boolean) as never;
     },
     view: (_s, d) => ioView(d as unknown as IoDoc),
     safe: () => hooks.safe(),

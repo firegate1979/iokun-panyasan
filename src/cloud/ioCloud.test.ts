@@ -156,7 +156,8 @@ describe('いおくん family cloud', () => {
     expect(Object.keys(body.view.words)).toHaveLength(40);
     expect(Object.keys(body.view.kinds).sort()).toEqual(['feed', 'peek', 'word']);
     expect(body.view.days).toHaveLength(14);
-    expect(push.cards).toHaveLength(2);
+    expect(push.cards).toHaveLength(3);                       // today, yesterday, the day before (Worker: ≤ 3)
+    expect((push.cards as { day: string }[]).map(c => c.day)).toEqual([date(2), date(1), date(0)]);
     for (const card of push.cards) {
       expect(readIoCard(card)).toMatchObject({ words: 40, events: 3 });
       expect(readIoCard({ ...card as object, timer: 20 })).toBeNull();
