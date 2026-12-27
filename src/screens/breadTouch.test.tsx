@@ -57,9 +57,9 @@ function lift(el: Element, x: number, y: number, id = 1) {
 const bun = (i: number) => host.querySelector<HTMLElement>(`[data-bun="${i}"]`)!;
 const counts = () => said.flat().filter(s => /^feed\.count\d$/.test(s));
 
-/** Lay the three buns out like a phone (two on top, one below). */
-function layout() {
-  const spots = [[20, 400], [200, 400], [110, 580]];
+/** Lay the buns out like a phone (two on top, the rest below). */
+function layout(n = 3) {
+  const spots = [[20, 400], [200, 400], [20, 580], [200, 580], [110, 760]].slice(0, n);
   spots.forEach(([x, y], i) => {
     bun(i).getBoundingClientRect = () => ({ left: x, top: y, width: 168, height: 168, right: x + 168, bottom: y + 168, x, y, toJSON() {} }) as DOMRect;
   });
@@ -69,7 +69,8 @@ describe('パンを どうぞ: no busy time, no dead touch', () => {
   it('three quick touches while buns are still flying all go, and are counted in order', async () => {
     const onRound = vi.fn();
     render(createElement(FeedGame, { level: 3, eater: 'bear', first: true, assist: false, onRound }));
-    layout();
+    expect(host.querySelectorAll('.bun')).toHaveLength(4); // a spare bun: three has to be meant
+    layout(4);
     // the opening words are still playing: the very first touch works anyway
     for (let i = 0; i < 3; i++) {
       touch(bun(i), 100 + i * 90, 480);
@@ -79,12 +80,43 @@ describe('パンを どうぞ: no busy time, no dead touch', () => {
     await act(() => vi.advanceTimersByTimeAsync(9000));
     expect(counts()).toEqual(['feed.count1', 'feed.count2', 'feed.count3']);
     expect(host.querySelectorAll('.wish i.on')).toHaveLength(3);
-    expect(onRound).toHaveBeenCalledWith({ count: 3 });
+    expect(bun(3).classList.contains('gone')).toBe(false);
+    expect(onRound).toHaveBeenCalledWith({ count: 3, firstTry: true });
+  });
+
+  it('stopping at the asked number is first try; tapping on after the friend is full is not (still a happy ending)', async () => {
+    const onRound = vi.fn();
+    render(createElement(FeedGame, { level: 2, eater: 'bear', first: false, assist: false, onRound }));
+    expect(host.querySelectorAll('.bun')).toHaveLength(3);
+    layout(3);
+    touch(bun(0), 100, 480, 1); lift(bun(0), 100, 480, 1);
+    await act(() => vi.advanceTimersByTimeAsync(700));
+    touch(bun(1), 280, 480, 2); lift(bun(1), 280, 480, 2);
+    await act(() => vi.advanceTimersByTimeAsync(150));
+    // A deliberate tap on a spare bun counts even before the last wanted bun lands.
+    touch(bun(2), 100, 660, 3); lift(bun(2), 100, 660, 3);
+    expect(bun(2).classList.contains('gone')).toBe(false);
+    expect(bun(2).classList.contains('wobble')).toBe(true);
+    await act(() => vi.advanceTimersByTimeAsync(9000));
+    expect(said.flat()).not.toContain('feed.count3');
+    expect(onRound).toHaveBeenCalledWith({ count: 2, firstTry: false });
+  });
+
+  it('a finger bouncing right after the last wanted bun is not an extra tap', async () => {
+    const onRound = vi.fn();
+    render(createElement(FeedGame, { level: 1, eater: 'rabbit', first: false, assist: false, onRound }));
+    expect(host.querySelectorAll('.bun')).toHaveLength(2);
+    layout(2);
+    touch(bun(0), 100, 480, 1); lift(bun(0), 100, 480, 1);
+    await act(() => vi.advanceTimersByTimeAsync(120));
+    touch(bun(1), 280, 480, 2); lift(bun(1), 280, 480, 2);
+    await act(() => vi.advanceTimersByTimeAsync(9000));
+    expect(onRound).toHaveBeenCalledWith({ count: 1, firstTry: true });
   });
 
   it('a slap on the plate rim or between buns sends the nearest bun still there', async () => {
     render(createElement(FeedGame, { level: 3, eater: 'bear', first: false, assist: false, onRound: vi.fn() }));
-    layout();
+    layout(4);
     const plate = host.querySelector<HTMLElement>('[data-testid=plate]')!;
     touch(plate, 40, 740); // bottom-left rim, far from any bun's middle
     expect(bun(2).classList.contains('gone')).toBe(true);
@@ -94,7 +126,7 @@ describe('パンを どうぞ: no busy time, no dead touch', () => {
     expect(bun(1).classList.contains('gone')).toBe(true);
     lift(plate, 200, 450, 2);
     await act(() => vi.advanceTimersByTimeAsync(150));
-    touch(plate, 300, 700, 3); // nowhere near the last bun: it still goes
+    touch(plate, 60, 300, 3); // above the plate, nowhere near a bun's middle: the nearest one still goes
     expect(bun(0).classList.contains('gone')).toBe(true);
     await act(() => vi.advanceTimersByTimeAsync(9000));
     expect(counts()).toEqual(['feed.count1', 'feed.count2', 'feed.count3']);
@@ -124,18 +156,45 @@ describe('パンを どうぞ: no busy time, no dead touch', () => {
     expect(onRound).not.toHaveBeenCalled();
   });
 
-  it('わけっこ: the shared bread itself serves the friends in turn', async () => {
+  it('わけっこ: two each, handed to each friend; serving from the bread itself still ends happily (helped)', async () => {
     const onRound = vi.fn();
     render(createElement(FeedGame, { level: 4, eater: 'bear', first: false, assist: false, onRound }));
-    const tray = host.querySelector<HTMLElement>('[data-testid=share-bread]')!;
-    touch(tray, 300, 500, 1);
-    lift(tray, 300, 500, 1);
-    expect(host.querySelectorAll('[data-served=true]')).toHaveLength(1);
-    touch(tray, 300, 500, 2);
-    lift(tray, 300, 500, 2);
+    expect(host.querySelector('[data-testid=sharing]')!.getAttribute('data-per')).toBe('2');
+    const seat = (i: number) => host.querySelector<HTMLElement>(`[data-testid=share-seat-${i}]`)!;
+    let id = 1;
+    for (const i of [0, 1, 1, 0]) { touch(seat(i), 300, 300, id); lift(seat(i), 300, 300, id++); }
     expect(host.querySelectorAll('[data-served=true]')).toHaveLength(2);
     await act(() => vi.advanceTimersByTimeAsync(3000));
-    expect(onRound).toHaveBeenCalled();
+    expect(onRound).toHaveBeenCalledWith({ count: 4, firstTry: true });
+
+    act(() => root.unmount());
+    root = createRoot(host);
+    const helped = vi.fn();
+    render(createElement(FeedGame, { level: 4, round: 1, eater: 'bear', first: false, assist: false, onRound: helped }));
+    const tray = host.querySelector<HTMLElement>('[data-testid=share-bread]')!;
+    touch(tray, 300, 500, 20); lift(tray, 300, 500, 20);
+    expect(host.querySelectorAll('[data-served=true]')).toHaveLength(1);
+    touch(tray, 300, 500, 21); lift(tray, 300, 500, 21);
+    expect(host.querySelectorAll('[data-served=true]')).toHaveLength(2);
+    await act(() => vi.advanceTimersByTimeAsync(3000));
+    expect(helped).toHaveBeenCalledWith({ count: 2, firstTry: false });
+  });
+
+  it('お皿えらび (L3): another plate is counted and asked again; the plate with just that many is eaten', async () => {
+    const onRound = vi.fn();
+    render(createElement(FeedGame, { level: 3, round: 1, eater: 'bear', first: false, assist: false, onRound }));
+    const trays = [...host.querySelectorAll<HTMLElement>('[data-tray]')];
+    expect(trays.map(t => Number(t.dataset.count)).sort()).toEqual([1, 2, 3]);
+    const need = Number(host.querySelector<HTMLElement>('[data-mode=trays]')!.dataset.need);
+    const wrong = trays.find(t => Number(t.dataset.count) !== need)!;
+    touch(wrong, 100, 500, 1); lift(wrong, 100, 500, 1);
+    await act(() => vi.advanceTimersByTimeAsync(3000));
+    expect(said.flat()).toContain(`feed.ask${need}`);
+    const right = trays.find(t => Number(t.dataset.count) === need)!;
+    touch(right, 300, 500, 2); lift(right, 300, 500, 2);
+    await act(() => vi.advanceTimersByTimeAsync(9000));
+    expect(host.querySelectorAll('.wish i.on')).toHaveLength(need);
+    expect(onRound).toHaveBeenCalledWith({ count: need, firstTry: false });
   });
 });
 

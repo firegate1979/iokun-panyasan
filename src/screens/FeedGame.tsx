@@ -1,12 +1,15 @@
-// 🥐 パンを どうぞ (1・2・3): touch a bun — it flies to the mouth the moment a finger
-// lands. Touch the plate anywhere and the nearest bun goes. Several quick touches
-// all fly; the counting follows in order. The friend stops by itself when full:
-// giving too many cannot happen.
+// 🥐 パンを どうぞ: touch a bun — it flies to the mouth the moment a finger lands.
+// Touch the plate anywhere and the nearest bun goes. Several quick touches all fly;
+// the counting follows in order. The friend stops by itself when full: giving too
+// many cannot happen, the spare buns just wiggle. v2.1: stopping at the asked
+// number, picking the plate with just that many, and sharing fairly is what counts
+// as a first-try success.
 import { useIdleAssist } from './useIdleAssist';
 import { useEffect, useRef, useState } from 'react';
 import { calleeOf, cues } from '../audio/lines';
 import { sound } from '../audio/sound';
-import { give, makeFeedRound, nearestBun, nextSeat, startFeed, startSharing, shareBread, type FeedPlay } from '../logic/feed';
+import { give, makeFeedRound, nearestBun, nextSeat, pickTray, shareBread, shareDone, shareFirstTry, startFeed, startSharing,
+  startTrays, type FeedPlay, type FeedRound, type TrayPlay } from '../logic/feed';
 import { guard, instantOk } from '../input/guard';
 import type { Bread } from '../logic/journey';
 import { BreadArt } from './Journey';
@@ -18,76 +21,179 @@ import type { RoundResult } from './WordGame';
 
 /** Contacts landing this close together are one hand. */
 const PALM_MS = 120;
+/** A second tap this soon after the last wanted bun is a bounce of the same finger. */
+const BOUNCE_MS = 400;
+const GLAZE = ['#f0bd76', '#f3c886', '#eab56a'];
 
 type FeedProps = {
-  level: number; bread?: Bread; eater: FriendKey; first: boolean; assist: boolean; onRound: (r: RoundResult) => void;
+  level: number; round?: number; bread?: Bread; eater: FriendKey; first: boolean; assist: boolean; onRound: (r: RoundResult) => void;
 };
 
 export function FeedGame(props: FeedProps) {
-  return props.level === 4 ? <ShareFeed {...props} /> : <CountFeed {...props} />;
+  const [round] = useState(() => makeFeedRound(props.level, props.round ?? 0));
+  return round.mode === 'share' ? <ShareFeed {...props} round={round} /> : round.mode === 'trays' ? <TrayFeed {...props} round={round} /> :
+    <CountFeed {...props} round={round} />;
 }
 
-function ShareFeed({ bread, eater, assist, onRound }: FeedProps) {
-  const [share, setShare] = useState(startSharing);
-  const state = useRef(startSharing);
+type ModeProps = Omit<FeedProps, 'round'> & { round: FeedRound };
+
+function Wish({ need, eaten }: { need: number; eaten: number }) {
+  return <div className="wish" aria-hidden="true" data-testid="wish">
+    {Array.from({ length: need }, (_, i) => <i key={i} className={i < eaten ? 'on' : ''} />)}
+  </div>;
+}
+
+function ShareFeed({ round, bread, eater, assist, first, onRound }: ModeProps) {
+  const per = round.per ?? 1;
+  const [share, setShare] = useState(() => startSharing(per));
+  const state = useRef(startSharing(per));
   const alive = useRef(true);
   const usedAssist = useRef(false);
   const tray = useRef<HTMLSpanElement>(null);
+  const root = useRef<HTMLDivElement>(null);
   const [friends] = useState<[FriendKey, FriendKey]>(() => [eater, eater === 'rabbit' ? 'bear' : 'rabbit']);
+  const [opening] = useState(() => per === 1 ? ['feed.share'] : [...(first ? ['intro.feed'] : []), `${calleeOf(friends[0])}.hungry`, 'feed.ask2']);
   useEffect(() => {
     alive.current = true;
-    void sound.say(['feed.share']);
+    void sound.say(opening);
     return () => { alive.current = false; };
-  }, []);
-  const serve = async (seat: number, assisted = false) => {
+  }, [opening]);
+  const serve = async (seat: number, how: 'seat' | 'bread' | 'assist' = 'seat') => {
     const previous = state.current;
-    const next = shareBread(previous, seat);
+    let next = shareBread(previous, seat);
+    if (how !== 'seat' && next !== previous) next = { ...next, helped: true };
     if (next === previous) return;
     state.current = next;
-    usedAssist.current ||= assisted;
+    usedAssist.current ||= how === 'assist';
     setShare(next);
-    if (next.served.length === previous.served.length) {
-      void sound.say(['feed.share']);
+    const el = root.current?.querySelector(`[data-testid="share-seat-${seat}"]`) ?? null;
+    if (next.extra > previous.extra) {
+      // this friend already has enough: a happy wiggle, then the other friend is shown
+      anim(el, 'wobble');
+      sound.effect('puni');
       return;
     }
-    if (next.served.length === 2) {
-      await speak(['feed.share-done'], 1000, 'chomp');
-      if (alive.current) onRound({ count: 2, firstTry: usedAssist.current ? undefined : !next.helped });
+    const who = calleeOf(friends[seat]);
+    if (shareDone(next)) {
+      burst(el);
+      await speak(per === 1 ? ['feed.share-done'] : [...cues.bite(who, next.given[seat], true), `${who}.full`, 'io.kind'], 1000, 'chomp');
+      if (alive.current) onRound({ count: per * 2, firstTry: usedAssist.current ? undefined : shareFirstTry(next) });
     } else {
-      void sound.say([assisted ? 'feed.share' : `${calleeOf(friends[seat])}.eat1`], 'chomp');
+      void sound.say(per === 1 ? [who === 'photo' ? 'feed.count1' : `${who}.eat1`] : cues.bite(who, next.given[seat], true), 'chomp');
     }
   };
-  // one action: touching the bread itself hands it to the friend still waiting
+  // touching the bread itself still hands a bun to the friend with fewer (a helped share)
   const serveNext = () => {
     const seat = nextSeat(state.current);
     if (seat === undefined) return;
     anim(tray.current, 'hop');
-    void serve(seat);
+    void serve(seat, 'bread');
   };
-  useIdleAssist(assist, () => void serve(state.current.served.includes(0) ? 1 : 0, true));
-  return <div className="game feed sharing" data-level={4} data-need={2} data-testid="sharing">
+  useIdleAssist(assist, () => { const seat = nextSeat(state.current); if (seat !== undefined) void serve(seat, 'assist'); });
+  const left = per * 2 - share.given[0] - share.given[1];
+  return <div className="game feed sharing" ref={root} data-level={4} data-need={per * 2} data-per={per} data-testid="sharing">
     <div className="share-friends">
       {friends.map((friend, seat) => {
-        const served = share.served.includes(seat);
-        return <Tap key={seat} instant className={`share-seat${share.helped && !served ? ' invite' : ''}`}
-          label={served ? 'ぱんを どうぞ したよ' : 'ひとつ どうぞ'} onTap={() => void serve(seat)}
-          data-testid={`share-seat-${seat}`} data-served={served}>
-          <Friend k={friend} size={132} className={served ? 'open' : 'bob'} />
-          <span className="share-plate"><Plate />{served && <Bun />}</span>
+        const full = share.given[seat] >= per;
+        return <Tap key={seat} instant className={`share-seat${share.helped && !full ? ' invite' : ''}`}
+          label={full ? 'ぱんを どうぞ したよ' : 'ぱんを どうぞ'} onTap={() => void serve(seat)}
+          data-testid={`share-seat-${seat}`} data-served={full} data-given={share.given[seat]}>
+          <Friend k={friend} size={132} className={full ? 'open' : 'bob'} />
+          <span className={`share-plate per-${per}`}>
+            <Plate />
+            <span className="share-slots" aria-hidden="true">
+              {Array.from({ length: per }, (_, i) => i < share.given[seat] ? <Bun key={i} /> : <i key={i} className="slot" />)}
+            </span>
+          </span>
         </Tap>;
       })}
     </div>
-    <Tap instant className="share-tray" label="ぱんを どうぞ" data-testid="share-bread" data-left={2 - share.served.length} onTap={serveNext}>
+    <Tap instant className="share-tray" label="ぱんを どうぞ" data-testid="share-bread" data-left={left} onTap={serveNext}>
       <Plate />
-      <span ref={tray}>{Array.from({ length: 2 - share.served.length }, (_, i) => <BreadArt key={i} bread={bread} />)}</span>
+      <span ref={tray} className={`left-${left}`}>{Array.from({ length: left }, (_, i) => <BreadArt key={i} bread={bread} />)}</span>
     </Tap>
   </div>;
 }
 
-function CountFeed({ level, bread, eater, first, assist, onRound }: {
-  level: number; bread?: Bread; eater: FriendKey; first: boolean; assist: boolean; onRound: (r: RoundResult) => void;
-}) {
-  const [round] = useState(() => makeFeedRound(level));
+/** L3: three plates with one, two and three buns; the friend wants two or three. */
+function TrayFeed({ round, eater, first, assist, onRound }: ModeProps) {
+  const [play, setPlayState] = useState<TrayPlay>(() => startTrays(round));
+  const playRef = useRef(play);
+  const setPlay = (p: TrayPlay) => { playRef.current = p; setPlayState(p); };
+  const [eaten, setEaten] = useState(0);
+  const [chosen, setChosen] = useState<number>();
+  const [open, setOpen] = useState(false);
+  const busy = useRef(false);
+  const usedAssist = useRef(false);
+  const alive = useRef(true);
+  const root = useRef<HTMLDivElement>(null);
+  const who = calleeOf(eater);
+  const ask = `feed.ask${round.need}`;
+
+  useEffect(() => {
+    alive.current = true;
+    void sound.say(cues.feedStart(who, round.need, first));
+    sound.prefetch([1, 2, 3].flatMap((n) => cues.bite(who, n, true).filter((x): x is string => typeof x === 'string')).concat(`${who}.full`, ask));
+    return () => { alive.current = false; };
+  }, [first, who, round.need, ask]);
+
+  const choose = async (index: number, assisted = false) => {
+    if (busy.current) return;
+    const [next, res] = pickTray(playRef.current, index);
+    if (res.kind === 'ignored') return;
+    setPlay(next);
+    const el = root.current?.querySelector(`[data-tray="${index}"]`) ?? null;
+    busy.current = true;
+    if (res.kind === 'other') {
+      // count what is on that plate, then ask again for the wanted number (never a "no")
+      anim(el, 'wobble');
+      await speak([...Array.from({ length: Math.min(3, res.count) }, (_, i) => `feed.count${i + 1}`), ask], 700, 'soft');
+      busy.current = false;
+      return;
+    }
+    usedAssist.current ||= assisted;
+    setChosen(index);
+    setOpen(true);
+    const face = root.current?.querySelector('.eater .friend') ?? null;
+    for (let n = 1; n <= round.need; n++) {
+      if (!alive.current) return;
+      setEaten(n);
+      anim(face, 'chomp');
+      await speak(cues.bite(who, n, true), 600, n === 1 ? 'whoosh' : 'chomp', 1900);
+    }
+    setOpen(false);
+    burst(face);
+    await speak(cues.fed(who, false), 2000, 'sparkle');
+    if (alive.current) onRound({ count: round.need, firstTry: !usedAssist.current && res.firstTry });
+  };
+
+  useIdleAssist(assist, () => void choose(playRef.current.trays.indexOf(round.need), true));
+
+  return (
+    <div className="game feed trays-game" ref={root} data-level={round.level} data-need={round.need} data-mode="trays">
+      <div className="eater">
+        <span className="mouth-target"><Friend k={eater} size={168} className={`bob${open ? ' open' : ''}`} /></span>
+        <Wish need={round.need} eaten={eaten} />
+      </div>
+      <div className="trays">
+        {play.trays.map((n, i) => {
+          const gone = chosen === i ? eaten : 0;
+          const hint = play.misses >= 2 && n === round.need && chosen === undefined;
+          return <Tap key={i} instant squish={false} className={`feed-tray${play.faded.includes(i) ? ' faded' : ''}${hint ? ' invite' : ''}`}
+            label="ぱんの おさら" onTap={() => void choose(i)} data-tray={i} data-count={n} data-testid={`tray-${i}`}
+            disabled={chosen !== undefined && chosen !== i}>
+            <span className="tray-plate" aria-hidden="true"><Plate /></span>
+            <span className={`tray-buns n-${n}`} aria-hidden="true">
+              {Array.from({ length: n }, (_, b) => <span key={b} className={b < gone ? 'gone' : ''}><Bun glaze={GLAZE[b % 3]} /></span>)}
+            </span>
+          </Tap>;
+        })}
+      </div>
+    </div>
+  );
+}
+
+function CountFeed({ round, bread, eater, first, assist, onRound }: ModeProps) {
   const play = useRef<FeedPlay>(startFeed(round));
   const [eaten, setEaten] = useState(0);
   const [gone, setGone] = useState<number[]>([]);
@@ -95,6 +201,11 @@ function CountFeed({ level, bread, eater, first, assist, onRound }: {
   // Each bun's own state guards it (a bun can fly once); nothing else ever locks input.
   const sent = useRef(new Set<number>());
   const flying = useRef(0);
+  // taps on a friend who already has enough: the round still ends happily, just not "first try"
+  const extra = useRef(0);
+  // a finger bouncing right after the last wanted bun is the same touch, not "one more"
+  const filledAt = useRef(-Infinity);
+  const usedAssist = useRef(false);
   const meal = useRef<Promise<void>>(Promise.resolve());
   const alive = useRef(true);
   const root = useRef<HTMLDivElement>(null);
@@ -112,17 +223,24 @@ function CountFeed({ level, bread, eater, first, assist, onRound }: {
 
   const bunEl = (i: number) => root.current?.querySelector<HTMLElement>(`[data-bun="${i}"]`) ?? null;
 
-  const send = (i: number) => {
+  const enough = (el: HTMLElement, deliberate: boolean) => {
+    // full: the bun just wobbles with a soft sound (never a buzzer)
+    if (deliberate || performance.now() - filledAt.current > BOUNCE_MS) extra.current++;
+    anim(el, 'wobble');
+    sound.effect('puni');
+  };
+
+  const send = (i: number, how: 'bun' | 'plate' | 'assist' = 'bun') => {
     const el = bunEl(i);
-    if (!el || sent.current.has(i) || play.current.done) return false;
-    if (play.current.eaten + flying.current >= play.current.need) {
-      // full: the bun just wobbles with a soft sound (never a buzzer)
-      anim(el, 'wobble');
-      sound.effect('puni');
+    if (!el || sent.current.has(i)) return false;
+    if (play.current.done || play.current.eaten + flying.current >= play.current.need) {
+      if (how !== 'assist') enough(el, how === 'bun' && round.level >= 2);
       return false;
     }
+    usedAssist.current ||= how === 'assist';
     sent.current.add(i);
     flying.current++;
+    if (play.current.eaten + flying.current >= play.current.need) filledAt.current = performance.now();
     sound.effect('whoosh');
     setGone((g) => [...g, i]);
     setOpen(true);
@@ -158,7 +276,7 @@ function CountFeed({ level, bread, eater, first, assist, onRound }: {
     await speak(cues.bite(who, res.count, true), 600, 'chomp');
     burst(face);
     await speak(cues.fed(who, res.leftover > 0), 2000, 'sparkle');
-    if (alive.current) onRound({ count: round.need });
+    if (alive.current) onRound({ count: round.need, firstTry: !usedAssist.current && extra.current === 0 });
   };
 
   // The whole plate is one big target: the touched bun, or the nearest one still there.
@@ -187,30 +305,23 @@ function CountFeed({ level, bread, eater, first, assist, onRound }: {
     }
     if (i === undefined) return;
     guard.claimPress(e.currentTarget, e.pointerId);
-    const el = els[i];
-    if (el && !play.current.done && !send(i)) return;
-    if (play.current.done && el) {
-      anim(el, 'wobble');
-      sound.effect('puni');
-    }
+    send(i, i === hit ? 'bun' : 'plate');
   };
 
   const offPlate = (e: React.PointerEvent<HTMLElement>) => { contacts.current.delete(e.pointerId); };
 
   useIdleAssist(assist, () => {
     const i = Array.from({ length: round.plate }, (_, n) => n).find(n => !sent.current.has(n));
-    if (i !== undefined) send(i);
+    if (i !== undefined) send(i, 'assist');
   });
 
   return (
-    <div className="game feed" ref={root} data-level={round.level} data-need={round.need}>
+    <div className="game feed" ref={root} data-level={round.level} data-need={round.need} data-plate={round.plate}>
       <div className="eater">
         <span ref={mouth} className="mouth-target">
           <Friend k={eater} size={168} className={`bob${open ? ' open' : ''}`} />
         </span>
-        <div className="wish" aria-hidden="true">
-          {Array.from({ length: round.need }, (_, i) => <i key={i} className={i < eaten ? 'on' : ''} />)}
-        </div>
+        <Wish need={round.need} eaten={eaten} />
       </div>
       <div className="plate-wrap" data-testid="plate" onPointerDown={onPlate} onPointerUp={offPlate} onPointerCancel={offPlate} onLostPointerCapture={offPlate}>
         <div className={`buns buns-${round.plate}`}>
@@ -219,7 +330,7 @@ function CountFeed({ level, bread, eater, first, assist, onRound }: {
             <button key={i} type="button" className={`bun${gone.includes(i) ? ' gone' : ''}${eaten >= round.need && !gone.includes(i) ? ' rest' : ''}`}
               aria-label="ぱん" data-bun={i}
               onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); sound.unlock(); send(i); } }}>
-              {bread && i === 0 ? <BreadArt bread={bread} /> : <Bun glaze={['#f0bd76', '#f3c886', '#eab56a'][i % 3]} />}
+              {bread && i === 0 ? <BreadArt bread={bread} /> : <Bun glaze={GLAZE[i % 3]} />}
             </button>
           ))}
         </div>

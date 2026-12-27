@@ -86,6 +86,16 @@ describe('local play time and bedtime', () => {
     }
   });
 
+  it('returns every L0 play to L1 after two completions, including assisted completions', () => {
+    for (const kind of ['word', 'peek', 'wash', 'bake', 'ride'] as const) {
+      const s = freshSave(day);
+      s.zpd[kind] = { level: 0, hist: [] };
+      const first = recordOutcome(s, kind);
+      expect(first.zpd[kind].level).toBe(0);
+      expect(recordOutcome(first, kind).zpd[kind]).toEqual({ level: 1, hist: [] });
+    }
+  });
+
   it('starts the next day awake, keeping the preceding day’s record', () => {
     const s = noteWord(finishSession(freshSave('2026-12-19'), 'word'), 'w_apple');
     const next = rollDay(sleep(s), day);
@@ -111,5 +121,54 @@ describe('local play time and bedtime', () => {
     st.setItem(SAVE_KEY, '{broken');
     expect(loadSave(st, day).opened).toBe(0);
     expect(JSON.stringify(s)).not.toMatch(/photo|image|jpeg|blob/i);
+  });
+});
+
+describe('v2.1 one-time lift for saves that already played a lot', () => {
+  // the production save before v2.1: 175 rounds, but several plays stuck at their first steps
+  const stuck = () => {
+    const { zpdBoostV21: _, ...s } = freshSave(day);
+    return {
+      ...s,
+      settings: { ...s.settings, level: 1 },
+      zpd: { word: { level: 0, hist: [{ day, firstTry: false }] }, feed: { level: 1, hist: [] }, peek: { level: 2, hist: [] },
+        match: { level: 1, hist: [{ day, firstTry: true }] }, wash: { level: 1, hist: [] }, bake: { level: 1, hist: [] }, ride: { level: 3, hist: [] } },
+      stats: { words: {}, feed: { 1: 59, 2: 0, 3: 0, 4: 0 }, rounds: 175, repeats: 0,
+        kinds: { word: 24, feed: 59, peek: 45, match: 14, wash: 8, bake: 14, ride: 11 } },
+    };
+  };
+
+  it('lifts every play to at least L2 once, keeps higher levels, clears old misses and stays adaptive', () => {
+    const st = mem();
+    st.setItem(SAVE_KEY, JSON.stringify(stuck()));
+    const s = loadSave(st, day);
+    expect(s.zpdBoostV21).toBe(true);
+    expect(s.settings.level).toBe('auto');
+    expect(Object.fromEntries(Object.entries(s.zpd).map(([k, z]) => [k, z.level])))
+      .toEqual({ word: 2, feed: 2, peek: 2, match: 2, wash: 2, bake: 2, ride: 3 });
+    for (const z of Object.values(s.zpd)) expect(z.hist).toEqual([]);
+    // once only: a later step down (or a parent's choice) is respected on the next load
+    storeSave({ ...s, zpd: { ...s.zpd, word: { level: 1, hist: [] } } }, st);
+    expect(loadSave(st, day).zpd.word.level).toBe(1);
+  });
+
+  it('a lifted feed climbs to L4 the same day with eight first-try rounds', () => {
+    const st = mem();
+    st.setItem(SAVE_KEY, JSON.stringify(stuck()));
+    let s = loadSave(st, day);
+    for (let i = 0; i < 8; i++) s = recordOutcome(s, 'feed', true);
+    expect(s.zpd.feed.level).toBe(4);
+  });
+
+  it('leaves a new player alone (and never lifts them later)', () => {
+    const st = mem();
+    const { zpdBoostV21: _, ...young } = freshSave(day);
+    st.setItem(SAVE_KEY, JSON.stringify({ ...young, stats: { words: {}, feed: { 1: 3, 2: 0, 3: 0, 4: 0 }, rounds: 6, repeats: 0,
+      kinds: { word: 3, feed: 3, peek: 0, match: 0, wash: 0, bake: 0, ride: 0 } } }));
+    const s = loadSave(st, day);
+    expect(s.zpdBoostV21).toBe(true);
+    expect(s.zpd.word.level).toBe(1);
+    storeSave({ ...s, stats: { ...s.stats!, rounds: 60, kinds: { ...s.stats!.kinds, word: 30 } } }, st);
+    expect(loadSave(st, day).zpd.word.level).toBe(1);
   });
 });

@@ -1,15 +1,18 @@
-// いないいない ばあ・どこかな？: the hiding moment is always shown, nothing is
-// shuffled afterwards, and a wrong bush gives a butterfly instead of a "no".
+// いないいない ばあ・どこかな？: the hiding moment is always shown, and a wrong
+// bush gives a butterfly instead of a "no". v2.1 L4: after hiding, two hiding
+// places slowly swap once (the classic cup game) and the child follows with the eyes.
 import type { Rng } from './word';
 
 export type PeekRound = {
   level: number;
   spots: number;
-  /** spot index -> friend key hiding there */
+  /** spot index -> friend key hiding there (a spot keeps its friend when it moves) */
   hidden: Record<number, string>;
   /** the friend to find */
   target: string;
   targetSpot: number;
+  /** L4: the two spots (one is always the target's) that change places once */
+  swap?: [number, number];
 };
 
 export type PeekPlay = { round: PeekRound; misses: number; done: boolean; faded: number[]; peeking: boolean };
@@ -25,13 +28,28 @@ export function makePeekRound(level: number, friends: readonly string[], rng: Rn
   const a = pool[Math.floor(rng() * pool.length) % pool.length];
   const targetSpot = Math.floor(rng() * spots) % spots;
   const hidden: Record<number, string> = { [targetSpot]: a };
-  if (level >= 3) {
+  if (level === 3) {
     const others = pool.filter((f) => f !== a);
     const b = others.length ? others[Math.floor(rng() * others.length) % others.length] : a;
     const free = [...Array(spots).keys()].filter((i) => i !== targetSpot);
     hidden[free[Math.floor(rng() * free.length) % free.length]] = b;
   }
+  if (level >= 4) {
+    const free = [...Array(spots).keys()].filter((i) => i !== targetSpot);
+    const other = free[Math.floor(rng() * free.length) % free.length];
+    return { level, spots, hidden, target: a, targetSpot, swap: [targetSpot, other] };
+  }
   return { level, spots, hidden, target: a, targetSpot };
+}
+
+/** Where each spot stands on screen (left to right) once the swap has happened. */
+export function slotsAfterSwap(round: PeekRound): number[] {
+  const slots = [...Array(round.spots).keys()];
+  if (round.swap) {
+    const [x, y] = round.swap;
+    [slots[x], slots[y]] = [slots[y], slots[x]];
+  }
+  return slots;
 }
 
 export const startPeek = (round: PeekRound): PeekPlay => ({ round, misses: 0, done: false, faded: [], peeking: false });
@@ -46,4 +64,3 @@ export function touchSpot(play: PeekPlay, spot: number): [PeekPlay, PeekTouch] {
   const other = round.hidden[spot];
   return [next, other ? { kind: 'other', friend: other } : { kind: 'butterfly' }];
 }
-

@@ -11,6 +11,8 @@ import { CALLEES, GROUND, SCRIPT } from './script';
 import { EFFECT_LEAD, gapBetween } from './timing';
 import { plan, VoicePlayer } from './voice';
 import { voiceManifest } from './voiceManifest';
+import { SORT_BOXES } from '../logic/journey';
+import { HARD_CATEGORIES, TWO_WORD_PHRASES } from '../logic/word';
 
 const dir = join(__dirname, '../../public/voices');
 const ids = new Set(SCRIPT.map((l) => l.id));
@@ -190,6 +192,28 @@ describe('voice pack (pre-recorded, 44.1 kHz / 96 kbps MP3)', () => {
   it('every callee has where / goodnight lines', () => {
     for (const c of CALLEES) for (const k of ['where1', 'where2', 'goodnight']) expect(ids.has(`${k}.${c}`), `${k}.${c}`).toBe(true);
     expect(Object.keys(CHIBI)).toHaveLength(30);
+  });
+});
+
+describe('v2.1 harder rounds speak only with recorded おねえさん / なかま clips', () => {
+  const recorded = (id: string) => ids.has(id) && !!voiceManifest[id] && existsSync(join(dir, `${voiceManifest[id]}.mp3`));
+  it('every literal clip id in the child screens is scripted and has its MP3', () => {
+    const files = ['App.tsx', 'screens/FeedGame.tsx', 'screens/Journey.tsx', 'screens/PeekGame.tsx', 'screens/WordGame.tsx', 'screens/Camp.tsx', 'screens/Gacha.tsx'];
+    const re = /['"`]((?:feed|match|wash|bake|ride|peek|praise|io|intro|phrase|night|camp|gacha|welcome|morning|book|found|next)\.[a-z0-9-]+)['"`]/g;
+    const used = new Set<string>();
+    for (const f of files) for (const m of readFileSync(join(__dirname, '..', f), 'utf8').matchAll(re)) used.add(m[1]);
+    expect(used.size).toBeGreaterThan(20);
+    expect([...used].filter((id) => !recorded(id))).toEqual([]);
+  });
+  it('the built-up ids (counts, asks, friends, sorting things, look-alike words, prompts) all exist', () => {
+    const built = [
+      ...[1, 2, 3].flatMap((n) => [`feed.ask${n}`, `feed.count${n}`]),
+      ...CALLEES.flatMap((c) => [`${c}.hungry`, `${c}.full`]),
+      ...SORT_BOXES.flatMap((b) => b.items.flatMap((id) => [`word.${id}.name`, `word.${id}.that`])),
+      ...WORDS.filter((w) => HARD_CATEGORIES.includes(w.cat)).flatMap((w) => [`word.${w.id}.ask1`, `word.${w.id}.name`, `word.${w.id}.that`, `word.${w.id}.here`]),
+      ...TWO_WORD_PHRASES.flatMap((p) => ['ask', 'here', 'done'].map((k) => `phrase.${p.id}.${k}`)),
+    ];
+    expect(built.filter((id) => !recorded(id))).toEqual([]);
   });
 });
 

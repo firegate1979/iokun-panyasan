@@ -2,7 +2,7 @@
 // here: they live only in the separate IndexedDB store in src/photo.
 import { PRIZES, LEGACY_PRIZE_COUNT } from './gacha';
 import { BASKET_SIZE, DOUGH_COLORS, SHAPES, TOPPINGS, type Bread, type Zone } from './journey';
-import { initialLevel, record, type GameKind, type LevelSetting, type LevelState, type Outcome } from './zpd';
+import { clampLevel, initialLevel, raiseAll, record, type GameKind, type LevelSetting, type LevelState, type Outcome } from './zpd';
 import { dayKey, grantTime, migrateLimit, newPlayTime, TIME_LIMITS, type PlayTime, type TimeLimit } from './playTime';
 export { dayKey } from './playTime';
 
@@ -73,7 +73,14 @@ export type Save = {
   playTime: PlayTime;
   migrationNotice?: boolean;
   pendingCapsule?: boolean;
+  /** v2.1 one-time lift: saves with real play history restart every play at L2 or above. */
+  zpdBoostV21?: boolean;
 };
+
+/** v2.1: a save counts as "already played" with 20+ rounds, or 5+ rounds of any one play. */
+export const BOOST_FLOOR = 2;
+const playedEnough = (stats?: Partial<Stats>) => !!stats && ((Number(stats.rounds) || 0) >= 20 ||
+  Object.values(stats.kinds ?? {}).some((n) => (Number(n) || 0) >= 5));
 
 export const DEFAULT_SETTINGS: Settings = {
   nickname: 'いお',
@@ -106,6 +113,7 @@ export function freshSave(day = dayKey()): Save {
     today: emptyDay(day),
     playTime: newPlayTime(day),
     history: [],
+    zpdBoostV21: true,
   };
 }
 
@@ -172,8 +180,8 @@ export function noteRound(save: Save, kind: GameKind, firstTry: boolean | undefi
 }
 
 export function recordOutcome(save: Save, kind: GameKind, firstTry?: boolean): Save {
-  if (firstTry === undefined || save.settings.level !== 'auto') return save;
-  const outcome: Outcome = { day: save.today.day, firstTry };
+  if (save.settings.level !== 'auto' || (firstTry === undefined && save.zpd[kind].level > 0)) return save;
+  const outcome: Outcome = { day: save.today.day, firstTry: firstTry ?? false };
   return { ...save, zpd: { ...save.zpd, [kind]: record(kind, save.zpd[kind], outcome) } };
 }
 
@@ -213,7 +221,18 @@ function sanitize(raw: unknown, day: string): Save {
   if (!['auto', 0, 1, 2, 3].includes(s.level as never)) s.level = 'auto';
   s.volume = Math.min(1, Math.max(0, Number(s.volume) || 0));
   s.nickname = String(s.nickname ?? '').slice(0, 12);
-  const zpd = { ...base.zpd, ...(r.zpd ?? {}) };
+  let zpd = { ...base.zpd, ...(r.zpd ?? {}) };
+  for (const k of KINDS) {
+    const z = zpd[k] as Partial<LevelState> | undefined;
+    zpd[k] = { level: clampLevel(k, z?.level ?? initialLevel(k).level), hist: Array.isArray(z?.hist) ? z.hist : [] };
+  }
+  const boost = r.zpdBoostV21 !== true && playedEnough(r.stats);
+  if (boost) {
+    // Before v2.1 several plays could never level up. Restart from the play already done.
+    zpd = raiseAll(zpd, BOOST_FLOOR);
+    for (const k of KINDS) zpd[k] = { ...zpd[k], hist: [] };
+    s.level = 'auto';
+  }
   if (migrated) {
     zpd.feed = { ...zpd.feed, hist: [] };
     if (zpd.word.level === 0) zpd.word = { ...zpd.word, hist: [] };
@@ -239,6 +258,7 @@ function sanitize(raw: unknown, day: string): Save {
       .every(n => Number.isFinite(n) && n >= 0) ? { ...r.playTime, warned: r.playTime.warned === true } : base.playTime,
     ...(migrated || r.migrationNotice === true ? { migrationNotice: true } : {}),
     ...(r.pendingCapsule === true ? { pendingCapsule: true } : {}),
+    zpdBoostV21: true,
     history: Array.isArray(r.history) ? r.history.filter(d => d && typeof d.day === 'string').slice(-14).map(cleanDay) : [],
     ...(r.stats && typeof r.stats === 'object' ? { stats: { ...emptyStats(), ...r.stats, kinds: { ...gameCounts(), ...r.stats.kinds } } } : {}),
   }, day);

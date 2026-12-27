@@ -97,7 +97,7 @@ export async function tapUntil(page: Page, selector: string, done: () => Promise
   expect(await done(), `tapUntil ${selector}`).toBe(true);
 }
 
-export const roundsLeft = (page: Page) => page.locator('[data-testid=round-tokens]').getAttribute('data-left').then((v) => Number(v ?? -1)).catch(() => -1);
+export const roundsLeft = (page: Page) => page.locator('[data-testid=round-tokens]').getAttribute('data-left', { timeout: 500 }).then((v) => Number(v ?? -1)).catch(() => -1);
 
 export async function openParent(page: Page) {
   await hold(page, '[data-testid=parent-gate]', 2300);

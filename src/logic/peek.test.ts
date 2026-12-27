@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { makePeekRound, startPeek, touchSpot } from './peek';
+import { makePeekRound, slotsAfterSwap, startPeek, touchSpot } from './peek';
 
 describe('いない いない ばあ', () => {
   it('L0 one cloth, L1 two bushes, L2 three, L3 two friends hide and one is named', () => {
@@ -30,5 +30,19 @@ describe('いない いない ばあ', () => {
     const round = { level: 3, spots: 3, hidden: { 0: 'chick', 1: 'rabbit' }, target: 'rabbit', targetSpot: 1 };
     const [, r] = touchSpot(startPeek(round), 0);
     expect(r).toEqual({ kind: 'other', friend: 'chick' });
+  });
+  it('L4: three places, one friend, and the friend’s place swaps once with another (it stays the answer)', () => {
+    for (let i = 0; i < 30; i++) {
+      const r = makePeekRound(4, ['rabbit', 'chick'], Math.random);
+      expect(r.spots).toBe(3);
+      expect(Object.keys(r.hidden)).toEqual([String(r.targetSpot)]);
+      expect(r.swap![0]).toBe(r.targetSpot);
+      expect(r.swap![1]).not.toBe(r.targetSpot);
+      const slots = slotsAfterSwap(r);
+      expect([...slots].sort()).toEqual([0, 1, 2]);
+      expect(slots[r.targetSpot]).toBe(r.swap![1]);
+      expect(touchSpot(startPeek(r), r.targetSpot)[1]).toMatchObject({ kind: 'found', firstTry: true });
+    }
+    expect(makePeekRound(3, ['rabbit', 'chick'], Math.random).swap).toBeUndefined();
   });
 });

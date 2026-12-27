@@ -74,7 +74,7 @@ test('giant bread: plaza dock and パンを どうぞ', async ({ page }, info) =
   await measure(page, 'dock-feed', '[data-testid=go-feed]', floor(page, 100, 120));
   await measure(page, 'dock-bake', '[data-testid=go-bake]', floor(page, 80, 104));
   await page.getByTestId('go-feed').click();
-  await expect(page.locator('.bun')).toHaveCount(3);
+  await expect(page.locator('.bun')).toHaveCount(4); // v2.1: a spare bun, three has to be meant
   await page.waitForTimeout(400);
   await measure(page, 'feed-buns', '.bun', floor(page, 128, 150));
   await shot(page, 'feed', info.project.name);
@@ -86,6 +86,14 @@ test('giant bread: わけっこ', async ({ page }, info) => {
   const errors = await boot(page, quiet(s => withLevel(s, 'feed', 4)));
   await page.getByTestId('go-feed').click();
   await expect(page.getByTestId('sharing')).toBeVisible();
+  // v2.1: the first round is two each (the whole tray and both seats stay giant targets)
+  await expect(page.getByTestId('sharing')).toHaveAttribute('data-per', '2');
+  await page.waitForTimeout(400);
+  await measure(page, 'share-seats-two-each', '.share-seat', floor(page, 120, 150));
+  await measure(page, 'share-tray-two-each', '[data-testid=share-bread]', floor(page, 130, 160));
+  for (const seat of [0, 1, 0, 1]) await page.getByTestId(`share-seat-${seat}`).click();
+  // the one-each round: the two breads themselves are giant too
+  await expect(page.getByTestId('sharing')).toHaveAttribute('data-per', '1', { timeout: 15000 });
   await page.waitForTimeout(400);
   await measure(page, 'share-seats', '.share-seat', floor(page, 120, 150));
   await measure(page, 'share-tray', '[data-testid=share-bread]', floor(page, 130, 160));
@@ -145,7 +153,7 @@ test.describe('every touch on bread answers', () => {
   test('rapid taps while a bun is flying all land, in order, and counting never stalls', async ({ page }) => {
     await boot(page, quiet(s => withLevel(s, 'feed', 3)));
     await page.getByTestId('go-feed').click();
-    await expect(page.locator('.bun')).toHaveCount(3);
+    await expect(page.locator('.bun')).toHaveCount(4); // v2.1: a spare bun, three has to be meant
     // no waiting for the opening words: the very first touch works
     for (let i = 0; i < 3; i++) {
       const c = await center(page, `.bun[data-bun="${i}"]`);
@@ -163,7 +171,7 @@ test.describe('every touch on bread answers', () => {
   test('a slap on the plate edge, a slipping finger and a resting hand still send the nearest bun', async ({ page }) => {
     await boot(page, quiet(s => withLevel(s, 'feed', 3)));
     await page.getByTestId('go-feed').click();
-    await expect(page.locator('.bun')).toHaveCount(3);
+    await expect(page.locator('.bun')).toHaveCount(4); // v2.1: a spare bun, three has to be meant
     const vp = page.viewportSize()!;
     const cdp = await page.context().newCDPSession(page);
     const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', points: { x: number; y: number; id: number }[]) =>
@@ -200,9 +208,9 @@ test.describe('every touch on bread answers', () => {
     await page.getByTestId('go-feed').click();
     await expect(page.getByTestId('sharing')).toBeVisible();
     await page.getByTestId('share-bread').click();
-    await expect(page.locator('[data-served=true]')).toHaveCount(1);
+    await expect(page.getByTestId('share-seat-0')).toHaveAttribute('data-given', '1');
     await page.getByTestId('share-bread').click();
-    await expect(page.locator('[data-served=true]')).toHaveCount(2);
+    await expect(page.getByTestId('share-seat-1')).toHaveAttribute('data-given', '1');
   });
 
   test('kitchen: the baked bread itself goes to the basket, decorations answer a poke', async ({ page }) => {

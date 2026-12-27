@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { WORDS, wordById } from './catalog';
-import { L0_TOUCHES, makeWordRound, nextTarget, startWord, touchWord } from './word';
+import { HARD_CATEGORIES, L0_TOUCHES, makeWordRound, nextTarget, startWord, touchWord, TWO_WORD_PHRASES } from './word';
 
 const seq = (...v: number[]) => { let i = 0; return () => v[i++ % v.length]; };
 
@@ -47,7 +47,7 @@ describe('ことばタッチ: errorless transitions', () => {
       expect(p.done).toBe(i + 1 >= L0_TOUCHES);
     }
   });
-  it('levels: L1 two cards from different categories, L2 three, L3 same category', () => {
+  it('levels: L1 two cards from different categories, L2 three, L3 four of the same category', () => {
     for (let k = 0; k < 30; k++) {
       const r1 = makeWordRound(1, [], Math.random);
       expect(r1.cards).toHaveLength(2);
@@ -56,21 +56,43 @@ describe('ことばタッチ: errorless transitions', () => {
       expect(r2.cards).toHaveLength(3);
       expect(new Set(r2.cards.map((c) => c.cat)).size).toBe(3);
       const r3 = makeWordRound(3, [], Math.random);
-      expect(r3.cards).toHaveLength(3);
+      expect(r3.cards).toHaveLength(4);
       expect(new Set(r3.cards.map((c) => c.cat)).size).toBe(1);
+      expect(new Set(r3.cards.map((c) => c.id)).size).toBe(4);
       for (const r of [r1, r2, r3]) expect(r.cards.map((c) => c.id)).toContain(r.target!.id);
     }
   });
-  it('L4 requires both parts of a prompt and guides a second guess to the target', () => {
+  it('L4 requires both parts of a prompt (all four combinations) and guides later guesses to the target', () => {
     const round = makeWordRound(4, ['w_eat', 'w_bread', 'w_apple'], () => 0);
+    expect(round.level).toBe(4);
     expect(round.phrase?.id).toBe('car');
-    expect(round.cards.map(w => w.name)).toEqual(expect.arrayContaining(['あかい くるま', 'あおい くるま', 'あかい ふね']));
+    expect(round.cards.map(w => w.name).sort()).toEqual(['あおい くるま', 'あおい ふね', 'あかい くるま', 'あかい ふね'].sort());
     let p = startWord(round);
-    for (const card of round.cards.filter(w => w !== round.target)) [p] = touchWord(p, card.id);
-    expect(p.faded).toHaveLength(2);
+    const wrongs = round.cards.filter(w => w !== round.target);
+    [p] = touchWord(p, wrongs[0].id);
+    [p] = touchWord(p, wrongs[1].id);
+    expect(p.faded).toHaveLength(3);
     const [end, result] = touchWord(p, round.target!.id);
     expect(end.done).toBe(true);
     expect(result).toMatchObject({kind:'correct',firstTry:false});
+  });
+  it('L4 always plays as L4 (no familiar-word gate) and mixes prompts with four look-alikes', () => {
+    const recent: string[] = [];
+    let phrases = 0, lookAlikes = 0;
+    for (let i = 0; i < 40; i++) {
+      const r = makeWordRound(4, recent, Math.random, undefined, new Set());
+      expect(r.level).toBe(4);
+      expect(r.cards).toHaveLength(4);
+      if (r.phrase) { phrases++; recent.push(...r.phrase.words); } else {
+        lookAlikes++;
+        expect(HARD_CATEGORIES).toContain(r.target!.cat);
+        expect(new Set(r.cards.map(c => c.cat)).size).toBe(1);
+        recent.push(r.target!.id);
+      }
+    }
+    expect(phrases).toBeGreaterThan(8);
+    expect(lookAlikes).toBeGreaterThan(8);
+    expect(TWO_WORD_PHRASES.every(p => p.cards.length === 4)).toBe(true);
   });
   it('rotates through all 120 words before repeating', () => {
     const recent: string[] = [];

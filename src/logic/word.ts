@@ -45,30 +45,38 @@ export function shuffle<T>(items: readonly T[], rng: Rng): T[] {
 }
 
 type PhraseCard = { label: string; pic: string; small?: boolean; color?: string; actor?: 'bear' | 'rabbit' };
-type TwoWordPhrase = { id: string; words: string[]; cards: [PhraseCard, PhraseCard, PhraseCard] };
+type TwoWordPhrase = { id: string; words: string[]; cards: [PhraseCard, PhraseCard, PhraseCard, PhraseCard] };
 
+// v2.1: each prompt has all four combinations of its two parts, so both words have to be heard.
 export const TWO_WORD_PHRASES: readonly TwoWordPhrase[] = [
   { id: 'eat', words: ['w_eat'], cards: [
     { label: 'たべてる こむぎ', pic: '🥐', actor: 'bear' },
     { label: 'ねてる こむぎ', pic: '🌙', actor: 'bear' },
     { label: 'たべてる みみ', pic: '🥐', actor: 'rabbit' },
+    { label: 'ねてる みみ', pic: '🌙', actor: 'rabbit' },
   ] },
   { id: 'bread', words: ['w_large', 'w_bread'], cards: [
     { label: 'おおきい ぱん', pic: '🍞' },
     { label: 'ちいさい ぱん', pic: '🍞', small: true },
     { label: 'おおきい りんご', pic: '🍎' },
+    { label: 'ちいさい りんご', pic: '🍎', small: true },
   ] },
   { id: 'apple', words: ['w_large', 'w_apple'], cards: [
     { label: 'おおきい りんご', pic: '🍎' },
     { label: 'ちいさい りんご', pic: '🍎', small: true },
     { label: 'おおきい ぱん', pic: '🍞' },
+    { label: 'ちいさい ぱん', pic: '🍞', small: true },
   ] },
   { id: 'car', words: ['w_red', 'w_car'], cards: [
     { label: 'あかい くるま', pic: 'car', color: '#ed6657' },
     { label: 'あおい くるま', pic: 'car', color: '#478cdc' },
     { label: 'あかい ふね', pic: 'boat', color: '#ed6657' },
+    { label: 'あおい ふね', pic: 'boat', color: '#478cdc' },
   ] },
 ];
+
+/** L4 "look closely" sets: four of a kind that differ only in detail (each word has its own recorded name). */
+export const HARD_CATEGORIES: readonly Word['cat'][] = ['work', 'creature', 'action', 'state', 'produce', 'vehicle'];
 
 /** Pick the least recently asked word so the words rotate evenly. */
 export function nextTarget(recent: readonly string[], rng: Rng, pool: readonly Word[] = WORDS): Word {
@@ -94,21 +102,28 @@ export function makeWordRound(level: number, recent: readonly string[], rng: Rng
     const cards = shuffle(categoryWords(cat), rng);
     return { level: 0, cards: [...cards, ...shuffle(pool.filter(w => w.cat !== cat), rng)].slice(0, 4) };
   }
-  const phrases = level === 4 ? TWO_WORD_PHRASES.filter(p =>
-    (pool === WORDS || cachedPhrases?.has(p.id)) && (!known || p.words.every(id => known.has(id)))) : [];
-  if (phrases.length) {
-    const phrase = phrases.find(p => !recent.includes(p.words.at(-1)!)) ?? pick(phrases, rng);
-    const cards = phrase.cards.map((c, i): Word => ({
-      id: `phrase-${i}`, cat: 'state', name: c.label, sound: '', pic: c.pic,
-    }));
-    return { level, phrase, target: cards[0], cards: shuffle(cards, rng) };
+  if (level >= 4) {
+    // L4 (v2.1): every other round a two-part prompt (all four combinations shown), otherwise four of a
+    // kind from the detailed sets. Familiar words are no longer required first: L4 always plays as L4.
+    const phrases = TWO_WORD_PHRASES.filter(p => pool === WORDS || cachedPhrases?.has(p.id));
+    const lastPhrase = TWO_WORD_PHRASES.findIndex(p => recent.at(-1) === p.words.at(-1));
+    if (phrases.length && (lastPhrase < 0 || rng() < 0.35)) {
+      const phrase = phrases.find(p => !recent.slice(-8).includes(p.words.at(-1)!)) ?? pick(phrases, rng);
+      const cards = phrase.cards.map((c, i): Word => ({
+        id: `phrase-${i}`, cat: 'state', name: c.label, sound: '', pic: c.pic,
+      }));
+      return { level, phrase, target: cards[0], cards: shuffle(cards, rng) };
+    }
+    const sets = HARD_CATEGORIES.map(categoryWords).filter(ws => ws.length >= 4);
+    const hard = sets.length ? sets.flat() : pool;
+    const target = nextTarget(recent, rng, hard);
+    const same = categoryWords(target.cat).filter(w => w.id !== target.id);
+    const distractors = shuffle(same, rng).slice(0, 3);
+    if (distractors.length === 3) return { level, target, cards: shuffle([target, ...distractors], rng) };
+    level = 3;
   }
-  const needsPrerequisites = level === 4;
-  level = Math.min(3, level);
-  const unfamiliar = needsPrerequisites && known && !phrases.length && pool === WORDS ?
-    TWO_WORD_PHRASES[0].words.find(id => !known.has(id)) : undefined;
-  const target = pool.find(w => w.id === unfamiliar) ?? nextTarget(recent, rng, pool);
-  const n = level === 1 ? 2 : 3;
+  const target = nextTarget(recent, rng, pool);
+  const n = level === 1 ? 2 : level === 2 ? 3 : 4;
   let distractors: Word[];
   if (level >= 3 && categoryWords(target.cat).length >= n) {
     // Same category: finer discrimination (りんご / ばなな / ぶどう).

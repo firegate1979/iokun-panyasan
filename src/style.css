@@ -299,3 +299,49 @@ label.haptic { display: inline-grid; place-items: center; }
 .next-up.routine { display: flex; top: 21%; width: max-content; max-width: 88%; height: auto; gap: 8px; padding: 8px; border-radius: 24px; }
 .routine .emoji { display: grid; place-items: center; width: clamp(46px, 13vw, 72px); height: clamp(46px, 13vw, 72px); font-size: clamp(30px, 7vw, 48px); border-radius: 18px; background: #fff1d9; }
 .routine .emoji.on { background: #ffdf95; box-shadow: inset 0 0 0 3px #ffc35e; }
+
+/* v2.1 feed: count out from a fuller plate, pick the plate with just that many, share two each */
+.buns-4 { --bun: min(40vw, 19vh, 170px); }
+.buns-5 { --bun: min(29vw, 17vh, 160px); grid-template-columns: repeat(3, var(--bun)); }
+.landscape .buns-4 { --bun: min(40vh, 17vw, 170px); }
+.landscape .buns-5 { --bun: min(38vh, 14vw, 160px); grid-template-columns: repeat(3, var(--bun)); }
+.trays { flex: 1 1 auto; display: flex; justify-content: center; align-items: center; gap: clamp(8px, 3vw, 28px); width: 100%; }
+.feed-tray { position: relative; width: min(30vw, 24vh, 220px); aspect-ratio: 1; min-width: 108px; border-radius: 30px; background: #fff7e3;
+  box-shadow: 0 8px 0 #ead2a8, 0 14px 24px #c4874022; display: grid; place-items: center; }
+.landscape .feed-tray { width: min(22vw, 44vh, 220px); }
+.feed-tray.faded { opacity: .3; filter: grayscale(.7); pointer-events: none; }
+.tray-plate { position: absolute; left: 5%; right: 5%; bottom: 7%; height: 34%; }
+.tray-buns { position: relative; z-index: 1; display: flex; flex-wrap: wrap; justify-content: center; align-content: center; gap: 0 2px; width: 92%; height: 84%; }
+.tray-buns > span { width: 46%; aspect-ratio: 1; transition: transform .45s cubic-bezier(.3,.7,.3,1), opacity .3s .2s; }
+.tray-buns.n-1 > span { width: 72%; }
+.tray-buns > span.gone { transform: translateY(-140%) scale(.3); opacity: 0; }
+.share-slots { position: absolute; inset: 0 10% 6px; display: flex; justify-content: center; align-items: flex-end; gap: 4px; }
+.share-slots > svg { width: 46%; height: 100%; animation: band-hop .42s; }
+.per-1 .share-slots > svg { width: 64%; }
+.share-slots .slot { width: 32px; height: 32px; margin-bottom: 8px; border-radius: 50%; border: 4px dashed var(--crust); background: #fff8; }
+.share-tray > span.left-3 > *, .share-tray > span.left-4 > * { width: 31%; }
+
+/* v2.1 peek L4: the hiding places glide past each other once */
+.peek.shuffle .hide-spot { will-change: translate; }
+@keyframes peek-swap {
+  from { translate:0 0; }
+  50% { translate:calc(var(--swap-x) / 2) var(--swap-y); }
+  to { translate:var(--swap-x) 0; }
+}
+
+/* v2.1 parents: every play's level with one-tap steps */
+.p-presets { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 10px; }
+.p-presets button { border: 0; border-radius: 12px; padding: 10px 8px; font: inherit; font-weight: 700; background: #f3ebe0; min-height: 56px; cursor: pointer; display: grid; place-items: center; line-height: 1.3; }
+.p-presets button small { font-weight: 400; font-size: 12px; }
+.p-presets button.on { background: #4a3526; color: #fff; }
+.p-level-list { list-style: none; padding: 0; margin: 0 0 8px; display: grid; gap: 6px; }
+.p-level-list li { display: grid; grid-template-columns: 1fr 48px 64px 48px; align-items: center; gap: 6px; background: #fff6e6; border-radius: 12px; padding: 6px 8px; }
+.p-level-name { font-weight: 700; display: grid; }
+.p-level-name small { font-weight: 400; font-size: 12px; color: #9a7a5a; }
+.p-level-value { text-align: center; font-size: 18px; color: #d9772a; }
+.p-step { border: 0; border-radius: 12px; width: 48px; height: 44px; font-size: 22px; font-weight: 700; background: #efe3d2; cursor: pointer; }
+.p-step:disabled { opacity: .35; cursor: default; }
+@media (max-width: 480px) { .p-presets { grid-template-columns: 1fr; } }
+/* a friend hidden behind a bush never shows below it */
+.hider-box { position: absolute; left: -25%; right: -25%; top: -80%; bottom: 0; overflow: hidden; pointer-events: none; z-index: 1; }
+.hider-box > .hider { bottom: 5.6%; }

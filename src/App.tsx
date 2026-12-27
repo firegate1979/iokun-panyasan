@@ -5,10 +5,10 @@ import { STARTERS, type CastId } from './characters';
 import { decosUnlocked, friendsUnlocked, prizeAt, PRIZES, type Prize } from './logic/gacha';
 import {
   addBread, dayKey, finishSession, loadSave, noteCount, noteFound, noteWord, openCapsule,
-  noteRound, prizeProgress, recordOutcome, rollDay, ROUNDS_PER_SESSION, sleep, storeSave, visitZone, wake, type Save, type Settings,
+  noteRound, prizeProgress, recordOutcome, rollDay, ROUNDS_PER_SESSION, SAVE_KEY, sleep, storeSave, visitZone, wake, type Save, type Settings,
 } from './logic/save';
 import { advanceTime, CHECKPOINT_MS, GRACE_MS, remainingMs, WARNING_MS } from './logic/playTime';
-import { effectiveLevel, type GameKind } from './logic/zpd';
+import { adaptiveBaseline, clampLevel, effectiveLevel, raiseAll, type GameKind } from './logic/zpd';
 import { processPhoto } from './photo/process';
 import { firstFreeSlot, PhotoStore } from './photo/photoStore';
 import { Gacha } from './screens/Gacha';
@@ -18,7 +18,7 @@ import { PeekGame } from './screens/PeekGame';
 import { WordGame, type RoundResult } from './screens/WordGame';
 import { BandIcon, MusicBand, NightTrain, TentIcon } from './screens/Camp';
 import { arrivalGames, Kitchen, MatchGame, Ride, StopButtons, WashGame } from './screens/Journey';
-import { bakeOrder, journey, plainBread, type Journey, type JourneyAction, type Vehicle } from './logic/journey';
+import { bakeOrder, journey, orderMatched, plainBread, type Journey, type JourneyAction, type Vehicle } from './logic/journey';
 import { prefetchVoicePack } from './audio/packs';
 import { WorldHost, type Phase } from './three/plaza';
 import { Bun, HouseIcon, Moon, PeekIcon, WordCardIcon } from './ui/art';
@@ -79,8 +79,8 @@ export default function App() {
       setSave(s => {
         const level = effectiveLevel('bake', s.zpd.bake, s.settings.level);
         const order = bakeOrder(level, s.today.plays.bake);
-        const madeChoice = level === 1 ? !!after.bread.topping :
-          level >= 2 && after.bread.topping === order.topping && (level < 3 || after.bread.shape === order.shape);
+        // free baking (L0/L1) counts once baked; an order baked just right counts at L2+, anything else keeps the level
+        const madeChoice = orderMatched(level, after.bread, order);
         const practiced = recordOutcome(s, 'bake', madeChoice ? true : undefined);
         return addBread(noteRound(finishSession(practiced, 'bake', false), 'bake', undefined, level), after.bread);
       });
@@ -304,6 +304,13 @@ export default function App() {
   // cloud first, so another iPad's play continues here. Remote changes are only
   // applied on the plaza or at night, never in the middle of a round.
   const [cloudLoading, setCloudLoading] = useState(false);
+  // Persist the one-time save update before the first sync reads this device's progress.
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem(SAVE_KEY);
+      if (raw && JSON.parse(raw)?.zpdBoostV21 !== true) { storeSave(saveRef.current); ioCloud.committed('io'); }
+    } catch { /* storage unavailable: play continues in memory */ }
+  }, []);
   useEffect(() => {
     bindIoCloud({
       safe: () => (screenRef.current === 'plaza' && !delivery.current) || screenRef.current === 'night',
@@ -344,7 +351,6 @@ export default function App() {
   // screen) pushes this device's play and picks up a deferred remote change.
   const home = screen === 'plaza' && gate === 'none' && !delivering;
   useEffect(() => { if (home) void ioCloud.syncAll('home'); }, [home]);
-
   // ---------------------------------------------------------------- sound + lifecycle
   useEffect(() => {
     sound.configure({ volume: save.settings.volume, voice: save.settings.voice, music: save.settings.music });
@@ -548,8 +554,10 @@ export default function App() {
     const delivered = !!state.cargo;
     setSave(s => {
       const level = effectiveLevel('ride', s.zpd.ride, s.settings.level);
-      const interacted = level > 0 && state.signals >= (level >= 3 ? 2 : 1);
-      const practiced = recordOutcome(s, 'ride', interacted ? true : undefined);
+      // L0 counts the trip itself; L1/L2 a horn or crossing on the way; L3/L4 packing the marked boxes right away
+      const firstTry = level <= 0 ? true : level >= 3 ? (state.packed ? state.packMisses === 0 : undefined) :
+        state.signals >= 1 ? true : undefined;
+      const practiced = recordOutcome(s, 'ride', firstTry);
       return visitZone(noteRound(finishSession(practiced, 'ride', false), 'ride', undefined, level), state.to, delivered);
     });
     setArrivalPlay(state.to !== 'plaza');
@@ -684,7 +692,7 @@ export default function App() {
             {Array.from({ length: roundLimit }, (_, i) => <span key={i} className={i < roundLimit - round ? '' : 'used'}><Bun /></span>)}
           </div>
           {screen === 'word' && <WordGame key={`${sessionId}-${round}`} level={level('word')} known={knownWords} recent={save.recentWords} first={round === 0} assist={assist && gate === 'none'} onRound={(r) => onRound('word', r)} />}
-          {screen === 'feed' && <FeedGame key={`${sessionId}-${round}`} level={level('feed')} bread={save.basket[0]} eater={friends[(round + sessionId * 3) % friends.length] ?? 'bear'} first={round === 0} assist={assist && gate === 'none'} onRound={(r) => onRound('feed', r)} />}
+          {screen === 'feed' && <FeedGame key={`${sessionId}-${round}`} level={level('feed')} round={round} bread={save.basket[0]} eater={friends[(round + sessionId * 3) % friends.length] ?? 'bear'} first={round === 0} assist={assist && gate === 'none'} onRound={(r) => onRound('feed', r)} />}
           {screen === 'peek' && <PeekGame key={`${sessionId}-${round}`} level={level('peek')} friends={friends} tent={zone === 'camp'} first={round === 0} assist={assist && gate === 'none'} onRound={(r) => onRound('peek', r)} />}
         </section>
       )}
@@ -694,7 +702,7 @@ export default function App() {
       {screen === 'bake' && (trip.stage === 'knead' || trip.stage === 'top' || trip.stage === 'oven' || trip.stage === 'baked') &&
         <Kitchen state={trip} unlocked={decosUnlocked(shownOpened)} level={level('bake')} visit={save.today.plays.bake} act={advance} close={exitTrip} assist={assist && gate === 'none'} />}
       {screen === 'ride' && 'vehicle' in trip &&
-        <Ride state={trip} act={advance} close={exitTrip} deliver={deliverBread} assist={assist && gate === 'none'} />}
+        <Ride state={trip} level={level('ride')} seed={save.today.plays.ride + sessionId} act={advance} close={exitTrip} deliver={deliverBread} assist={assist && gate === 'none'} />}
       {screen === 'match' && <MatchGame key={`${sessionId}-${round}`} level={level('match')} round={sessionId + round}
         assist={assist && gate === 'none'} done={firstTry => onRound('match', { firstTry })} />}
       {screen === 'wash' && <WashGame key={`${sessionId}-${round}`} level={level('wash')} index={round}
@@ -739,6 +747,10 @@ export default function App() {
         <Parent save={save} photos={photos} photoError={photoError}
           cloud={<CloudPanel cloud={ioCloud} names={{ io: 'いおくん' }} />}
           onSettings={settings} migrated={migrated} onWake={() => wakeUp()} onExtra={() => wakeUp(true)} onSleep={requestNight} onClose={() => setGate('none')}
+          onLevel={(kind, next) => setSave(s => ({ ...s, settings: { ...s.settings, level: 'auto' },
+            zpd: { ...adaptiveBaseline(s.zpd, s.settings.level), [kind]: { level: clampLevel(kind, next), hist: [] } } }))}
+          onPreset={(preset) => setSave(s => ({ ...s, settings: { ...s.settings, level: 'auto' },
+            zpd: preset === 'auto' ? s.zpd : raiseAll(adaptiveBaseline(s.zpd, s.settings.level), preset === 'step' ? 2 : 3) }))}
           onAddPhoto={(f) => void addPhoto(f)}
           onRemovePhoto={(slot) => void photoStore.remove(slot).then(refreshPhotos)}
           onClearPhotos={() => void photoStore.clear().then(refreshPhotos)} />

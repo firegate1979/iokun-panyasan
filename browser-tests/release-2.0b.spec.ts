@@ -82,6 +82,8 @@ test('four-area delivery, music, two-word choices, sharing and bedtime train', a
   await visit('truck', 'harbor');
   await page.getByTestId('go-feed').click();
   await expect(page.getByTestId('sharing')).toBeVisible();
+  // v2.1: the first sharing round is two each; a friend with enough only smiles
+  await page.getByTestId('share-seat-0').click();
   await page.getByTestId('share-seat-0').click();
   await expect(page.getByTestId('share-seat-0')).toHaveAttribute('data-served', 'true');
   await page.getByTestId('share-seat-0').click();
@@ -97,7 +99,8 @@ test('four-area delivery, music, two-word choices, sharing and bedtime train', a
     await sheet.close();
   }
   await page.getByTestId('share-seat-1').click();
-  await expect.poll(async () => (await progress(page)).today.counts.at(-1)).toBe(2);
+  await page.getByTestId('share-seat-1').click();
+  await expect.poll(async () => (await progress(page)).today.counts.at(-1)).toBe(4);
   while (await screen(page) === 'feed') {
     const left = await roundsLeft(page);
     await tapUntil(page, '[data-testid=share-seat-0]', async () =>

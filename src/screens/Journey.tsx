@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { sound } from '../audio/sound';
-import { bakeOrder, DOUGH_COLORS, matchRound, MATCH_NAMES, SHAPES, startWash, TOPPINGS, washStep, type Bread,
-  type Journey, type JourneyAction, type MatchAxis, type Vehicle, type WashMode, type Zone } from '../logic/journey';
+import { bakeOrder, COMBO_NAMES, DOUGH_COLORS, matchRound, MATCH_NAMES, orderMatched, packRound, samePiece, SHAPES, SORT_BOXES, sortRound, startWash, TOPPINGS, washStep, type Bread,
+  type ComboPiece, type Journey, type JourneyAction, type MatchAxis, type Vehicle, type WashMode, type Zone } from '../logic/journey';
+import { wordById } from '../logic/catalog';
 import type { DecoId } from '../logic/gacha';
 import { guard, instantOk } from '../input/guard';
 import { Bun, HouseIcon } from '../ui/art';
@@ -78,29 +79,37 @@ export function Kitchen({ state, level, visit, act, assist, close, unlocked }: {
   state: KitchenState; unlocked: readonly DecoId[]; level: number; visit: number; act: (a: JourneyAction) => void; assist: boolean; close: () => void;
 }) {
   const stage = state.stage;
-  const request = bakeOrder(level, visit);
+  // the order is fixed for this bake (baking it counts a visit and may raise the level)
+  const [request] = useState(() => bakeOrder(level, visit));
+  const [orderLevel] = useState(level);
+  const matched = stage === 'baked' && orderLevel >= 2 && orderMatched(orderLevel, state.bread, request);
   useEffect(() => {
     if (stage === 'knead') void sound.say(['bake.knead']);
     if (stage === 'top') void sound.say(['bake.top']);
-    if (stage === 'baked') void sound.say(['bake.done'], 'sparkle');
+    // just like the order: ぴったんこ! (anything else is simply a lovely bread too)
+    if (stage === 'baked') void sound.say(matched ? ['praise.pittanko', 'bake.done'] : ['bake.done'], 'sparkle');
     if (stage !== 'oven') return;
     const timer = setTimeout(() => act({ type: 'baked' }), 1600);
     return () => clearTimeout(timer);
-  }, [stage, act]);
+  }, [stage, act, matched]);
   useIdleAssist(assist, () => { if (stage !== 'oven') close(); });
   const shapeItems = SHAPES.map((shape, i) => ({ shape, i })).filter(({ shape, i }) => i < 3 || unlocked.includes(`${shape}-pan`));
   const toppingItems = TOPPINGS.map((topping, i) => ({ topping, i })).filter(({ topping, i }) => i < 4 || unlocked.includes(topping));
+  const arrangingThree = stage === 'top' && orderLevel >= 4;
+  const orderCard = (stage === 'top' || matched) && orderLevel >= 2 && <div className={`bake-request${orderLevel >= 3 ? ' big' : ''}${matched ? ' matched' : ''}`}
+    aria-label="なかまの おねがい" data-testid="bake-request" data-level={orderLevel}>
+    <Friend k="rabbit" size={72} /><Poke><BreadArt bread={request} /></Poke>
+  </div>;
   return <section className="screen adventure kitchen" data-testid="kitchen" data-stage={stage}>
     <div className="kitchen-wall" aria-hidden="true"><i/><i/><i/></div>
-    <div className="worktable">
+    <div className={`worktable${arrangingThree ? ' order-four' : ''}`}>
       <div className="oven-frame" data-stage={stage}><i/><i/><i/></div>
       {stage === 'knead' && <Tap instant className="adventure-action dough" label="きじを こねる" data-testid="knead" onTap={() => act({ type: 'knead' })}>
         <span className="dough-ball" style={{ '--presses': state.presses } as CSSProperties} />
       </Tap>}
-      {stage === 'top' && level >= 2 && <div className="bake-request" aria-label="なかまの おねがい">
-        <Friend k="rabbit" size={72} /><Poke><BreadArt bread={request} /></Poke>
-      </div>}
+      {!arrangingThree && orderCard}
       {stage === 'top' && <div className="pan-work">
+        {arrangingThree && orderCard}
         <div className="ingredient-row shape-row" data-n={shapeItems.length} style={{ '--n': shapeItems.length } as CSSProperties}>
           {shapeItems.map(({ shape, i }) => <Tap instant key={shape} className="ingredient" label={shapes[i]} data-testid={`shape-${shape}`} onTap={() => act({ type: 'shape', shape })}><BreadArt bread={{ shape }} baked={false} /></Tap>)}
         </div>
@@ -119,7 +128,7 @@ export function Kitchen({ state, level, visit, act, assist, close, unlocked }: {
         <Tap instant className="adventure-action oven-action" data-testid="bake-oven" label="かまどで やく" onTap={() => act({ type: 'oven' })}><span className="emoji" aria-hidden="true">🔥</span></Tap>
       </div>}
       {stage === 'oven' && <Poke className="oven-bread oven"><BreadArt bread={state.bread} /></Poke>}
-      {stage === 'baked' && <Tap instant className="oven-bread baked" label="やきたて ぱん" data-testid="baked-bread" onTap={close}><BreadArt bread={state.bread} /></Tap>}
+      {stage === 'baked' && <Tap instant className={`oven-bread baked${matched ? ' matched' : ''}`} label="やきたて ぱん" data-testid="baked-bread" onTap={close}><BreadArt bread={state.bread} /></Tap>}
     </div>
     {stage === 'baked' && <Tap instant className="adventure-action oven-action basket-action invite" data-testid="bake-done" label="かごに いれる" onTap={close}><span className="emoji" aria-hidden="true">🧺</span></Tap>}
     {stage !== 'oven' && stage !== 'baked' && <HomeExit close={close} />}
@@ -127,13 +136,14 @@ export function Kitchen({ state, level, visit, act, assist, close, unlocked }: {
 }
 
 export type RideState = Extract<Journey, { vehicle: Vehicle }>;
-export function Ride({ state, act, assist, close, deliver }: {
-  state: RideState; act: (a: JourneyAction) => void; assist: boolean; close: () => void; deliver: () => void;
+export function Ride({ state, act, assist, close, deliver, level = 1, seed = 0 }: {
+  state: RideState; act: (a: JourneyAction) => void; assist: boolean; close: () => void; deliver: () => void; level?: number; seed?: number;
 }) {
   const { stage, to, vehicle, cargo } = state;
   const train = vehicle === 'train';
   const airship = vehicle === 'airship';
   const [crossing, setCrossing] = useState(false);
+  const packing = stage === 'ready' && level >= 3 && !state.packed;
   useEffect(() => {
     if (stage === 'load') void sound.say(['ride.load']);
     if (stage === 'arrived') void sound.say([...(to === 'camp' ? ['ride.camp-arrive'] : []), cargo ? 'ride.arrive' : 'ride.visit']);
@@ -156,7 +166,8 @@ export function Ride({ state, act, assist, close, deliver }: {
     {stage === 'arrived' && <div className="route-friend"><Friend size={156} k={to === 'forest' ? 'deer' : to === 'harbor' ? 'seal' : to === 'camp' ? 'wolf' : 'bear'} /></div>}
     <div className="route-vehicle"><VehicleArt vehicle={vehicle} />{cargo && stage !== 'load' && <Poke className="vehicle-load"><BreadArt bread={cargo} /></Poke>}</div>
     {stage === 'load' && <Tap instant className="adventure-action route-action invite" label="ぱんを のせる" data-testid="ride-load" onTap={() => act({ type: 'loaded' })}><BreadArt bread={cargo} /></Tap>}
-    {stage === 'ready' && <Tap instant className="adventure-action route-action invite" label="しゅっぱつ" data-testid="ride-depart" onTap={() => act({ type: 'depart' })}><VehicleArt vehicle={vehicle} /></Tap>}
+    {stage === 'ready' && !packing && <Tap instant className="adventure-action route-action invite" label="しゅっぱつ" data-testid="ride-depart" onTap={() => act({ type: 'depart' })}><VehicleArt vehicle={vehicle} /></Tap>}
+    {packing && <PackBoxes level={level} seed={seed} done={misses => act({ type: 'pack', misses })} />}
     {stage === 'travel' && <div className="route-controls">
       <Tap instant className="adventure-action" label={train ? 'きてき' : airship ? 'べる' : 'くらくしょん'} data-testid="ride-horn" onTap={() => { sound.effect(train ? 'steam' : airship ? 'chime' : 'horn'); act({ type: 'signal' }); }}><span className="emoji" aria-hidden="true">📯</span></Tap>
       <Tap instant className="adventure-action" label={train ? 'ふみきり' : airship ? 'ぷろぺら' : 'みちの おと'} data-testid="ride-crossing" onTap={() => {
@@ -172,14 +183,16 @@ export function Ride({ state, act, assist, close, deliver }: {
   </section>;
 }
 
-function MatchPiece({ axis, index }: { axis: MatchAxis; index: number }) {
+function MatchPiece({ axis, index, combo, item }: { axis: MatchAxis; index: number; combo?: ComboPiece; item?: string }) {
+  if (axis === 'combo' && combo) return <ComboShape piece={combo} />;
+  if (item) return <span aria-hidden="true" className="emoji match-item">{wordById(item)?.pic}</span>;
   return axis === 'shape' ? <BreadArt bread={{ shape: SHAPES[index] }} /> :
     axis === 'size' ? <span aria-hidden="true" className={`match-size size-${index}`}><Bun /></span> :
       <span aria-hidden="true" className={`macaron macaron-${index}`} />;
 }
 
 export function MatchGame({ level, round, assist, done }: { level: number; round: number; assist: boolean; done: (firstTry?: boolean) => void }) {
-  const { axis, count, target } = matchRound(level, round);
+  const { axis, count, target, options, group } = matchRound(level, round);
   const [helps, setHelps] = useState(0);
   const [landed, setLanded] = useState(false);
   const missed = useRef(0);
@@ -211,7 +224,7 @@ export function MatchGame({ level, round, assist, done }: { level: number; round
   };
   useIdleAssist(assist, () => choose(target, true));
   const drag = useRef<{x: number; y: number} | null>(null);
-  return <section ref={root} className="screen adventure matching" data-testid="game-match" data-axis={axis}>
+  return <section ref={root} className="screen adventure matching" data-testid="game-match" data-axis={axis} data-count={count}>
     {!landed && <div className="match-sample" data-testid="match-sample" data-target={target}
       onPointerDown={e => {
         if (drag.current || !instantOk(e.clientX, e.clientY)) return;
@@ -230,12 +243,14 @@ export function MatchGame({ level, round, assist, done }: { level: number; round
         const item = document.elementsFromPoint(e.clientX, e.clientY).map(el => el.closest<HTMLElement>('[data-option]')).find(Boolean);
         if (item) choose(Number(item.dataset.option));
       }} onPointerCancel={e => { drag.current = null; e.currentTarget.style.transform = ''; }}>
-      <MatchPiece axis={axis} index={target} />
+      <MatchPiece axis={axis} index={target} combo={options?.[target]} item={group?.sample} />
     </div>}
-    <div className="match-options">{Array.from({ length: count }, (_, i) =>
+    <div className={`match-options n-${count}`}>{Array.from({ length: count }, (_, i) =>
       <Tap key={i} instant squish={false} quiet className={`match-tray${helps >= 2 ? i === target ? ' invite' : ' faded' : ''}${landed && i === target ? ' matched' : ''}`}
-        data-option={i} label={MATCH_NAMES[axis][i]} onTap={() => choose(i)} disabled={landed || (helps >= 2 && i !== target)}>
-        <MatchPiece axis={axis} index={i} />
+        data-option={i} label={group ? wordById(group.items[i])!.name :
+          options ? `${COMBO_NAMES.color[options[i].color]} ${COMBO_NAMES.shape[options[i].shape]}` : MATCH_NAMES[axis as keyof typeof MATCH_NAMES][i]}
+        onTap={() => choose(i)} disabled={landed || (helps >= 2 && i !== target)}>
+        <MatchPiece axis={axis} index={i} combo={options?.[i]} item={group?.items[i]} />
       </Tap>)}</div>
   </section>;
 }
@@ -246,46 +261,52 @@ export function WashGame({ level, index, assist, done }: { level: number; index:
   const live = useRef(state);
   const drag = useRef<{x: number; y: number; moved: boolean} | null>(null);
   const finish = useRef(done);
-  const sorted = useRef(false);
+  const [sorting] = useState(() => sortRound(level, index));
   const helped = useRef(false);
+  const assisted = useRef(false);
   const [hint, setHint] = useState(false);
+  const tidy = mode === 'toys' && level >= 1 ? sorting.items.length : 3;
   finish.current = done;
   useEffect(() => {
     const id = { scrub: 'start', rinse: 'rinse', dry: 'dry', tidy: 'tidy', done: 'done' }[state.phase];
     void sound.say([`wash.${id}`], state.phase === 'done' ? 'sparkle' : undefined);
     if (state.phase !== 'done') return;
-    const timer = setTimeout(() => finish.current(sorted.current ? !helped.current : undefined), 1150);
+    // washing, hand washing and tidying all count: first try unless a wrong box needed a hint
+    const timer = setTimeout(() => finish.current(assisted.current ? undefined : !helped.current), 1150);
     return () => clearTimeout(timer);
   }, [state.phase, mode]);
   const step = (n: number) => {
     const current = live.current;
-    const next = washStep(mode, current, n);
+    const next = washStep(mode, current, n, tidy);
     if (next === current) return;
     live.current = next;
     setState(next);
     if (current.phase === next.phase) sound.effect(next.phase === 'rinse' ? 'whoosh' : 'puni');
   };
-  useIdleAssist(assist, () => { sorted.current = false; step(8); });
+  useIdleAssist(assist, () => { assisted.current = true; step(8); });
   const select = (option: WashMode) => {
     if (live.current.amount || (live.current.phase !== 'scrub' && live.current.phase !== 'tidy')) return;
     setMode(option);
     setHint(false);
-    sorted.current = false;
     helped.current = false;
     live.current = startWash(option);
     setState(live.current);
   };
   const sort = (box: number) => {
-    if (box !== live.current.amount % 2) {
+    const item = sorting.items[live.current.amount];
+    if (!item || live.current.phase !== 'tidy') return;
+    if (box !== item.box) {
+      // that box is for other things: name the thing, then show its box
       helped.current = true;
       setHint(true);
-      void sound.say(['match.help']);
+      void sound.say([`word.${item.id}.that`, 'match.help']);
       return;
     }
-    sorted.current = true;
     setHint(false);
+    void sound.say([`word.${item.id}.name`], 'pop');
     step(1);
   };
+  const current = sorting.items[state.amount];
   const brush = state.phase === 'scrub' ? '🧽' : state.phase === 'rinse' ? '🚿' : state.phase === 'dry' ? '🧻' : '✨';
   const mud = state.phase === 'scrub' ? 1 - state.amount / 10 : state.phase === 'rinse' ? (8 - state.amount) / 36 : 0;
   return <section className="screen adventure washing" data-testid="game-wash" data-phase={state.phase} data-mode={mode}>
@@ -294,10 +315,12 @@ export function WashGame({ level, index, assist, done }: { level: number; index:
       <Tap className="ingredient" label="てあらい" data-testid="wash-hands" onTap={() => select('hands')}><span aria-hidden="true" className="emoji">👐</span></Tap>
       <Tap className="ingredient" label="おかたづけ" data-testid="wash-toys" onTap={() => select('toys')}><span aria-hidden="true" className="emoji">🧸</span></Tap>
     </div>
-    {mode === 'toys' && level >= 1 && state.phase === 'tidy' ? <div className="toy-sort" aria-label="おもちゃを はこへ">
-      <span className="emoji sort-toy" aria-hidden="true">{['🧸','🚗','🧸'][state.amount]}</span>
-      {[0,1].map((box) => <Tap key={box} quiet className={`adventure-action${hint && box === state.amount % 2 ? ' invite' : ''}`}
-        label={box === 0 ? 'ぬいぐるみの はこ' : 'くるまの はこ'} onTap={() => sort(box)}><span className="emoji" aria-hidden="true">{box === 0 ? '🧸' : '🚗'}</span></Tap>)}
+    {mode === 'toys' && level >= 1 && state.phase === 'tidy' && current ? <div className="toy-sort" aria-label="おもちゃを はこへ" data-boxes={sorting.boxes} data-testid="toy-sort">
+      <span className="emoji sort-toy" aria-hidden="true" data-item={current.id} data-box={current.box}>{wordById(current.id)?.pic}</span>
+      <span className="sort-left" aria-hidden="true">{sorting.items.slice(state.amount + 1).map((it) => <i key={it.id} />)}</span>
+      {Array.from({ length: sorting.boxes }, (_, box) => <Tap key={box} instant quiet className={`adventure-action sort-box${hint && box === current.box ? ' invite' : ''}`}
+        label={['どうぶつの はこ', 'のりものの はこ', 'たべものの はこ'][box]} data-testid={`sort-box-${box}`} onTap={() => sort(box)}>
+        <span className="emoji" aria-hidden="true">{SORT_ICONS[box]}</span></Tap>)}
     </div> : <button type="button" className="wash-target" disabled={state.phase === 'done'} aria-label={state.phase === 'tidy' ? 'はこへ ぽん' : 'ごしごし'} data-testid="wash-target"
       onPointerDown={e => { if (e.isPrimary) { drag.current = { x: e.clientX, y: e.clientY, moved: false }; e.currentTarget.setPointerCapture(e.pointerId); } }}
       onPointerMove={e => {
@@ -320,6 +343,66 @@ export function WashGame({ level, index, assist, done }: { level: number; index:
 
 function HomeExit({ close }: { close: () => void }) {
   return <Tap className="adventure-exit" label="ひろばへ もどる" data-testid="journey-back" onTap={close}><HouseIcon /></Tap>;
+}
+
+const SORT_ICONS = SORT_BOXES.map(b => b.icon);
+const COMBO_COLORS = ['#ee6a63', '#4f9be3', '#f5c43c'];
+
+/** A colour × shape mark: circle, triangle or square in red, blue or yellow. */
+export function ComboShape({ piece, outline = false }: { piece: ComboPiece; outline?: boolean }) {
+  const fill = outline ? 'none' : COMBO_COLORS[piece.color];
+  const stroke = outline ? COMBO_COLORS[piece.color] : '#00000026';
+  const common = { fill, stroke, strokeWidth: outline ? 9 : 5, strokeLinejoin: 'round' as const, strokeDasharray: outline ? '14 9' : undefined };
+  return <svg viewBox="0 0 100 100" aria-hidden="true" className="combo-shape" data-shape={piece.shape} data-color={piece.color}>
+    {piece.shape === 0 ? <circle cx="50" cy="52" r="38" {...common} /> : piece.shape === 1 ?
+      <path d="M50 12 90 86H10Z" {...common} /> : <rect x="14" y="16" width="72" height="72" rx="10" {...common} />}
+  </svg>;
+}
+
+/** のりもの L3/L4: put the boxes whose marks are drawn on the cargo bed on board, then leave. */
+function PackBoxes({ level, seed, done }: { level: number; seed: number; done: (misses: number) => void }) {
+  const [round] = useState(() => packRound(level, seed));
+  const [filled, setFilled] = useState<number[]>([]);
+  const [stays, setStays] = useState<number[]>([]);
+  const misses = useRef(0);
+  const finished = useRef(false);
+  const root = useRef<HTMLDivElement>(null);
+  useEffect(() => { void sound.say(['ride.load', 'match.start']); }, []);
+  const take = (box: number) => {
+    if (finished.current || stays.includes(box)) return;
+    const slot = round.slots.findIndex((s, i) => !filled.includes(i) && samePiece(s, round.boxes[box]));
+    const el = root.current?.querySelector(`[data-box="${box}"]`) ?? null;
+    if (slot < 0) {
+      // no such mark on the cargo bed: this box waits at the station (shown, never scolded)
+      misses.current++;
+      setStays(s => [...s, box]);
+      anim(el, 'wobble');
+      void sound.say(['match.help']);
+      return;
+    }
+    const next = [...filled, slot];
+    setFilled(next);
+    sound.effect('pop');
+    if (next.length === round.slots.length) {
+      finished.current = true;
+      void sound.say(['match.done'], 'sparkle');
+      setTimeout(() => done(misses.current), 900);
+    }
+  };
+  const loaded = (box: number) => filled.some(i => samePiece(round.slots[i], round.boxes[box]));
+  return <div className="pack" ref={root} data-testid="pack" data-slots={round.slots.length}>
+    <div className="pack-slots" aria-hidden="true">
+      {round.slots.map((s, i) => <span key={i} className={`pack-slot${filled.includes(i) ? ' on' : ''}`} data-slot={i}>
+        <ComboShape piece={s} outline={!filled.includes(i)} />
+      </span>)}
+    </div>
+    <div className="pack-boxes">
+      {round.boxes.map((b, i) => <Tap key={i} instant className={`pack-box${stays.includes(i) ? ' stays' : ''}${loaded(i) ? ' loaded' : ''}`}
+        label="にもつ" data-box={i} data-testid={`pack-box-${i}`} disabled={loaded(i) || stays.includes(i)} onTap={() => take(i)}>
+        <span className="pack-crate" aria-hidden="true"><ComboShape piece={b} /></span>
+      </Tap>)}
+    </div>
+  </div>;
 }
 
 export const arrivalGames = (zone: Zone) => zone === 'forest' ? ['peek', 'match', 'word'] as const :

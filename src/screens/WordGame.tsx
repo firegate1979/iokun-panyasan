@@ -127,7 +127,8 @@ function WordRoundScreen({ level, recent, first, assist, onRound, pool, known, c
         busy.current = true;
         burst(el);
         await speak(cues.bookDone(w.id), 1600, 'sparkle');
-        onRound({ words: next.touched });
+        // a finished picture book counts: two of them bring the questions (L1) back
+        onRound({ words: next.touched, firstTry: assisted ? undefined : true, level: round.level });
       } else void sound.say(cues.named(w.id), 'pop');
       return;
     }

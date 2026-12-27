@@ -6,12 +6,23 @@ import { CATEGORY_LABEL, HOME_IDEA, wordById, WORDS } from '../logic/catalog';
 import { COUNT_WORDS } from '../logic/feed';
 import type { Crowd, NextUp, Save, Settings } from '../logic/save';
 import { MINUTE, remainingMs, type TimeLimit } from '../logic/playTime';
-import type { LevelSetting } from '../logic/zpd';
+import { effectiveLevel, LEVEL_RANGE, type GameKind } from '../logic/zpd';
 import { SLOT_COUNT } from '../photo/photoStore';
 
 export type PhotoSlot = { slot: number; url: string };
 
 const KIND_LABEL = { word: 'ことばタッチ', feed: 'パンをどうぞ', peek: 'いないいないばあ', match: 'ぴったんこ', wash: 'ごしごし', bake: 'パンづくり', ride: 'のりもの配達' } as const;
+/** What each step plays (L0–L4), for the parents' level panel. */
+const LEVEL_HINT: Record<GameKind, readonly string[]> = {
+  word: ['絵本', '2択', '3択', '同じ仲間4択', '2語文・見分け4択'],
+  feed: ['', 'ひとつ', 'ふたつ（余分から）', 'みっつ・お皿えらび', 'わけっこ（1こ/2こずつ）'],
+  peek: ['布1枚', '2か所', '3か所', '2人から指名', '入れかわりを目で追う'],
+  match: ['', '2択', '3択', '4択・大中小', '色×かたち・なかま分け'],
+  wash: ['洗車', '洗う・2箱', '洗う・2箱', '4〜5個を2箱', '5個を3箱'],
+  bake: ['自由', '自由', '具の注文', 'かたち＋具', '生地＋かたち＋具'],
+  ride: ['出発', '汽笛・ふみきり', '汽笛・ふみきり', '荷物2つを積む', '荷物3つを積む'],
+};
+export type LevelPreset = 'auto' | 'step' | 'big';
 
 function Choice<T extends string | number>({ value, options, onChange, name }: {
   value: T; options: readonly (readonly [T, string])[]; onChange: (v: T) => void; name: string;
@@ -35,10 +46,11 @@ export function homeIdea(save: Save): string {
   return 'おさんぽ中に見つけたものを指さして、名前を言ってあげるだけで十分なことばあそびになります。';
 }
 
-export function Parent({ save, photos, onSettings, onWake, onExtra, onSleep, migrated, onClose, onAddPhoto, onRemovePhoto, onClearPhotos, photoError, cloud }: {
+export function Parent({ save, photos, onSettings, onWake, onExtra, onSleep, migrated, onClose, onAddPhoto, onRemovePhoto, onClearPhotos, photoError, cloud, onLevel, onPreset }: {
   save: Save; photos: PhotoSlot[]; cloud?: ReactNode;
   onSettings: (s: Partial<Settings>) => void; onWake: () => void; onExtra: () => void; onSleep: () => void; migrated: boolean; onClose: () => void;
   onAddPhoto: (file: File) => void; onRemovePhoto: (slot: number) => void; onClearPhotos: () => void; photoError?: string;
+  onLevel?: (kind: GameKind, level: number) => void; onPreset?: (preset: LevelPreset) => void;
 }) {
   const s = save.settings;
   const t = save.today;
@@ -104,6 +116,29 @@ export function Parent({ save, photos, onSettings, onWake, onExtra, onSleep, mig
 
       {cloud}
 
+      <section className="p-card p-levels" aria-label="あそびの段階" data-testid="parent-levels">
+        <h2>あそびの段階</h2>
+        <div className="p-presets">
+          <button type="button" className={s.level === 'auto' ? 'on' : ''} aria-pressed={s.level === 'auto'} onClick={() => (onPreset ? onPreset('auto') : onSettings({ level: 'auto' }))} data-testid="level-auto">じどう（おすすめ）</button>
+          <button type="button" onClick={() => onPreset?.('step')} data-testid="level-step">🚀 ぜんぶ ステップアップ<small>L2 ふつう〜</small></button>
+          <button type="button" onClick={() => onPreset?.('big')} data-testid="level-big">🌟 ぜんぶ おにいちゃん<small>L3〜L4 むずかしめ</small></button>
+        </div>
+        {s.level !== 'auto' && <p className="chip" data-testid="level-fixed">いまは全部を L{s.level} に固定しています。「じどう」か ＋／− で自動にもどります。</p>}
+        <ul className="p-level-list">
+          {(Object.keys(KIND_LABEL) as GameKind[]).map((k) => {
+            const lv = effectiveLevel(k, save.zpd[k], s.level);
+            const { min, max } = LEVEL_RANGE[k];
+            return <li key={k} data-testid={`level-row-${k}`} data-level={lv}>
+              <span className="p-level-name">{KIND_LABEL[k]}<small>{LEVEL_HINT[k][lv]}</small></span>
+              <button type="button" className="p-step" aria-label={`${KIND_LABEL[k]}を1段下げる`} disabled={lv <= min} onClick={() => onLevel?.(k, lv - 1)} data-testid={`level-down-${k}`}>−</button>
+              <b className="p-level-value" data-testid={`level-${k}`}>Lv.{lv}</b>
+              <button type="button" className="p-step" aria-label={`${KIND_LABEL[k]}を1段上げる`} disabled={lv >= max} onClick={() => onLevel?.(k, lv + 1)} data-testid={`level-up-${k}`}>＋</button>
+            </li>;
+          })}
+        </ul>
+        <small className="mut">じどう：迷わずにできた回が4回つづくか、5回中4回になると、その日のうちでも1段上がります。手伝いが5回中4回になったら1段下がります。＋／−やまとめボタンで変えても「じどう」のまま、そこから続きます。家族クラウドでは、ことば・いないいないばあの L4 は L3 として共有され、この端末では L4 のまま遊べます。</small>
+      </section>
+
       <section className="p-card" aria-label="なかま写真スロット" data-testid="photo-slots">
         <h2>なかま写真スロット（{photos.length}/{SLOT_COUNT}）</h2>
         <p className="sm">ご家庭で撮った写真や、自作のイラストを登録すると、ひろばに「写真スタンド」として登場し、あそびの丸いバッジにもなります。</p>
@@ -151,10 +186,6 @@ export function Parent({ save, photos, onSettings, onWake, onExtra, onSleep, mig
         <div className="p-field">おんがく<Choice name="music" value={s.music ? 1 : 0} options={[[1, 'ON'], [0, 'OFF']]} onChange={(v) => onSettings({ music: v === 1 })} /></div>
         <div className="p-field">ひろばのにぎやかさ
           <Choice<Crowd> name="crowd" value={s.crowd} options={[[4, '4体'], [8, '8体'], [12, '12体']]} onChange={(v) => onSettings({ crowd: v })} />
-        </div>
-        <div className="p-field">あそびの段階
-          <Choice<LevelSetting> name="level" value={s.level} options={[['auto', '自動'], [0, 'L0'], [1, 'L1'], [2, 'L2'], [3, 'L3']]} onChange={(v) => onSettings({ level: v })} />
-          <small className="mut">自動：別の日にも1回目でできたら1段上げ、迷いが続いたら1段下げます。ことばは絵本から同じ仲間の選択へ進み、慣れた語を組み合わせた2語の問いが出ます。パンはひとつ→ふたつ→みっつ→2人に1個ずつのわけっこ。ばあ L0布1枚→2か所→3か所→2人から指名。</small>
         </div>
         <div className="p-field">おやすみの あとに出す絵
           <Choice<NextUp> name="nextUp" value={s.nextUp} options={[['none', 'なし'], ['bath', 'おふろ'], ['meal', 'ごはん'], ['bed', 'ねんね']]} onChange={(v) => onSettings({ nextUp: v })} />

@@ -24,6 +24,10 @@ const select = <K extends string, V>(keys: readonly K[], fn: (key: K) => V) =>
 const games = (schema: number) => schema === 2 ? KINDS : OLD;
 const uniqueWords = (ids: string[], schema: number) =>
   [...new Set(ids.filter(id => schema === 2 ? cats.has(id) : oldIds.has(id)))];
+/** The deployed family Worker (afc1099) stores word and peek up to L3 only. The
+ * device keeps L4 locally; the cloud copy carries L3 and is never applied back
+ * over a local L4 of the same reset epoch. */
+export const CLOUD_LEVEL_MAX: Partial<Record<keyof Save['zpd'], number>> = { word: 3, peek: 3 };
 
 type Shared = Pick<Save['settings'], 'sessionsPerDay' | 'level' | 'nextUp'>;
 export type IoDoc = {
@@ -65,7 +69,7 @@ function project(doc: IoDoc, schema: number): IoDoc {
   const kinds = select(games(v), k => count(stats.kinds?.[k])) as Stats['kinds'];
   const zpd = select(games(v), k => {
     const state = doc.zpd[k], range = LEVEL_RANGE[k];
-    return { level: Math.max(range.min, count(state?.level ?? range.start, k === 'word' ? 3 : range.max)),
+    return { level: Math.max(range.min, count(state?.level ?? range.start, CLOUD_LEVEL_MAX[k] ?? range.max)),
       hist: (state?.hist ?? []).filter(o => DATE.test(o.day) && typeof o.firstTry === 'boolean').slice(-8)
         .map(o => ({ day: o.day, firstTry: o.firstTry })) };
   });
@@ -134,8 +138,8 @@ export function fromDoc(doc: IoDoc, local: Save, day = dayKey()): Save {
     ...local, cloudEpoch: doc.epoch, opened: doc.opened, ...(v2 ? { legacyBase: doc.legacyBase, v2Opened: doc.v2Opened } : {}),
     zpd: {
       ...local.zpd, ...doc.zpd,
-      ...(local.zpd.word.level === 4 && doc.zpd.word?.level === 3 && doc.epoch === local.cloudEpoch ?
-        { word: local.zpd.word } : {}),
+      ...Object.fromEntries(KINDS.filter(k => CLOUD_LEVEL_MAX[k] !== undefined && local.zpd[k].level > CLOUD_LEVEL_MAX[k]! &&
+        doc.zpd[k]?.level === CLOUD_LEVEL_MAX[k] && doc.epoch === local.cloudEpoch).map(k => [k, local.zpd[k]])),
     }, playTime,
     recentWords: [...new Set([...(!v2 ? local.recentWords.filter(id => !oldIds.has(id)) : []), ...doc.recentWords])].slice(-30),
     settings: { ...local.settings, ...doc.settings }, today, history,
