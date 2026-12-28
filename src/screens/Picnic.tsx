@@ -85,12 +85,12 @@ export function Picnic({ save, form, hasPrize, complete, leave }: {
     };
     if (task.kind === 'peek') {
       void sound.say([picnicCues.ready]);
-      timer = setTimeout(() => { if (live) setPhase('hide'); }, 1800);
+      timer = setTimeout(() => { if (live) setPhase('hide'); }, 950);
     } else if (task.kind === 'word' || task.kind === 'number' && task.id === 'breadPlate') {
       void sound.say([task.voice]).then(ready, () => ready(false));
     } else {
       if (task.kind === 'match') void sound.say([picnicCues.match]);
-      timer = setTimeout(() => ready(), 650);
+      timer = setTimeout(() => ready(), 0);
     }
     return () => { live = false; clearTimeout(timer); };
   }, [step, phase, task]);
@@ -131,7 +131,11 @@ export function Picnic({ save, form, hasPrize, complete, leave }: {
     else setMotor(n => n + 1);
   };
   const choose = (index: number) => {
-    if (!interactive.current || phase !== 'choose') return;
+    if (!interactive.current || phase !== 'choose') {
+      // Never leave a tap dead during prompt/hide/move: gentle feedback sound without corrupting the measurement.
+      if (phase === 'prompt' || phase === 'hide' || phase === 'move') sound.effect('puni');
+      return;
+    }
     interactive.current = false;
     // If the browser couldn't play a listening prompt, use a visual cue and skip that measurement.
     if (heard || task.kind !== 'word' && task.id !== 'breadPlate') {
@@ -149,7 +153,7 @@ export function Picnic({ save, form, hasPrize, complete, leave }: {
   };
   const option = (i: number, image: ReactNode, label = 'これ') =>
     <Tap key={i} instant quiet className="picnic-card" label={label} data-testid="picnic-choice"
-      disabled={phase !== 'choose'} onTap={() => choose(i)}>{image}</Tap>;
+      onTap={() => choose(i)}>{image}</Tap>;
 
   const [x, y] = motorPositions[motor];
   return <section className="picnic-screen" aria-label="くるりごうの わくわくぴくにっくびん" data-testid="picnic"
@@ -206,7 +210,7 @@ function PeekPictures({ task, phase, moved, choose }: {
     const displaced = moved || moving;
     const style = { '--picnic-to': displaced ? dest : i } as CSSProperties;
     return <Tap key={i} instant quiet className={'picnic-card picnic-bush' + (moving && target ? ' picnic-bush-moving' : '')}
-      data-destination={displaced ? dest : i} data-testid="picnic-choice" label="くさむら" disabled={phase !== 'choose'} style={style} onTap={() => choose(dest)}>
+      data-destination={displaced ? dest : i} data-testid="picnic-choice" label="くさむら" style={style} onTap={() => choose(dest)}>
       <Bush />
       {phase === 'prompt' && (target || hidden) && <Friend className="picnic-hider" k={target ? task.target : hidden!} size={108} />}
     </Tap>;

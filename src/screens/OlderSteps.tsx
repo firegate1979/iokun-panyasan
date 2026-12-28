@@ -235,24 +235,46 @@ function ErrandCards({ pool, assist, first, onRound }: Omit<RoundProps, 'seed'> 
   const call = cards.slice(0, 2).map(w => `word.${w.id}.name`);
   const play = useSteps(targets, assist, firstTry => onRound({ firstTry, words: cards.slice(0, 2).map(w => w.id) }),
     'praise.pittanko');
-  const [listening, setListening] = useState(true);
   const [preview, setPreview] = useState(false);
-  const replay = async (intro = false) => {
-    setListening(true);
-    const heard = await Promise.race([sound.say([...(intro ? ['intro.word'] : []), ...(play.step === 0 ? [call[0], 0.4, call[1]] : [call[1]])]),
+  const callStarted = useRef(false);
+  const alive = useRef(true);
+  const startCall = async (intro = false) => {
+    if (intro) {
+      const introDone = sound.say(['intro.word']);
+      if (sound.running) {
+        await introDone;
+        if (!alive.current || callStarted.current) return;
+      }
+    }
+    if (!alive.current) return;
+    callStarted.current = true;
+    const heard = await Promise.race([sound.say(play.step === 0 ? [call[0], 0.4, call[1]] : [call[1]]),
       wait(8000).then(() => false)]);
-    if (!heard) {
+    if (!heard && alive.current) {
       setPreview(true);
       await wait(1350);
-      setPreview(false);
+      if (alive.current) setPreview(false);
     }
-    setListening(false);
   };
-  useEffect(() => { void replay(first); }, []);
+  useEffect(() => {
+    alive.current = true;
+    void startCall(first);
+    return () => { alive.current = false; };
+  }, []);
+  const pick = (i: number) => {
+    if (!callStarted.current) {
+      // Skip intro and read the errand right away without counting an unfair miss.
+      callStarted.current = true;
+      sound.effect('puni');
+      void sound.say([call[0], 0.4, call[1]]);
+      return;
+    }
+    play.choose(i);
+  };
   return <div className="game older-step word-step" data-level={5}>
     <div className="step-example">
       <Tap instant quiet label="もういちど きく" className="step-choice step-listen" data-picture="🔊"
-        disabled={listening || play.complete} onTap={() => void replay()}>{null}</Tap>
+        disabled={play.complete} onTap={() => void startCall()}>{null}</Tap>
       <div className="errand-basket" aria-label="おつかいかご">{targets.map(i =>
         <span key={i}>{(preview || i < play.step) && <WordPicture w={cards[i]} />}</span>)}</div>
     </div>
@@ -261,8 +283,8 @@ function ErrandCards({ pool, assist, first, onRound }: Omit<RoundProps, 'seed'> 
         data-target={i === play.target || undefined} data-testid={`errand-${i}`}
         data-cued={play.misses >= 2 && play.target === i || undefined}
         data-faded={play.faded(i) || targets.indexOf(i) >= 0 && i < play.step || undefined}
-        disabled={listening || play.complete || play.faded(i) || targets.indexOf(i) >= 0 && i < play.step}
-        onTap={() => play.choose(i)}><WordPicture w={cards[i]} /></Tap>)}
+        disabled={play.complete || play.faded(i) || targets.indexOf(i) >= 0 && i < play.step}
+        onTap={() => pick(i)}><WordPicture w={cards[i]} /></Tap>)}
     </Options>
   </div>;
 }
@@ -306,14 +328,14 @@ export function BakeOlder({ seed, assist, onRound, close }: Omit<RoundProps, 'on
           <BreadArt bread={cook(i)} />}</span>
       </Tap>)}
       <Tap instant quiet label="もういちど きく" className="step-choice step-listen" data-picture="🔊"
-        disabled={shown || play.complete} onTap={() => void replay()}>{null}</Tap>
+        disabled={play.complete} onTap={() => void replay()}>{null}</Tap>
     </div>
     {baked ? <div className="pair-oven" aria-hidden="true"><BreadArt bread={cook(order[requested])} /></div> :
     <Options label="ぱんを やく">
       {choices.map((topping, i) => <Tap key={topping} instant quiet label={toppingNames[topping]} className="step-choice"
         data-testid={`pair-oven-${topping}`} data-target={i === play.target || undefined} data-faded={play.faded(i) || undefined}
         data-cued={play.misses >= 2 && play.target === i || undefined}
-        disabled={shown || play.complete || play.faded(i)} onTap={() => play.choose(i)}><BreadArt bread={cook(i)} baked={false} /></Tap>)}
+        disabled={play.complete || play.faded(i)} onTap={() => play.choose(i)}><BreadArt bread={cook(i)} baked={false} /></Tap>)}
     </Options>}
     <Tap className="adventure-exit" label="ひろばへ もどる" data-testid="journey-back" onTap={close}><HouseIcon /></Tap>
   </section>;

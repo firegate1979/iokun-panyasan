@@ -27,7 +27,8 @@ export function PeekGame({ level, friends, first, assist, onRound, tent = false 
   const [fly, setFly] = useState<number | null>(null);
   const [shift, setShift] = useState<Record<number, number>>({});
   const [shuffles, setShuffles] = useState(0);
-  const busy = useRef(true);
+  const hidingDone = useRef(false);
+  const settled = useRef(false);
   const oldSpot = round.swap ? slotsAfterSwap(round)[round.targetSpot] : undefined;
   const oldSpotTap = useRef(false);
   const root = useRef<HTMLDivElement>(null);
@@ -38,23 +39,25 @@ export function PeekGame({ level, friends, first, assist, onRound, tent = false 
     (async () => {
       const intro = cues.peekIntro(first);
       if (round.level <= 0) {
-        if (intro.length) await speak(intro, 200);
+        if (intro.length) void sound.say(intro);
+        setHiding(true); // the cloth comes down right away over the friend
+        await wait(350);
         if (!live) return;
-        setHiding(true); // the cloth comes down over the friend
-        await wait(500);
-        if (!live) return;
-        await speak([where], 300);
+        hidingDone.current = true;
+        void sound.say([where]);
       } else {
-        await speak([...intro, 'peek.watch'], 1200);
+        void sound.say([...intro, 'peek.watch']);
+        await wait(intro.length ? 300 : 150);
         if (!live) return;
         setHiding(true);
-        // いなーい、いなーい…… while they hide
-        await speak(cues.inai(), 900, 'whoosh');
+        // いなーい、いなーい…… while they hide (never blocks tapping once hidden)
+        void sound.say(cues.inai(), 'whoosh');
+        await wait(450);
         if (!live) return;
         const positions: Record<number, number> = {};
         for (const swap of [round.swap, round.secondSwap]) {
           if (!swap) continue;
-          await wait(350);
+          await wait(250);
           if (!live) return;
           const [x, y] = swap;
           const spot = (i: number) => root.current?.querySelector<HTMLElement>(`[data-spot="${i}"]`);
@@ -72,26 +75,32 @@ export function PeekGame({ level, friends, first, assist, onRound, tent = false 
           sound.effect('whoosh');
           setShift({ ...positions });
           setShuffles(n => n + 1);
-          await wait(SWAP_MS + 250);
+          await wait(SWAP_MS + 200);
           if (!live) return;
         }
-        await speak([where], 300);
+        hidingDone.current = true;
+        void sound.say([where]);
       }
-      if (live) busy.current = false;
     })();
     sound.prefetch([`${calleeOf(round.target)}.baa`, 'peek.found1', 'peek.found2', 'io.found', 'peek.inai']);
     return () => { live = false; };
   }, [first, round.level, round.target, round.swap, round.secondSwap, where]);
 
   const touch = async (spot: number, assisted = false) => {
-    if (busy.current) return;
+    if (settled.current) return;
+    const el = root.current?.querySelector(`[data-spot="${spot}"]`) ?? null;
+    if (!hidingDone.current) {
+      // During the brief hiding/swap animation, rustle the bush so taps always feel alive.
+      anim(el, 'wobble');
+      sound.effect('puni');
+      return;
+    }
     const [next, res] = touchSpot(playRef.current, spot);
     if (res.kind === 'ignored') return;
     if (!assisted && playRef.current.misses === 0) oldSpotTap.current = spot === oldSpot;
     setPlay(next);
-    const el = root.current?.querySelector(`[data-spot="${spot}"]`) ?? null;
     if (res.kind === 'found') {
-      busy.current = true;
+      settled.current = true;
       if (round.level <= 0) {
         // the classic: いなーい、いなーい…… (hold) → the friend's own ばあっ！ → みーつけた！
         await speak(cues.inai(), 600);
@@ -105,18 +114,18 @@ export function PeekGame({ level, friends, first, assist, onRound, tent = false 
         observation: oldSpot === undefined ? undefined : { key: 'preSwapTap', hit: oldSpotTap.current } });
       return;
     }
-    busy.current = true;
+    // Never lock other bushes while the wrong-bush narration plays.
     anim(el, 'wobble');
     if (res.kind === 'other') {
       setShown((s) => [...s, spot]);
-      await speak(cues.other(res.friend, round.target), 600, 'pop');
-      setShown((s) => s.filter((x) => x !== spot));
+      void speak(cues.other(res.friend, round.target), 600, 'pop').then(() => {
+        setShown((s) => s.filter((x) => x !== spot));
+      });
     } else {
       setFly(spot);
       setTimeout(() => setFly(null), 1600);
-      await speak(cues.butterfly(), 900, 'flutter');
+      void sound.say(cues.butterfly(), 'flutter');
     }
-    busy.current = false;
   };
 
   useIdleAssist(assist, () => void touch(round.targetSpot, true));

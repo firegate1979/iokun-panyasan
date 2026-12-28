@@ -3,6 +3,7 @@
 import { useIdleAssist } from './useIdleAssist';
 import { useEffect, useRef, useState } from 'react';
 import { cues } from '../audio/lines';
+import { sound } from '../audio/sound';
 import type { Prize } from '../logic/gacha';
 import { DecoArt, FaceArt } from '../ui/art';
 import { anim, burst, speak } from '../ui/fx';
@@ -16,16 +17,11 @@ export function PrizeArt({ prize }: { prize: Prize }) {
 
 export function Gacha({ prize, assist, onOpened }: { prize: Prize; assist: boolean; onOpened: () => void }) {
   const [stage, setStage] = useState<'ready' | 'turning' | 'out' | 'open'>('ready');
-  const busy = useRef(true);
+  const busy = useRef(false);
   const root = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    let live = true;
-    (async () => {
-      await speak(cues.gachaStart(), 600);
-      if (live) busy.current = false;
-    })();
-    return () => { live = false; };
+    void sound.say(cues.gachaStart());
   }, []);
 
   const turn = async () => {
@@ -34,8 +30,8 @@ export function Gacha({ prize, assist, onOpened }: { prize: Prize; assist: boole
     setStage('turning');
     await speak(cues.gachaTurn(), 1150, 'crank');
     setStage('out');
-    await speak(cues.gachaOut(), 500, 'roll');
     busy.current = false;
+    void sound.say(cues.gachaOut(), 'roll');
   };
 
   const open = async () => {

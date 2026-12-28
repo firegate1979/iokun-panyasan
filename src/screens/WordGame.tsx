@@ -10,7 +10,7 @@ import type { Word } from '../logic/catalog';
 import { makeWordRound, startWord, touchWord, type WordPlay } from '../logic/word';
 import { Swatch } from '../ui/art';
 import { Friend } from '../ui/Friend';
-import { anim, burst, speak, wait } from '../ui/fx';
+import { anim, burst, speak } from '../ui/fx';
 import { Tap } from '../ui/Tap';
 
 import type { Observation } from '../picnic/protocol';
@@ -87,7 +87,8 @@ function WordRoundScreen({ level, recent, first, assist, onRound, pool, known, c
   const [play, setPlayState] = useState<WordPlay>(() => startWord(round));
   const playRef = useRef(play);
   const setPlay = (p: WordPlay) => { playRef.current = p; setPlayState(p); };
-  const busy = useRef(true);
+  const settled = useRef(false);
+  const askStarted = useRef(!round.target);
   const partial = useRef(false);
   const root = useRef<HTMLDivElement>(null);
   const [ask] = useState(() => (round.phrase ? `phrase.${round.phrase.id}.ask` : round.target ? cues.ask(round.target.id) : cues.book()));
@@ -96,14 +97,22 @@ function WordRoundScreen({ level, recent, first, assist, onRound, pool, known, c
   useEffect(() => {
     let live = true;
     (async () => {
-      await speak([...(first ? cues.wordIntro() : []), ask], 300);
-      if (live) busy.current = false;
+      if (first && round.target) {
+        const intro = sound.say(cues.wordIntro());
+        if (sound.running) {
+          await intro;
+          if (!live || askStarted.current) return;
+        }
+      }
+      if (!live || askStarted.current) return;
+      askStarted.current = true;
+      void sound.say([ask]);
       lastTouch.current = performance.now();
     })();
     sound.prefetch(round.cards.flatMap((w) => [`word.${w.id}.name`, `word.${w.id}.that`, `word.${w.id}.here`]));
     // the child's turn: if nothing happens for a while, ask once more in other words
     const nudge = setInterval(() => {
-      if (!live || busy.current || playRef.current.done || !round.target || performance.now() - lastTouch.current < 9000) return;
+      if (!live || settled.current || !askStarted.current || playRef.current.done || !round.target || performance.now() - lastTouch.current < 9000) return;
       lastTouch.current = performance.now();
       anim(root.current?.querySelector('.guide') ?? null, 'hop');
       void sound.say([round.phrase ? ask : cues.askAgain(round.target.id)]);
@@ -112,13 +121,31 @@ function WordRoundScreen({ level, recent, first, assist, onRound, pool, known, c
   }, [ask, first, round]);
 
   const repeat = () => {
+    askStarted.current = true;
     lastTouch.current = performance.now();
     anim(root.current?.querySelector('.guide') ?? null, 'hop');
     void sound.say([round.phrase ? ask : round.target ? cues.askAgain(round.target.id) : cues.book()]);
   };
 
+  const finishRound = useRef<() => void>(() => {});
+
   const touch = async (w: Word, assisted = false) => {
-    if (busy.current) return;
+    if (settled.current) {
+      finishRound.current();
+      return;
+    }
+    const el = root.current?.querySelector(`[data-word="${w.id}"]`) ?? null;
+    // Before the target word has started playing (e.g. during intro), never stay silent:
+    // if they hit the right card, celebrate immediately; otherwise bounce, skip intro, and ask now without counting a miss.
+    if (!askStarted.current && round.target && w.id !== round.target.id && !assisted) {
+      askStarted.current = true;
+      lastTouch.current = performance.now();
+      anim(el, 'wobble');
+      sound.effect('puni');
+      void sound.say([ask]);
+      return;
+    }
+    askStarted.current = true;
     const [next, res] = touchWord(playRef.current, w.id);
     if (res.kind === 'ignored') return;
     if (round.phrase && !assisted && playRef.current.misses === 0 && res.kind === 'teach') {
@@ -126,33 +153,39 @@ function WordRoundScreen({ level, recent, first, assist, onRound, pool, known, c
     }
     lastTouch.current = performance.now();
     setPlay(next);
-    const el = root.current?.querySelector(`[data-word="${w.id}"]`) ?? null;
     if (res.kind === 'name') {
       anim(el, 'win');
       if (next.done) {
-        busy.current = true;
+        settled.current = true;
         burst(el);
+        let done = false;
+        const result: RoundResult = { words: next.touched, firstTry: assisted ? undefined : true, level: round.level };
+        const proceed = () => { if (!done) { done = true; onRound(result); } };
+        const settledAt = performance.now();
+        finishRound.current = () => { if (performance.now() - settledAt >= 300) proceed(); };
         await speak(cues.bookDone(w.id), 1600, 'sparkle');
         // a finished picture book counts: two of them bring the questions (L1) back
-        onRound({ words: next.touched, firstTry: assisted ? undefined : true, level: round.level });
+        proceed();
       } else void sound.say(cues.named(w.id), 'pop');
       return;
     }
     if (res.kind === 'correct') {
-      busy.current = true;
+      settled.current = true;
       anim(el, 'win');
       burst(el);
+      let done = false;
+      const result: RoundResult = { firstTry: assisted ? undefined : res.firstTry, words: round.phrase?.words ?? [w.id], level: round.level,
+        observation: round.phrase ? { key: 'twoWordPartial', hit: partial.current } : undefined };
+      const proceed = () => { if (!done) { done = true; onRound(result); } };
+      const settledAt = performance.now();
+      finishRound.current = () => { if (performance.now() - settledAt >= 300) proceed(); };
       await speak(round.phrase ? [`phrase.${round.phrase.id}.done`] : cues.correct(w.id), 1800, 'sparkle');
-      onRound({ firstTry: assisted ? undefined : res.firstTry, words: round.phrase?.words ?? [w.id], level: round.level,
-        observation: round.phrase ? { key: 'twoWordPartial', hit: partial.current } : undefined });
+      proceed();
       return;
     }
-    // teach: name what was touched, then show where the asked word is
-    busy.current = true;
+    // teach: name what was touched, then show where the asked word is — never lock input during the narration
     anim(el, 'wobble');
-    await speak(round.phrase ? [`phrase.${round.phrase.id}.here`] : cues.teach(res.touched.id, res.target.id), 700, 'soft');
-    await wait(100);
-    busy.current = false;
+    void sound.say(round.phrase ? [`phrase.${round.phrase.id}.here`] : cues.teach(res.touched.id, res.target.id), 'soft');
   };
 
   useIdleAssist(assist, () => {
@@ -175,7 +208,7 @@ function WordRoundScreen({ level, recent, first, assist, onRound, pool, known, c
           const faded = play.faded.includes(w.id);
           const seen = round.level === 0 && play.touched.includes(w.id);
           return (
-            <Tap key={w.id} className={`card${glow ? ' glow' : ''}${faded ? ' faded' : ''}${seen ? ' seen' : ''}`}
+            <Tap key={w.id} instant squish={false} className={`card${glow ? ' glow' : ''}${faded ? ' faded' : ''}${seen ? ' seen' : ''}`}
               label={w.name} onTap={() => void touch(w)} data-word={w.id} data-target={round.target?.id === w.id || undefined}>
               <WordPicture w={w} phrase={round.phrase} />
             </Tap>

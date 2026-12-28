@@ -145,14 +145,13 @@ function TrayFeed({ round, eater, first, assist, onRound }: ModeProps) {
     if (res.kind === 'ignored') return;
     setPlay(next);
     const el = root.current?.querySelector(`[data-tray="${index}"]`) ?? null;
-    busy.current = true;
     if (res.kind === 'other') {
-      // count what is on that plate, then ask again for the wanted number (never a "no")
+      // count what is on that plate, then ask again for the wanted number (never a "no", never locks input)
       anim(el, 'wobble');
-      await speak([...Array.from({ length: Math.min(3, res.count) }, (_, i) => `feed.count${i + 1}`), ask], 700, 'soft');
-      busy.current = false;
+      void sound.say([...Array.from({ length: Math.min(3, res.count) }, (_, i) => `feed.count${i + 1}`), ask], 'soft');
       return;
     }
+    busy.current = true;
     usedAssist.current ||= assisted;
     setChosen(index);
     setOpen(true);

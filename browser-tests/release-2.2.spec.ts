@@ -179,7 +179,7 @@ test('the two-word errand plays both voices and the three train cars connect in 
 test('parent sees the new version and can switch presets and all seven levels', async ({ page }, info) => {
   await boot(page, staged({}));
   await openParent(page);
-  await expect(page.getByTestId('app-version')).toHaveText('v2.3 おしごとセット');
+  await expect(page.getByTestId('app-version')).toHaveText('v2.4 サクサク反応');
   await page.getByTestId('level-older').click();
   const panel = page.getByTestId('parent-levels');
   for (const kind of ['word', 'feed', 'peek', 'match', 'wash', 'bake', 'ride'])
