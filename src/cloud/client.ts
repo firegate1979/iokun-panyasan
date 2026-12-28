@@ -4,6 +4,7 @@
 // after every completed round. Local play never waits for the network for
 // more than the short start-up budget, and a server without the v2 routes
 // (HTTP 404) silently leaves the game on local saves.
+import type { Report } from '../picnic/protocol';
 import { deepEqual, dominates, merge3, stripLocal, type MergeOptions, type Rules } from './merge3';
 
 export type CloudApp = 'kaiser'|'kake'|'io';
@@ -30,6 +31,7 @@ export interface CloudAdapter {
   /** Remote changes may only replace local state on a calm screen. */
   safe(slot: string): boolean;
   applied?(slot: string): void;
+  afterSync?(): void;
   /** An already paired v1 device: its key upgrades to v2 without a new login. */
   legacy?(): Promise<{deviceId: string; slot: string; key: CryptoKey}|undefined>;
 }
@@ -150,7 +152,7 @@ export class CloudSave {
   }
 
   // ---------------------------------------------------------- transport
-  private async post(path: string, body: unknown, key: CryptoKey): Promise<Record<string, unknown>> {
+  private async post(path: string, body: unknown, key: CryptoKey, saveTransport = true): Promise<Record<string, unknown>> {
     const raw = JSON.stringify(body);
     // Leaving the app (iPad lid, home button): small requests may outlive the page.
     const keepalive = typeof document !== 'undefined' && document.hidden && raw.length < 60000;
@@ -167,7 +169,7 @@ export class CloudSave {
         cache: 'no-store', credentials: 'omit', redirect: 'error', referrerPolicy: 'no-referrer', ...(keepalive ? {keepalive} : {})});
     } catch { throw new HttpError(0, 'offline'); }
     finally { clearTimeout(timer); }
-    if (response.status === 404) {
+    if (response.status === 404 && saveTransport) {
       // An older Worker without v2: stay local, retry later. No error screen.
       this.serverState = 'missing';
       this.missingUntil = Date.now() + 5 * 60 * 1000;
@@ -179,7 +181,7 @@ export class CloudSave {
       const code = json && typeof json === 'object' && typeof (json as {code?: unknown}).code === 'string' ? (json as {code: string}).code : undefined;
       throw new HttpError(response.status, code);
     }
-    this.serverState = 'v2';
+    if (saveTransport) this.serverState = 'v2';
     if (!json || typeof json !== 'object' || Array.isArray(json)) throw new HttpError(502, 'service');
     return json as Record<string, unknown>;
   }
@@ -326,6 +328,7 @@ export class CloudSave {
           : await this.syncNow(slot);
         // Uploaded (also mid-round, 'deferred'): nothing left to send until the next commit.
         if ((r.state === 'synced' || r.state === 'deferred') && !this.again.has(slot) && !this.timers.has(slot)) this.dirty.delete(slot);
+        if (r.state === 'synced' || r.state === 'deferred') this.adapter.afterSync?.();
         return r;
       } finally {
         this.busyCount--;
@@ -336,6 +339,19 @@ export class CloudSave {
     })();
     this.running.set(slot, work);
     return work;
+  }
+
+  async sendPicnicReport(make: (device: string) => Report | undefined) {
+    try {
+      if (!this.enabled || globalThis.navigator?.onLine === false) return;
+      const d = await this.activeDevice();
+      if (!d?.deviceId) return;
+      const report = make(d.deviceId);
+      if (!report) return;
+      const answer = await this.post('/sync/v2/cog/report', { ...report, app: 'io', deviceId: d.deviceId }, d.key, false);
+      if (answer.ok && answer.state === 'superseded') return 'superseded';
+      if (answer.ok && answer.state === 'accepted') return 'accepted';
+    } catch { /* The next successful save sync retries the separate packet. */ }
   }
 
   private async syncNow(slot: string): Promise<SyncResult> {

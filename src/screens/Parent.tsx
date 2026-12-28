@@ -145,7 +145,7 @@ export function Parent({ save, photos, onSettings, onWake, onExtra, onSleep, mig
         <p className="p-row"><b>かず</b>{counts.length ? counts.map((n) => <span key={n} className="chip">{n === 5 ? 'いつつ' : COUNT_WORDS[n - 1]} どうぞ</span>) : <span className="mut">まだありません</span>}</p>
         <p className="p-row"><b>みつけた</b><span className="chip">{t.found} かい</span></p>
         <div className="p-idea"><b>おうちで試すこと</b><p data-testid="home-idea">{homeIdea(save)}</p></div>
-        <p className="mut sm">点数・正答率・ランキング・発達の判定は記録しません。記録はこの端末に保存し、保護者が家族クラウドにログインした場合だけ、進み具合（回数・ことばの種類・訪れた場所・あそび時間の目安）を家族専用サーバーへ送ります。写真は送りません。</p>
+        <p className="mut sm">進み具合とあそびの記録はこの端末に保存します。家族クラウドに連携すると、あそびの回数と選び方の集計が家族専用サーバーに届きます。詳しい記録は保護者専用の「まなびの車窓」で確認できます。写真は端末内だけに保存します。</p>
         {save.history.length > 0 && (
           <details className="p-hist"><summary>これまで（{save.history.length}日）</summary>
             <ul>{[...save.history].reverse().map((d) => (

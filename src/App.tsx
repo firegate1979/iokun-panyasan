@@ -29,8 +29,11 @@ import { HoldButton, Tap } from './ui/Tap';
 import { bindIoCloud, ioCloud } from './cloud/ioCloud';
 import { CloudLoading, CloudPanel } from './cloud/ui';
 import { usePwaUpdate } from './pwaUpdate';
+import { Picnic, PicnicInvite } from './screens/Picnic';
+import { eligiblePicnic, finishPicnic, observeRound, picnicForm, skipPicnic } from './picnic/local';
+import type { Form, Probe } from './picnic/protocol';
 
-type Screen = 'plaza' | GameKind | 'gacha' | 'night' | 'music';
+type Screen = 'plaza' | GameKind | 'gacha' | 'night' | 'music' | 'picnic';
 type NightStage = 'close' | 'train' | 'tuck' | 'asleep';
 type Closing = 'open' | 'yokoku' | 'last';
 type Gate = 'none' | 'math' | 'parent';
@@ -72,6 +75,8 @@ export default function App() {
   const screenRef = useRef(screen);
   const setScreen = (s: Screen) => { screenRef.current = s; setScreenState(s); };
   const [round, setRound] = useState(0);
+  const [picnicOffer, setPicnicOffer] = useState(false);
+  const [picnic, setPicnic] = useState<{ save: Save; form: Form; hasPrize: boolean }>();
   const [workSets, setWorkSets] = useState(loadWorkSets);
   const [course, setCourse] = useState<GameKind[] | null>(null);
   const [roundLimit, setRoundLimit] = useState(ROUNDS_PER_SESSION);
@@ -392,6 +397,9 @@ export default function App() {
 
     const left = remainingMs(time, local.settings.timeLimit);
     const phase = request.current || left === 0 ? 'last' : left <= WARNING_MS ? 'yokoku' : 'open';
+    if (screenRef.current === 'plaza' && local.zone === 'plaza') {
+      setPicnicOffer(!request.current && eligiblePicnic(local, next.wall, left));
+    }
     setClosing(phase);
     if (phase === 'yokoku' && !time.warned && sound.running && !sound.voice.speaking) {
       setSave(s => ({ ...s, playTime: { ...s.playTime, warned: true } }), false);
@@ -541,10 +549,38 @@ export default function App() {
     } else exitTrip();
   };
 
+  const leavePicnic = useCallback(() => {
+    if (screenRef.current !== 'picnic') return;
+    screenRef.current = 'plaza';
+    setScreenState('plaza');
+    setPicnic(undefined);
+  }, []);
+  const startPicnic = () => {
+    tickRef.current(true);
+    const s = saveRef.current;
+    if (screenRef.current !== 'plaza' || s.zone !== 'plaza' || request.current || !eligiblePicnic(s, Date.now())) return;
+    endNap();
+    sound.hush();
+    setConfirmMoon(false);
+    setPicnic({ save: s, form: picnicForm(s.cloudEpoch), hasPrize: prizeProgress(s) < PRIZES.length });
+    setScreen('picnic');
+  };
+  const completePicnic = (probe: Probe) => {
+    const s = saveRef.current;
+    if (screenRef.current !== 'picnic' || !picnic || s.cloudEpoch !== picnic.save.cloudEpoch || !finishPicnic(s.cloudEpoch, probe)) return;
+    setPicnicOffer(false);
+    if (prizeProgress(s) < PRIZES.length) {
+      // Unlock the regular next capsule without adding a daily activity or work-set event.
+      setSave(previous => ({ ...openCapsule(previous), today: previous.today }));
+      setShownOpened(prizeProgress(saveRef.current));
+    } else ioCloud.committed('io');
+  };
+
   const onRound = (kind: GameKind, r: RoundResult) => {
     if (screenRef.current !== kind) return;
     tickRef.current(false);
     setSave((s) => {
+      observeRound(s.cloudEpoch, kind, r.level ?? playedLevel(s, kind, position), r.assisted ? undefined : r.firstTry, r.observation);
       let n = recordRound(s, kind, r);
       for (const w of r.words ?? []) n = noteWord(n, w);
       if (r.count) n = noteCount(n, r.count);
@@ -557,7 +593,8 @@ export default function App() {
     if (lastRound && roundLimit === ROUNDS_PER_SESSION) void sound.say(['bake.done']);
   };
 
-  const finishBake = (breads: Bread[], firstTry?: boolean) => setSave(s => {
+  const finishBake = (breads: Bread[], firstTry?: boolean, observed = firstTry) => setSave(s => {
+    observeRound(s.cloudEpoch, 'bake', playedLevel(s, 'bake', position), observed);
     const n = recordRound(s, 'bake', { firstTry });
     const baked = breads.reduce(addBread, course ? completeCourseRound(n, course, round) : finishSession(n, 'bake', false));
     if (!course) return rotatePickup(baked);
@@ -569,7 +606,7 @@ export default function App() {
     const s = saveRef.current;
     const level = playedLevel(s, 'bake', position);
     const matched = orderMatched(level, bread, bakeOrder(level, roundSeed(s, 'bake')));
-    finishBake([bread], matched ? true : undefined);
+    finishBake([bread], matched ? true : undefined, level >= 2 ? matched : undefined);
   };
 
   const onOpened = () => {
@@ -608,6 +645,7 @@ export default function App() {
       // L0 counts the trip itself; L1/L2 a horn or crossing on the way; L3/L4 packing the marked boxes right away
       const firstTry = level <= 0 ? true : level >= 3 ? (state.packed ? state.packMisses === 0 : undefined) :
         state.signals >= 1 ? true : undefined;
+      observeRound(s.cloudEpoch, 'ride', level, firstTry);
       const n = recordRound(s, 'ride', { firstTry }, false);
       const practiced = course ? completeCourseRound(n, course, round) : finishSession(n, 'ride', false);
       const visited = visitZone(practiced, state.to, delivered);
@@ -698,7 +736,8 @@ export default function App() {
   };
   useEffect(() => {
     if (screen === 'music' && (assist || closing === 'last')) setScreen('plaza');
-  }, [screen, assist, closing]);
+    if (screen === 'picnic' && closing === 'last') leavePicnic();
+  }, [screen, assist, closing, leavePicnic]);
   const targetStyle = (point?: [number, number]) => point ? { left: point[0], top: point[1] } : undefined;
 
   return (
@@ -706,6 +745,10 @@ export default function App() {
       <div className="sky" aria-hidden="true"><span className="sun" /><span className="stars" /></div>
       <canvas ref={canvas} className="plaza-canvas" aria-label={zone === 'plaza' ? 'ぱんこうじょう ひろば' : zone === 'forest' ? 'もりの ぴくにっく えき' : zone === 'camp' ? 'ほしぞら きゃんぷ' : 'うみべの みなと'} data-testid="plaza" />
       {no3d && <div className="no3d" aria-hidden="true"><HouseIcon /></div>}
+
+      {home && zone === 'plaza' && picnicOffer && playable && closing === 'open' && nap === 'none' && !confirmMoon &&
+        <PicnicInvite start={startPicnic} skip={() => { skipPicnic(saveRef.current.cloudEpoch, dayKey()); setPicnicOffer(false); }} />}
+      {screen === 'picnic' && picnic && <Picnic {...picnic} complete={completePicnic} leave={leavePicnic} />}
 
       {screen === 'plaza' && (
         <>
@@ -782,7 +825,7 @@ export default function App() {
         <Ride state={trip} level={level('ride')} seed={roundSeed(save, 'ride')} travelMs={course ? 8000 : undefined} act={advance} close={exitTrip} deliver={deliverBread} assist={stepAssist} />}
       {screen === 'match' && (level('match') >= 5
         ? <MatchOlder key={roundKey} level={level('match')} seed={roundSeed(save, 'match')} first={first} assist={stepAssist} onRound={r => onRound('match', r)} />
-        : <MatchGame key={roundKey} level={level('match')} round={roundSeed(save, 'match')} assist={stepAssist} done={firstTry => onRound('match', { firstTry })} />)}
+        : <MatchGame key={roundKey} level={level('match')} round={roundSeed(save, 'match')} assist={stepAssist} done={(firstTry, observation) => onRound('match', { firstTry, observation })} />)}
       {screen === 'wash' && (level('wash') >= 5
         ? <WashOlder key={roundKey} seed={roundSeed(save, 'wash')} assist={stepAssist} onRound={r => onRound('wash', r)} />
         : <WashGame key={roundKey} level={level('wash')} index={roundSeed(save, 'wash')} firstToday={!save.today.rounds?.wash} assist={stepAssist} done={firstTry => onRound('wash', { firstTry })} />)}

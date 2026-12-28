@@ -1,4 +1,5 @@
 // The transport allowlist contains only progress, fixed IDs and shared preferences.
+import { flushPicnic } from '../picnic/local';
 import { CloudSave, type CloudAdapter, type Doc } from './client';
 import { merge3, type MergeOptions, type Rules } from './merge3';
 import { LEGACY_PRIZE_COUNT, PRIZES } from '../logic/gacha';
@@ -298,7 +299,9 @@ export function ioAdapter(hooks: {safe: () => boolean; applied: (save: Save) => 
 
 let applyHook: (save: Save) => void = () => {};
 let safeHook: () => boolean = () => false;
-export const ioCloud = new CloudSave(ioAdapter({safe: () => safeHook(), applied: s => applyHook(s)}),
+const linkedAdapter = ioAdapter({safe: () => safeHook(), applied: s => applyHook(s)});
+linkedAdapter.afterSync = () => { void flushPicnic(ioCloud); };
+export const ioCloud = new CloudSave(linkedAdapter,
   (import.meta as {env?: Record<string, string|undefined>}).env?.VITE_FAMILY_SYNC_ORIGIN ?? FAMILY_ORIGIN);
 export function bindIoCloud(hooks: {safe: () => boolean; applied: (save: Save) => void}) {
   safeHook = hooks.safe; applyHook = hooks.applied;

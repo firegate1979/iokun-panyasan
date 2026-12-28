@@ -78,7 +78,8 @@ function ShareFeed({ round, bread, eater, assist, first, onRound }: ModeProps) {
     if (shareDone(next)) {
       burst(el);
       await speak(per === 1 ? ['feed.share-done'] : [...cues.bite(who, next.given[seat], true), `${who}.full`, 'io.kind'], 1000, 'chomp');
-      if (alive.current) onRound({ count: per * 2, firstTry: usedAssist.current ? undefined : shareFirstTry(next) });
+      if (alive.current) onRound({ count: per * 2, firstTry: usedAssist.current ? undefined : shareFirstTry(next),
+        observation: { key: 'extraTaps', hit: next.extra > 0 } });
     } else {
       void sound.say(per === 1 ? [who === 'photo' ? 'feed.count1' : `${who}.eat1`] : cues.bite(who, next.given[seat], true), 'chomp');
     }
@@ -165,7 +166,7 @@ function TrayFeed({ round, eater, first, assist, onRound }: ModeProps) {
     setOpen(false);
     burst(face);
     await speak(cues.fed(who, false), 2000, 'sparkle');
-    if (alive.current) onRound({ count: round.need, firstTry: !usedAssist.current && res.firstTry });
+    if (alive.current) onRound({ count: round.need, firstTry: !usedAssist.current && res.firstTry, ...(usedAssist.current ? { assisted: true } : {}) });
   };
 
   useIdleAssist(assist, () => void choose(playRef.current.trays.indexOf(round.need), true));
@@ -277,7 +278,8 @@ function CountFeed({ round, bread, eater, first, assist, onRound }: ModeProps) {
     await speak(cues.bite(who, res.count, true), 600, 'chomp');
     burst(face);
     await speak(cues.fed(who, res.leftover > 0), 2000, 'sparkle');
-    if (alive.current) onRound({ count: round.need, firstTry: !usedAssist.current && extra.current === 0 });
+    if (alive.current) onRound({ count: round.need, firstTry: !usedAssist.current && extra.current === 0, ...(usedAssist.current ? { assisted: true } : {}),
+      observation: round.plate > round.need ? { key: 'extraTaps', hit: extra.current > 0 } : undefined });
   };
 
   // The whole plate is one big target: the touched bun, or the nearest one still there.

@@ -13,7 +13,9 @@ import { Friend } from '../ui/Friend';
 import { anim, burst, speak, wait } from '../ui/fx';
 import { Tap } from '../ui/Tap';
 
-export type RoundResult = { firstTry?: boolean; level?: number; words?: string[]; count?: number };
+import type { Observation } from '../picnic/protocol';
+
+export type RoundResult = { firstTry?: boolean; level?: number; words?: string[]; count?: number; assisted?: boolean; observation?: Observation };
 
 export function WordPicture({ w, phrase }: { w: Word; phrase?: NonNullable<WordPlay['round']['phrase']> }) {
   const example = phrase?.cards.find(c => c.label === w.name);
@@ -86,6 +88,7 @@ function WordRoundScreen({ level, recent, first, assist, onRound, pool, known, c
   const playRef = useRef(play);
   const setPlay = (p: WordPlay) => { playRef.current = p; setPlayState(p); };
   const busy = useRef(true);
+  const partial = useRef(false);
   const root = useRef<HTMLDivElement>(null);
   const [ask] = useState(() => (round.phrase ? `phrase.${round.phrase.id}.ask` : round.target ? cues.ask(round.target.id) : cues.book()));
   const lastTouch = useRef(performance.now());
@@ -118,6 +121,9 @@ function WordRoundScreen({ level, recent, first, assist, onRound, pool, known, c
     if (busy.current) return;
     const [next, res] = touchWord(playRef.current, w.id);
     if (res.kind === 'ignored') return;
+    if (round.phrase && !assisted && playRef.current.misses === 0 && res.kind === 'teach') {
+      partial.current = w.id === 'phrase-1' || w.id === 'phrase-2';
+    }
     lastTouch.current = performance.now();
     setPlay(next);
     const el = root.current?.querySelector(`[data-word="${w.id}"]`) ?? null;
@@ -137,7 +143,8 @@ function WordRoundScreen({ level, recent, first, assist, onRound, pool, known, c
       anim(el, 'win');
       burst(el);
       await speak(round.phrase ? [`phrase.${round.phrase.id}.done`] : cues.correct(w.id), 1800, 'sparkle');
-      onRound({ firstTry: assisted ? undefined : res.firstTry, words: round.phrase?.words ?? [w.id], level: round.level });
+      onRound({ firstTry: assisted ? undefined : res.firstTry, words: round.phrase?.words ?? [w.id], level: round.level,
+        observation: round.phrase ? { key: 'twoWordPartial', hit: partial.current } : undefined });
       return;
     }
     // teach: name what was touched, then show where the asked word is

@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 import { BAA_HOLD, calleeOf, cues } from '../audio/lines';
 import { sound } from '../audio/sound';
 import { EFFECT_LEAD } from '../audio/timing';
-import { makePeekRound, startPeek, touchSpot, type PeekPlay } from '../logic/peek';
+import { makePeekRound, slotsAfterSwap, startPeek, touchSpot, type PeekPlay } from '../logic/peek';
 import { Bush, Cloth } from '../ui/art';
 import { Friend, type FriendKey } from '../ui/Friend';
 import { anim, burst, speak, wait } from '../ui/fx';
@@ -28,6 +28,8 @@ export function PeekGame({ level, friends, first, assist, onRound, tent = false 
   const [shift, setShift] = useState<Record<number, number>>({});
   const [shuffles, setShuffles] = useState(0);
   const busy = useRef(true);
+  const oldSpot = round.swap ? slotsAfterSwap(round)[round.targetSpot] : undefined;
+  const oldSpotTap = useRef(false);
   const root = useRef<HTMLDivElement>(null);
   const [where] = useState(() => cues.where(round.target));
 
@@ -85,6 +87,7 @@ export function PeekGame({ level, friends, first, assist, onRound, tent = false 
     if (busy.current) return;
     const [next, res] = touchSpot(playRef.current, spot);
     if (res.kind === 'ignored') return;
+    if (!assisted && playRef.current.misses === 0) oldSpotTap.current = spot === oldSpot;
     setPlay(next);
     const el = root.current?.querySelector(`[data-spot="${spot}"]`) ?? null;
     if (res.kind === 'found') {
@@ -98,7 +101,8 @@ export function PeekGame({ level, friends, first, assist, onRound, tent = false 
       setShown((s) => [...s, spot]);
       burst(el);
       await speak(cues.baa(round.target), 1700, 'peek');
-      onRound({ firstTry: assisted ? undefined : round.spots === 1 ? true : res.firstTry });
+      onRound({ firstTry: assisted ? undefined : round.spots === 1 ? true : res.firstTry,
+        observation: oldSpot === undefined ? undefined : { key: 'preSwapTap', hit: oldSpotTap.current } });
       return;
     }
     busy.current = true;

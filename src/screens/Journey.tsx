@@ -193,11 +193,14 @@ function MatchPiece({ axis, index, combo, item }: { axis: MatchAxis; index: numb
       <span aria-hidden="true" className={`macaron macaron-${index}`} />;
 }
 
-export function MatchGame({ level, round, assist, done }: { level: number; round: number; assist: boolean; done: (firstTry?: boolean) => void }) {
+import { sharesOne, type Observation } from '../picnic/protocol';
+
+export function MatchGame({ level, round, assist, done }: { level: number; round: number; assist: boolean; done: (firstTry?: boolean, observation?: Observation) => void }) {
   const { axis, count, target, options, group } = matchRound(level, round);
   const [helps, setHelps] = useState(0);
   const [landed, setLanded] = useState(false);
   const missed = useRef(0);
+  const partial = useRef(false);
   const assistedRound = useRef(false);
   const busy = useRef(false);
   const root = useRef<HTMLElement>(null);
@@ -206,12 +209,17 @@ export function MatchGame({ level, round, assist, done }: { level: number; round
   useEffect(() => { void sound.say(['match.start']); }, []);
   useEffect(() => {
     if (!landed) return;
-    const timer = setTimeout(() => finish.current(assistedRound.current ? undefined : missed.current === 0), 1100);
+    const timer = setTimeout(() => finish.current(assistedRound.current ? undefined : missed.current === 0,
+      options ? { key: 'crossDimSlide', hit: partial.current } : undefined), 1100);
     return () => clearTimeout(timer);
   }, [landed]);
   const choose = (index: number, assisted = false) => {
     if (busy.current) return;
     if (index !== target) {
+      if (options && !missed.current) {
+        const a = options[index], b = options[target];
+        partial.current = sharesOne(a.color === b.color, a.shape === b.shape);
+      }
       missed.current++;
       setHelps(missed.current);
       anim(root.current?.querySelector(`[data-option="${index}"]`) ?? null, 'wobble');

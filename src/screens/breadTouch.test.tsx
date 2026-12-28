@@ -81,7 +81,7 @@ describe('パンを どうぞ: no busy time, no dead touch', () => {
     expect(counts()).toEqual(['feed.count1', 'feed.count2', 'feed.count3']);
     expect(host.querySelectorAll('.wish i.on')).toHaveLength(3);
     expect(bun(3).classList.contains('gone')).toBe(false);
-    expect(onRound).toHaveBeenCalledWith({ count: 3, firstTry: true });
+    expect(onRound).toHaveBeenCalledWith({ count: 3, firstTry: true, observation: { key: 'extraTaps', hit: false } });
   });
 
   it('stopping at the asked number is first try; tapping on after the friend is full is not (still a happy ending)', async () => {
@@ -99,7 +99,7 @@ describe('パンを どうぞ: no busy time, no dead touch', () => {
     expect(bun(2).classList.contains('wobble')).toBe(true);
     await act(() => vi.advanceTimersByTimeAsync(9000));
     expect(said.flat()).not.toContain('feed.count3');
-    expect(onRound).toHaveBeenCalledWith({ count: 2, firstTry: false });
+    expect(onRound).toHaveBeenCalledWith({ count: 2, firstTry: false, observation: { key: 'extraTaps', hit: true } });
   });
 
   it('a finger bouncing right after the last wanted bun is not an extra tap', async () => {
@@ -111,7 +111,7 @@ describe('パンを どうぞ: no busy time, no dead touch', () => {
     await act(() => vi.advanceTimersByTimeAsync(120));
     touch(bun(1), 280, 480, 2); lift(bun(1), 280, 480, 2);
     await act(() => vi.advanceTimersByTimeAsync(9000));
-    expect(onRound).toHaveBeenCalledWith({ count: 1, firstTry: true });
+    expect(onRound).toHaveBeenCalledWith({ count: 1, firstTry: true, observation: { key: 'extraTaps', hit: false } });
   });
 
   it('a slap on the plate rim or between buns sends the nearest bun still there', async () => {
@@ -165,7 +165,7 @@ describe('パンを どうぞ: no busy time, no dead touch', () => {
     for (const i of [0, 1, 1, 0]) { touch(seat(i), 300, 300, id); lift(seat(i), 300, 300, id++); }
     expect(host.querySelectorAll('[data-served=true]')).toHaveLength(2);
     await act(() => vi.advanceTimersByTimeAsync(3000));
-    expect(onRound).toHaveBeenCalledWith({ count: 4, firstTry: true });
+    expect(onRound).toHaveBeenCalledWith({ count: 4, firstTry: true, observation: { key: 'extraTaps', hit: false } });
 
     act(() => root.unmount());
     root = createRoot(host);
@@ -177,7 +177,7 @@ describe('パンを どうぞ: no busy time, no dead touch', () => {
     touch(tray, 300, 500, 21); lift(tray, 300, 500, 21);
     expect(host.querySelectorAll('[data-served=true]')).toHaveLength(2);
     await act(() => vi.advanceTimersByTimeAsync(3000));
-    expect(helped).toHaveBeenCalledWith({ count: 2, firstTry: false });
+    expect(helped).toHaveBeenCalledWith({ count: 2, firstTry: false, observation: { key: 'extraTaps', hit: false } });
   });
 
   it('お皿えらび (L3): another plate is counted and asked again; the plate with just that many is eaten', async () => {

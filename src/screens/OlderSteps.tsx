@@ -1,3 +1,4 @@
+import { sharesOne } from '../picnic/protocol';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { Step } from '../audio/lines';
 import { sound } from '../audio/sound';
@@ -55,7 +56,7 @@ const digits = [
   'M39 39C39 10 90 10 90 39c0 14-13 22-30 32h31v16H37V73c23-16 35-24 35-33 0-10-16-10-16-1Z',
   'M37 29c19-23 55-13 55 8 0 10-6 15-12 17 25 8 15 36-13 36-16 0-26-5-34-15l13-10c7 12 29 13 29 0 0-7-8-9-20-8V44c11 1 19-1 19-7 0-9-16-11-25-1Z',
 ];
-function NumberPlate({ count, dots }: { count: number; dots: boolean }) {
+export function NumberPlate({ count, dots }: { count: number; dots: boolean }) {
   return <svg className="number-plate" viewBox="0 0 128 122" aria-hidden="true">
     <rect x="5" y="10" width="118" height="108" rx="25" fill="#ac6a43" />
     <rect x="5" y="3" width="118" height="108" rx="25" fill="#fee0a4" stroke="#f8b971" strokeWidth="4" />
@@ -193,7 +194,17 @@ export function WashOlder({ seed, assist, onRound }: RoundProps) {
   const cross = seed % 2 === 0;
   const boxes = ['🐻', cross ? '🐻' : '🚗', '🍎'];
   const colors = ['#ed8578', '#88b7ef', '#ed8578'];
-  const play = useSteps(round.items.map(it => it.box), assist, firstTry => onRound({ firstTry }), 'wash.done');
+  const partial = useRef(false);
+  const touched = useRef(false);
+  const play = useSteps(round.items.map(it => it.box), assist, firstTry => onRound({ firstTry,
+    observation: cross ? { key: 'crossDimSlide', hit: partial.current } : undefined }), 'wash.done');
+  const choose = (i: number) => {
+    if (cross && !touched.current && play.target !== undefined) {
+      touched.current = true;
+      partial.current = sharesOne(boxes[i] === boxes[play.target], colors[i] === colors[play.target]);
+    }
+    play.choose(i);
+  };
   const item = round.items[play.step];
   useEffect(() => {
     if (!item) return;
@@ -211,7 +222,7 @@ export function WashOlder({ seed, assist, onRound }: RoundProps) {
       {boxes.map((pic, i) => <Tap key={i} instant quiet label="はこへ ぽん" className="step-choice sort-crate"
         style={{ borderColor: cross ? colors[i] : undefined }} data-picture={pic} data-target={i === play.target || undefined}
         data-cued={play.misses >= 2 && play.target === i || undefined}
-        data-faded={play.faded(i) || undefined} disabled={play.complete || play.faded(i)} onTap={() => play.choose(i)}>{null}</Tap>)}
+        data-faded={play.faded(i) || undefined} disabled={play.complete || play.faded(i)} onTap={() => choose(i)}>{null}</Tap>)}
     </Options>
   </section>;
 }
