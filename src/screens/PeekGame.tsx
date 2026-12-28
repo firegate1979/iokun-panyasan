@@ -1,7 +1,7 @@
 // 🌿 いない いない ばあ・どこかな？ — the hiding moment is always shown; a wrong
 // bush gives a butterfly, then the friend's ears pop up. Always ends in "ばあ！".
 import { useIdleAssist } from './useIdleAssist';
-import { useEffect, useRef, useState, type CSSProperties } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { BAA_HOLD, calleeOf, cues } from '../audio/lines';
 import { sound } from '../audio/sound';
 import { EFFECT_LEAD } from '../audio/timing';
@@ -26,6 +26,7 @@ export function PeekGame({ level, friends, first, assist, onRound, tent = false 
   const [shown, setShown] = useState<number[]>([]);
   const [fly, setFly] = useState<number | null>(null);
   const [shift, setShift] = useState<Record<number, number>>({});
+  const [shuffles, setShuffles] = useState(0);
   const busy = useRef(true);
   const root = useRef<HTMLDivElement>(null);
   const [where] = useState(() => cues.where(round.target));
@@ -48,15 +49,27 @@ export function PeekGame({ level, friends, first, assist, onRound, tent = false 
         // いなーい、いなーい…… while they hide
         await speak(cues.inai(), 900, 'whoosh');
         if (!live) return;
-        if (round.swap) {
-          // L4: two hiding places slowly change places once — follow them with your eyes
-          const [x, y] = round.swap;
-          const at = (i: number) => root.current?.querySelector(`[data-spot="${i}"]`)?.getBoundingClientRect().left ?? 0;
-          const d = at(y) - at(x);
+        const positions: Record<number, number> = {};
+        for (const swap of [round.swap, round.secondSwap]) {
+          if (!swap) continue;
           await wait(350);
           if (!live) return;
+          const [x, y] = swap;
+          const spot = (i: number) => root.current?.querySelector<HTMLElement>(`[data-spot="${i}"]`);
+          const a = spot(x), b = spot(y);
+          const dx = (b?.getBoundingClientRect().left ?? 0) - (a?.getBoundingClientRect().left ?? 0);
+          for (const [i, el, delta, arc] of [[x, a, dx, -104], [y, b, -dx, 0]] as const) {
+            const from = positions[i] ?? 0;
+            positions[i] = from + delta;
+            el?.animate([
+              { translate: `${from}px 0px`, zIndex: arc ? '3' : '1' },
+              { translate: `${from + delta / 2}px ${arc}px`, zIndex: arc ? '3' : '1' },
+              { translate: `${positions[i]}px 0px`, zIndex: arc ? '3' : '1' },
+            ], { duration: SWAP_MS, easing: 'ease-in-out' });
+          }
           sound.effect('whoosh');
-          setShift({ [x]: d, [y]: -d });
+          setShift({ ...positions });
+          setShuffles(n => n + 1);
           await wait(SWAP_MS + 250);
           if (!live) return;
         }
@@ -66,7 +79,7 @@ export function PeekGame({ level, friends, first, assist, onRound, tent = false 
     })();
     sound.prefetch([`${calleeOf(round.target)}.baa`, 'peek.found1', 'peek.found2', 'io.found', 'peek.inai']);
     return () => { live = false; };
-  }, [first, round.level, round.target, round.swap, where]);
+  }, [first, round.level, round.target, round.swap, round.secondSwap, where]);
 
   const touch = async (spot: number, assisted = false) => {
     if (busy.current) return;
@@ -106,7 +119,8 @@ export function PeekGame({ level, friends, first, assist, onRound, tent = false 
 
   const spots = Array.from({ length: round.spots }, (_, i) => i);
   return (
-    <div className={`game peek spots-${round.spots}${round.swap ? ' shuffle' : ''}`} ref={root} data-level={round.level} data-swapped={Object.keys(shift).length > 0 || undefined}>
+    <div className={`game peek spots-${round.spots}${round.swap ? ' shuffle' : ''}`} ref={root} data-level={round.level}
+      data-swapped={shuffles > 0 || undefined} data-shuffles={shuffles}>
       <div className="bushes">
         {spots.map((i) => {
           const who = round.hidden[i];
@@ -115,11 +129,7 @@ export function PeekGame({ level, friends, first, assist, onRound, tent = false 
           return (
             <Tap key={i} instant className={`hide-spot${play.faded.includes(i) ? ' faded' : ''}`} label={tent ? 'てんと' : round.level <= 0 ? 'ぬの' : 'くさむら'}
               onTap={() => void touch(i)} data-spot={i} data-target={i === round.targetSpot || undefined} squish={false}
-              style={shift[i] === undefined ? undefined : {
-                '--swap-x': `${shift[i]}px`, '--swap-y': i === round.swap?.[0] ? '-104px' : '0px',
-                zIndex: i === round.swap?.[0] ? 3 : undefined,
-                animation: `peek-swap ${SWAP_MS}ms ease-in-out both`,
-              } as CSSProperties}>
+              style={shift[i] === undefined ? undefined : { translate: `${shift[i]}px 0px` }}>
               {who && (() => {
                 const hider = <span className={`hider${up ? ' up' : ''}${ears ? ' ears' : ''}`}>
                   <Friend k={who} size={round.level <= 0 ? 170 : 112} className={shown.includes(i) ? 'open' : ''} />

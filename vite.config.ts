@@ -43,7 +43,6 @@ export default defineConfig({
   plugins: [react(), csp(), VitePWA({
     strategies: 'injectManifest',
     srcDir: 'src', filename: 'sw.ts',
-    registerType: 'autoUpdate',
     injectRegister: false,
     includeAssets: ['icons/icon.svg', 'icons/apple-touch-icon.png'],
     manifest: {

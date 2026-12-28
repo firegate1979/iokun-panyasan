@@ -10,6 +10,7 @@ import { Friend } from '../ui/Friend';
 import { Poke, Tap } from '../ui/Tap';
 import { anim } from '../ui/fx';
 import { useIdleAssist } from './useIdleAssist';
+import { CoupleCars } from './OlderSteps';
 
 const shapes = ['まる', 'さんかく', 'しかく', 'ほし', 'つき', 'おはな'];
 const toppings = ['いちご', 'ちょこ', 'ちーず', 'めろん', 'はちみつ', 'こけもも', 'くり', 'おいわい'];
@@ -60,12 +61,12 @@ export function VehicleArt({ vehicle, muddy = 0 }: { vehicle: Vehicle; muddy?: n
   </svg>;
 }
 
-export function StopButtons({ zone, basket, earnedCapsule, onKitchen, onBoard }: {
-  zone: Zone; basket: Bread[]; earnedCapsule: boolean; onKitchen: () => void; onBoard: (vehicle: Vehicle) => void;
+export function StopButtons({ zone, basket, earnedCapsule, kitchenInDock, onKitchen, onBoard }: {
+  zone: Zone; basket: Bread[]; earnedCapsule: boolean; kitchenInDock?: boolean; onKitchen: () => void; onBoard: (vehicle: Vehicle) => void;
 }) {
   const invite = basket.length > 0 && !earnedCapsule;
   return <div className="stop-buttons">
-    {zone === 'plaza' && <Tap instant className="stop-btn" label="ぱんづくり" data-testid="go-bake" onTap={onKitchen}><Bun /></Tap>}
+    {zone === 'plaza' && !kitchenInDock && <Tap instant className="stop-btn" label="ぱんづくり" data-testid="go-bake" onTap={onKitchen}><Bun /></Tap>}
     <Tap className={`stop-btn${invite && zone !== 'forest' ? ' invite' : ''}`} label={zone === 'forest' ? 'きしゃで かえる' : 'もりの えきゆき'} data-testid="go-train" onTap={() => onBoard('train')}><VehicleArt vehicle="train" /></Tap>
     <Tap className={`stop-btn${invite && zone === 'forest' ? ' invite' : ''}`} label={zone === 'harbor' ? 'とらっくで かえる' : 'うみべの みなとゆき'} data-testid="go-truck" onTap={() => onBoard('truck')}><VehicleArt vehicle="truck" /></Tap>
     <Tap className={`stop-btn${invite && zone === 'harbor' ? ' invite' : ''}`} label={zone === 'camp' ? 'ひこうせんで かえる' : 'ほしぞら きゃんぷゆき'}
@@ -167,7 +168,8 @@ export function Ride({ state, act, assist, close, deliver, level = 1, seed = 0 }
     <div className="route-vehicle"><VehicleArt vehicle={vehicle} />{cargo && stage !== 'load' && <Poke className="vehicle-load"><BreadArt bread={cargo} /></Poke>}</div>
     {stage === 'load' && <Tap instant className="adventure-action route-action invite" label="ぱんを のせる" data-testid="ride-load" onTap={() => act({ type: 'loaded' })}><BreadArt bread={cargo} /></Tap>}
     {stage === 'ready' && !packing && <Tap instant className="adventure-action route-action invite" label="しゅっぱつ" data-testid="ride-depart" onTap={() => act({ type: 'depart' })}><VehicleArt vehicle={vehicle} /></Tap>}
-    {packing && <PackBoxes level={level} seed={seed} done={misses => act({ type: 'pack', misses })} />}
+    {packing && (level >= 5 ? <CoupleCars seed={seed} done={misses => act({ type: 'pack', misses })} />
+      : <PackBoxes level={level} seed={seed} done={misses => act({ type: 'pack', misses })} />)}
     {stage === 'travel' && <div className="route-controls">
       <Tap instant className="adventure-action" label={train ? 'きてき' : airship ? 'べる' : 'くらくしょん'} data-testid="ride-horn" onTap={() => { sound.effect(train ? 'steam' : airship ? 'chime' : 'horn'); act({ type: 'signal' }); }}><span className="emoji" aria-hidden="true">📯</span></Tap>
       <Tap instant className="adventure-action" label={train ? 'ふみきり' : airship ? 'ぷろぺら' : 'みちの おと'} data-testid="ride-crossing" onTap={() => {

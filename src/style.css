@@ -323,11 +323,6 @@ label.haptic { display: inline-grid; place-items: center; }
 
 /* v2.1 peek L4: the hiding places glide past each other once */
 .peek.shuffle .hide-spot { will-change: translate; }
-@keyframes peek-swap {
-  from { translate:0 0; }
-  50% { translate:calc(var(--swap-x) / 2) var(--swap-y); }
-  to { translate:var(--swap-x) 0; }
-}
 
 /* v2.1 parents: every play's level with one-tap steps */
 .p-presets { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 10px; }

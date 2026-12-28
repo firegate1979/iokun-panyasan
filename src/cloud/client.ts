@@ -4,7 +4,7 @@
 // after every completed round. Local play never waits for the network for
 // more than the short start-up budget, and a server without the v2 routes
 // (HTTP 404) silently leaves the game on local saves.
-import { deepEqual, dominates, merge3, stripLocal, type Rules } from './merge3';
+import { deepEqual, dominates, merge3, stripLocal, type MergeOptions, type Rules } from './merge3';
 
 export type CloudApp = 'kaiser'|'kake'|'io';
 export type Doc = Record<string, unknown>;
@@ -16,6 +16,7 @@ export interface CloudAdapter {
   /** An app may negotiate its document schema independently of the sync protocol. */
   negotiate?(pull: {schemaV: number; capabilities?: unknown}): number;
   normalize?(doc: Doc, schemaV: number): Doc;
+  merge?(shadow: Doc | undefined, local: Doc, remote: Doc, options: MergeOptions): Doc;
   rules: Rules;
   /** Local save as a cloud document (device-only fields may remain; they are stripped). */
   read(slot: string, schemaV?: number): {doc: Doc|null; token: string|null};
@@ -386,12 +387,13 @@ export class CloudSave {
           else if (eR > eL) M = R;
           else {
             const shadow = S && a.epoch(S) === eL ? S : undefined;
-            M = merge3(shadow, L, R, {rules: a.rules, preferLocal, countNewDeltas: schema === 2 && !!a.negotiate});
+            const merge = a.merge ?? merge3;
+            M = merge(shadow, L, R, {rules: a.rules, preferLocal, countNewDeltas: schema === 2 && !!a.negotiate});
             if (!a.validate(slot, M)) M = preferLocal ? L : R;
             if (!dominates(a.manifest(M), a.manifest(R))) {
               // Never regress the cloud, and never drop this device's play either:
               // fall back to the join of both histories (max / union, nothing counted twice).
-              const J = merge3(undefined, L, R, {rules: a.rules, preferLocal});
+              const J = merge(undefined, L, R, {rules: a.rules, preferLocal});
               M = a.validate(slot, J) && dominates(a.manifest(J), a.manifest(R)) ? J : R;
             }
           }

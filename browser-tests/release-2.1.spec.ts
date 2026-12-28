@@ -241,7 +241,7 @@ test('parents: every play’s level, one-tap step-up for all, and one play up or
   await page.getByTestId('level-up-feed').click();
   await page.getByTestId('level-up-feed').click();
   await expect(page.getByTestId('level-feed')).toHaveText('Lv.4');
-  await expect(page.getByTestId('level-up-feed')).toBeDisabled();
+  await expect(page.getByTestId('level-up-feed')).toBeEnabled();
   await page.getByTestId('level-down-word').click();
   await expect(page.getByTestId('level-word')).toHaveText('Lv.1');
   await expect(page.getByTestId('level-auto')).toHaveAttribute('aria-pressed', 'true');

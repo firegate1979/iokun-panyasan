@@ -35,6 +35,8 @@ cleanupOutdatedCaches();
 registerRoute(new NavigationRoute(createHandlerBoundToURL('index.html')));
 registerRoute(({ url }) => clipUrls.has(url.href), strategy);
 clientsClaim();
+// v2.1 uses Workbox's auto-update registration, which waits for activation.
+// Let that installed version migrate even while its tab stays open.
 void self.skipWaiting();
 
 let running: Promise<void> | undefined;
@@ -66,5 +68,6 @@ function enqueue(pack: string) {
 }
 
 self.addEventListener('message', event => {
+  if (event.data?.type === 'SKIP_WAITING') event.waitUntil(self.skipWaiting());
   if (event.data?.type === 'IO_VOICE_PACK' && typeof event.data.pack === 'string') event.waitUntil(enqueue(event.data.pack));
 });

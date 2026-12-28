@@ -1,8 +1,8 @@
 // The transport allowlist contains only progress, fixed IDs and shared preferences.
 import { CloudSave, type CloudAdapter, type Doc } from './client';
-import type { Rules } from './merge3';
+import { merge3, type MergeOptions, type Rules } from './merge3';
 import { LEGACY_PRIZE_COUNT, PRIZES } from '../logic/gacha';
-import { LEVEL_RANGE } from '../logic/zpd';
+import { LEVEL_RANGE, type GameKind, type LevelState } from '../logic/zpd';
 import { LEGACY_WORDS, WORDS } from '../logic/catalog';
 import { dayKey, dayProgress, emptyDay, emptyStats, gameCounts, hasProgress, KINDS, LEGACY_SAVE_KEY,
   sanitizeSave, DEFAULT_SETTINGS, SAVE_KEY, type DayLog, type Save, type Stats } from '../logic/save';
@@ -24,10 +24,33 @@ const select = <K extends string, V>(keys: readonly K[], fn: (key: K) => V) =>
 const games = (schema: number) => schema === 2 ? KINDS : OLD;
 const uniqueWords = (ids: string[], schema: number) =>
   [...new Set(ids.filter(id => schema === 2 ? cats.has(id) : oldIds.has(id)))];
-/** The deployed family Worker (afc1099) stores word and peek up to L3 only. The
- * device keeps L4 locally; the cloud copy carries L3 and is never applied back
- * over a local L4 of the same reset epoch. */
-export const CLOUD_LEVEL_MAX: Partial<Record<keyof Save['zpd'], number>> = { word: 3, peek: 3 };
+/** afc1099 strictly validates core as well as the report projections. */
+export const CLOUD_LEVEL_MAX = { word: 3, feed: 4, peek: 3, match: 4, wash: 4, bake: 4, ride: 4 } as const;
+
+// The first history slot can carry a v2.2 level and migration flag in the
+// existing Outcome format. The reserved dates precede all playable history.
+// Decode before adapting: this entry is never a round or part of a report.
+const META_DAY = '1901-01-0';
+const isMeta = (day: string) => /^1901-01-0[1-7]$/.test(day);
+function decodeLevel(kind: GameKind, state: LevelState) {
+  const marker = state.hist[0];
+  const hist = state.hist.filter(outcome => !isMeta(outcome.day));
+  if (!marker || !isMeta(marker.day)) return { state: { ...state, hist }, tagged: false, boosted: false };
+  const level = Number(marker.day.at(-1)) - 1;
+  const range = LEVEL_RANGE[kind];
+  const tagged = level >= range.min && level <= range.max && state.level === Math.min(level, CLOUD_LEVEL_MAX[kind]);
+  return { state: { level: tagged ? level : state.level, hist }, tagged, boosted: marker.firstTry };
+}
+
+function encodeLevel(kind: GameKind, state: LevelState, boosted: boolean): LevelState {
+  return { level: Math.min(state.level, CLOUD_LEVEL_MAX[kind]),
+    hist: [{ day: META_DAY + (state.level + 1), firstTry: boosted }, ...state.hist.slice(-7)] };
+}
+
+const hasBoost = (doc: IoDoc) => games(doc.v).some(k => {
+  const state = doc.zpd[k];
+  return state && decodeLevel(k, state).boosted;
+});
 
 type Shared = Pick<Save['settings'], 'sessionsPerDay' | 'level' | 'nextUp'>;
 export type IoDoc = {
@@ -53,7 +76,7 @@ function projectDay(d: DayLog, schema: number): DayLog {
   return {
     day: d.day, sessions: count(d.sessions - (v2 ? 0 : ((d.plays?.match ?? 0) + (d.plays?.wash ?? 0)))),
     asleep: v2 && d.grant !== undefined ? (d.lockGen ?? -1) >= d.grant : !!d.asleep,
-    plays, words: uniqueWords(d.words, schema), counts: d.counts.filter(n => n >= 1 && n <= 4).slice(-50),
+    plays, words: uniqueWords(d.words, schema), counts: d.counts.filter(n => Number.isInteger(n) && n >= 1).slice(-50).map(n => Math.min(n, 4)),
     found: count(d.found), rounds, prizes: count(d.prizes), rep: count(d.rep),
     ff: select(['1','2','3','4'], k => count(d.ff?.[k])),
     ...(v2 ? {
@@ -69,7 +92,7 @@ function project(doc: IoDoc, schema: number): IoDoc {
   const kinds = select(games(v), k => count(stats.kinds?.[k])) as Stats['kinds'];
   const zpd = select(games(v), k => {
     const state = doc.zpd[k], range = LEVEL_RANGE[k];
-    return { level: Math.max(range.min, count(state?.level ?? range.start, CLOUD_LEVEL_MAX[k] ?? range.max)),
+    return { level: Math.max(range.min, count(state?.level ?? range.start, CLOUD_LEVEL_MAX[k])),
       hist: (state?.hist ?? []).filter(o => DATE.test(o.day) && typeof o.firstTry === 'boolean').slice(-8)
         .map(o => ({ day: o.day, firstTry: o.firstTry })) };
   });
@@ -101,7 +124,37 @@ export function toDoc(save: Save, schema = 1): IoDoc {
   const days = Object.fromEntries([...save.history, dayProgress(save.today, save.playTime)].map(d => [d.day, d]));
   const { sessionsPerDay, level, nextUp } = save.settings;
   return project({ v: 2, epoch: save.cloudEpoch, opened: save.opened, legacyBase: save.legacyBase, v2Opened: save.v2Opened,
-    zpd: save.zpd, recentWords: save.recentWords, settings: { sessionsPerDay, level, nextUp }, days, stats: save.stats ?? emptyStats() }, schema);
+    zpd: select(KINDS, k => encodeLevel(k, save.zpd[k], save.zpdBoostV22 === true)),
+    recentWords: save.recentWords, settings: { sessionsPerDay, level, nextUp }, days, stats: save.stats ?? emptyStats() }, schema);
+}
+
+export function mergeIoDocs(shadow: IoDoc | undefined, local: IoDoc, remote: IoDoc, options: MergeOptions): IoDoc {
+  const merged = merge3(shadow, local, remote, options);
+  const localBoost = hasBoost(local), remoteBoost = hasBoost(remote);
+  const zpd = select(games(merged.v), k => {
+    const l = local.zpd[k], r = remote.zpd[k], m = merged.zpd[k];
+    if (!l || !r || !m) return m ?? l ?? r;
+    const left = decodeLevel(k, l), right = decodeLevel(k, r);
+    if (localBoost !== remoteBoost) {
+      const migrated = localBoost ? left : right;
+      const other = localBoost ? right : left;
+      // A v2.2 device can play the upper levels before it reads the save that
+      // qualifies for the migration. Keep that progress when the two meet.
+      const keep = other.tagged && other.state.level >= 5 && other.state.level > migrated.state.level;
+      return encodeLevel(k, (keep ? other : migrated).state, true);
+    }
+    if (left.tagged !== right.tagged) {
+      const newer = left.tagged ? left : right;
+      const plain = left.tagged ? right : left;
+      if (newer.state.level > CLOUD_LEVEL_MAX[k] || plain.state.level === newer.state.level || localBoost) {
+        return encodeLevel(k, newer.state, localBoost);
+      }
+    }
+    return m;
+  });
+  const settings = localBoost === remoteBoost ? merged.settings
+    : { ...merged.settings, level: (localBoost ? local : remote).settings.level };
+  return { ...merged, zpd, settings };
 }
 
 export function fromDoc(doc: IoDoc, local: Save, day = dayKey()): Save {
@@ -136,11 +189,16 @@ export function fromDoc(doc: IoDoc, local: Save, day = dayKey()): Save {
   const kinds = { ...stats.kinds, ...remote.kinds, ...(!v2 ? select(NEW, k => local.stats?.kinds[k] ?? 0) : {}) };
   return sanitizeSave({
     ...local, cloudEpoch: doc.epoch, opened: doc.opened, ...(v2 ? { legacyBase: doc.legacyBase, v2Opened: doc.v2Opened } : {}),
-    zpd: {
-      ...local.zpd, ...doc.zpd,
-      ...Object.fromEntries(KINDS.filter(k => CLOUD_LEVEL_MAX[k] !== undefined && local.zpd[k].level > CLOUD_LEVEL_MAX[k]! &&
-        doc.zpd[k]?.level === CLOUD_LEVEL_MAX[k] && doc.epoch === local.cloudEpoch).map(k => [k, local.zpd[k]])),
-    }, playTime,
+    zpd: select(KINDS, k => {
+      const cloud = doc.zpd[k];
+      if (!cloud) return local.zpd[k];
+      const { state, tagged } = decodeLevel(k, cloud);
+      if (!tagged && doc.epoch === local.cloudEpoch && local.zpd[k].level > CLOUD_LEVEL_MAX[k] &&
+          (state.level === CLOUD_LEVEL_MAX[k] || local.zpd[k].level >= 5)) return local.zpd[k];
+      return state;
+    }),
+    zpdBoostV22: hasBoost(doc) || doc.epoch === local.cloudEpoch && local.zpdBoostV22,
+    playTime,
     recentWords: [...new Set([...(!v2 ? local.recentWords.filter(id => !oldIds.has(id)) : []), ...doc.recentWords])].slice(-30),
     settings: { ...local.settings, ...doc.settings }, today, history,
     stats: { ...remote, kinds, rounds: sum(kinds), words: { ...(!v2 ? Object.fromEntries(
@@ -177,7 +235,7 @@ export function ioCard(doc: IoDoc, day: string) {
   };
   const smooth = [1, 2, 3].filter(n => (d.ff?.[n] ?? 0) > 0);
   return { v: 1, day, events, sessions: count(d.sessions, 999999), word: dom.word, feed: dom.feed, peek: dom.peek,
-    words: ids.length, cats: categories, feedMax: Math.max(0, ...d.counts),
+    words: ids.length, cats: categories, feedMax: count(Math.max(0, ...d.counts), 4),
     feedSmooth: smooth.at(-1) ?? 0, prizes: count(d.prizes, 999999), found: count(d.found, 999999), repeats: count(d.rep, 999999) };
 }
 
@@ -187,7 +245,7 @@ export function ioView(doc: IoDoc, today = dayKey()) {
     asOf: today, opened: doc.opened,
     words: Object.fromEntries(Object.entries(s.words).filter(([id, n]) => (doc.v === 2 ? cats.has(id) : oldIds.has(id)) && n > 0)),
     feed: select(['1','2','3','4'] as const, k => s.feed[k] ?? 0),
-    levels: select(games(doc.v), k => count(doc.zpd[k]?.level, 4)),
+    levels: select(games(doc.v), k => count(doc.zpd[k]?.level, CLOUD_LEVEL_MAX[k])),
     kinds: select(games(doc.v), k => s.kinds[k] ?? 0),
   };
   const days = Object.values(doc.days).filter(d => d.day <= today).sort((a, b) => a.day.localeCompare(b.day)).slice(doc.v === 2 ? -15 : -14);
@@ -210,6 +268,8 @@ export function ioAdapter(hooks: {safe: () => boolean; applied: (save: Save) => 
     app: 'io', slots: ['io'], schemaV: 2, rules: ioRules,
     negotiate: pull => pull.schemaV === 2 || (pull.capabilities as {ioSchema?: number} | undefined)?.ioSchema === 2 ? 2 : 1,
     normalize: (doc, schema) => isDoc(doc) ? project(doc, schema) as unknown as Doc : doc,
+    merge: (s, l, r, options) => mergeIoDocs(s as unknown as IoDoc | undefined, l as unknown as IoDoc,
+      r as unknown as IoDoc, options) as unknown as Doc,
     read(_slot, schema = 1) {
       const raw = rawSave();
       if (raw === null) return {doc: null, token: null};

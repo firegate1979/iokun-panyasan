@@ -5,10 +5,10 @@ import { STARTERS, type CastId } from './characters';
 import { decosUnlocked, friendsUnlocked, prizeAt, PRIZES, type Prize } from './logic/gacha';
 import {
   addBread, dayKey, finishSession, loadSave, noteCount, noteFound, noteWord, openCapsule,
-  noteRound, prizeProgress, recordOutcome, rollDay, ROUNDS_PER_SESSION, SAVE_KEY, sleep, storeSave, visitZone, wake, type Save, type Settings,
+  noteRound, prizeProgress, recordOutcome, rollDay, ROUNDS_PER_SESSION, SAVE_KEY, sleep, storeSave, visitZone, wake, KINDS, type Save, type Settings,
 } from './logic/save';
 import { advanceTime, CHECKPOINT_MS, GRACE_MS, remainingMs, WARNING_MS } from './logic/playTime';
-import { adaptiveBaseline, clampLevel, effectiveLevel, raiseAll, type GameKind } from './logic/zpd';
+import { adaptiveBaseline, clampLevel, effectiveLevel, type GameKind } from './logic/zpd';
 import { processPhoto } from './photo/process';
 import { firstFreeSlot, PhotoStore } from './photo/photoStore';
 import { Gacha } from './screens/Gacha';
@@ -18,20 +18,25 @@ import { PeekGame } from './screens/PeekGame';
 import { WordGame, type RoundResult } from './screens/WordGame';
 import { BandIcon, MusicBand, NightTrain, TentIcon } from './screens/Camp';
 import { arrivalGames, Kitchen, MatchGame, Ride, StopButtons, WashGame } from './screens/Journey';
+import { BakeOlder, CaseFeed, MatchOlder, NumberFeed, WashOlder, WordOlder } from './screens/OlderSteps';
 import { bakeOrder, journey, orderMatched, plainBread, type Journey, type JourneyAction, type Vehicle } from './logic/journey';
 import { prefetchVoicePack } from './audio/packs';
 import { WorldHost, type Phase } from './three/plaza';
-import { Bun, HouseIcon, Moon, PeekIcon, WordCardIcon } from './ui/art';
+import { Bun, HouseIcon, Moon, PeekIcon, PickupIcon, WordCardIcon } from './ui/art';
 import { speak } from './ui/fx';
 import { HoldButton, Tap } from './ui/Tap';
 import { bindIoCloud, ioCloud } from './cloud/ioCloud';
 import { CloudLoading, CloudPanel } from './cloud/ui';
+import { usePwaUpdate } from './pwaUpdate';
 
 type Screen = 'plaza' | GameKind | 'gacha' | 'night' | 'music';
 type NightStage = 'close' | 'train' | 'tuck' | 'asleep';
 type Closing = 'open' | 'yokoku' | 'last';
 type Gate = 'none' | 'math' | 'parent';
 const sampleClock = () => ({ wall: Date.now(), mono: performance.now() });
+const plazaPickups = ['match', 'bake', 'wash', 'peek'] as const;
+const rotatePickup = (s: Save): Save => s.zone === 'plaza'
+  ? { ...s, plazaPickup: ((s.plazaPickup ?? 3) + 1) % plazaPickups.length } : s;
 
 const photoStore = new PhotoStore();
 
@@ -82,7 +87,7 @@ export default function App() {
         // free baking (L0/L1) counts once baked; an order baked just right counts at L2+, anything else keeps the level
         const madeChoice = orderMatched(level, after.bread, order);
         const practiced = recordOutcome(s, 'bake', madeChoice ? true : undefined);
-        return addBread(noteRound(finishSession(practiced, 'bake', false), 'bake', undefined, level), after.bread);
+        return rotatePickup(addBread(noteRound(finishSession(practiced, 'bake', false), 'bake', undefined, level), after.bread));
       });
     }
     if (after.stage === 'travel') prefetchVoicePack(after.to);
@@ -308,7 +313,13 @@ export default function App() {
   useEffect(() => {
     try {
       const raw = localStorage.getItem(SAVE_KEY);
-      if (raw && JSON.parse(raw)?.zpdBoostV21 !== true) { storeSave(saveRef.current); ioCloud.committed('io'); }
+      if (raw) {
+        const previous = JSON.parse(raw);
+        if (previous?.zpdBoostV21 !== true || saveRef.current.zpdBoostV22 && previous?.zpdBoostV22 !== true) {
+          storeSave(saveRef.current);
+          ioCloud.committed('io');
+        }
+      }
     } catch { /* storage unavailable: play continues in memory */ }
   }, []);
   useEffect(() => {
@@ -321,6 +332,7 @@ export default function App() {
         saveRef.current = current;
         setSaveState(current);
         if (current !== next) storeSave(current);
+        if (current.zpdBoostV22 && !previous.zpdBoostV22) ioCloud.committed('io');
         setShownOpened(prizeProgress(next));
         setGachaPrize(prizeAt(prizeProgress(next)));
         plaza.current?.setDecorations(decosUnlocked(prizeProgress(next)));
@@ -402,6 +414,7 @@ export default function App() {
   };
   const tickRef = useRef(tick);
   tickRef.current = tick;
+  usePwaUpdate(home && !cloudLoading && closing === 'open', () => tickRef.current(true));
 
   useEffect(() => {
     tickRef.current(true);
@@ -493,6 +506,7 @@ export default function App() {
     setArrivalPlay(false);
     setSessionId((n) => n + 1);
     setScreen(kind);
+    if (kind === 'bake' && level('bake') < 5) advance({ type: 'kitchen' });
   };
 
   const onRound = (kind: GameKind, r: RoundResult) => {
@@ -506,7 +520,7 @@ export default function App() {
       for (const w of r.words ?? []) n = noteWord(n, w);
       if (r.count) n = noteCount(n, r.count);
       if (kind === 'peek') n = noteFound(n);
-      return reward ? (roundLimit === ROUNDS_PER_SESSION ? addBread(finishSession(n, kind), plainBread) : finishSession(n, kind)) : n;
+      return reward ? rotatePickup(roundLimit === ROUNDS_PER_SESSION ? addBread(finishSession(n, kind), plainBread) : finishSession(n, kind)) : n;
     });
     if (reward) {
       setScreen('plaza');
@@ -624,9 +638,15 @@ export default function App() {
   }, []);
 
   const inGame = screen === 'word' || screen === 'feed' || screen === 'peek';
-  const playLabel = { word: 'ことば', feed: 'ぱんを どうぞ', peek: 'いない いない ばあ', match: 'ぴったんこ', wash: 'ごしごし', music: 'ぽかぽか おんがくたい' };
+  const pickup = plazaPickups[save.plazaPickup ?? 3];
+  const dockGames = zone === 'plaza' ? ['word', 'feed', pickup] as const : arrivalGames(zone);
+  const playLabel = { word: 'ことば', feed: 'ぱんを どうぞ', peek: 'いない いない ばあ', match: 'ぴったんこ', wash: 'ごしごし', bake: 'ぱんづくり', music: 'ぽかぽか おんがくたい' };
   const playArt = { word: <WordCardIcon />, feed: <Bun />, peek: zone === 'camp' ? <TentIcon /> : <PeekIcon />,
-    match: <span className="emoji" aria-hidden="true">🟣</span>, wash: <span className="emoji" aria-hidden="true">🫧</span>, music: <BandIcon /> };
+    match: <PickupIcon play="match" />, wash: <PickupIcon play="wash" />,
+    bake: <PickupIcon play="bake" />, music: <BandIcon /> };
+  const roundKey = `${sessionId}-${round}`;
+  const stepAssist = assist && gate === 'none';
+  const eater = friends[(round + sessionId * 3) % friends.length] ?? 'bear';
   const playable = closing !== 'last' && !cloudLoading && !delivering;
   const openBand = (isFinale = false) => {
     if (!playable || screenRef.current !== 'plaza' || request.current) return;
@@ -664,10 +684,11 @@ export default function App() {
           {closing !== 'last' && (
             <>
               <nav className="dock" aria-label="あそび">
-                {arrivalGames(zone).map(k => <Tap key={k} instant className={`dock-btn ${k}-btn`} label={playLabel[k]} onTap={() => k === 'music' ? openBand() : startGame(k)} disabled={!playable} data-testid={`go-${k}`}>{playArt[k]}</Tap>)}
+                {dockGames.map((k, i) => <Tap key={k} instant className={`dock-btn ${k}-btn${zone === 'plaza' && i === 2 && save.plazaPickup !== undefined ? ' pickup' : ''}`}
+                  label={playLabel[k]} onTap={() => k === 'music' ? openBand() : startGame(k)} disabled={!playable} data-testid={`go-${k}`}>{playArt[k]}</Tap>)}
               </nav>
               {playable && <>
-                <StopButtons zone={zone} basket={save.basket} earnedCapsule={save.pendingCapsule === true} onKitchen={() => { startGame('bake'); if (screenRef.current === 'bake') advance({ type: 'kitchen' }); }} onBoard={board} />
+                <StopButtons zone={zone} basket={save.basket} earnedCapsule={save.pendingCapsule === true} kitchenInDock={pickup === 'bake'} onKitchen={() => startGame('bake')} onBoard={board} />
                 {zoneTargets.map(target => <Tap className="scene-target zone-target" key={target.id} quiet label={target.label} style={targetStyle(target.point)}
                   data-testid={`feature-${target.id}`} onTap={() => {
                     plaza.current?.playFeature(target.id);
@@ -691,22 +712,37 @@ export default function App() {
           <div className="tokens round-tokens" aria-hidden="true" data-testid="round-tokens" data-left={roundLimit - round}>
             {Array.from({ length: roundLimit }, (_, i) => <span key={i} className={i < roundLimit - round ? '' : 'used'}><Bun /></span>)}
           </div>
-          {screen === 'word' && <WordGame key={`${sessionId}-${round}`} level={level('word')} known={knownWords} recent={save.recentWords} first={round === 0} assist={assist && gate === 'none'} onRound={(r) => onRound('word', r)} />}
-          {screen === 'feed' && <FeedGame key={`${sessionId}-${round}`} level={level('feed')} round={round} bread={save.basket[0]} eater={friends[(round + sessionId * 3) % friends.length] ?? 'bear'} first={round === 0} assist={assist && gate === 'none'} onRound={(r) => onRound('feed', r)} />}
+          {screen === 'word' && (level('word') >= 5
+            ? <WordOlder key={roundKey} assist={stepAssist} onRound={r => onRound('word', r)} />
+            : <WordGame key={roundKey} level={level('word')} known={knownWords} recent={save.recentWords} first={round === 0} assist={stepAssist} onRound={r => onRound('word', r)} />)}
+          {screen === 'feed' && (level('feed') === 6
+            ? <NumberFeed key={roundKey} seed={sessionId + round} dots={save.zpd.feed.hist.length < 2} eater={eater} assist={stepAssist} onRound={r => onRound('feed', r)} />
+            : level('feed') === 5
+              ? <CaseFeed key={roundKey} seed={sessionId + round} eater={eater} assist={stepAssist} onRound={r => onRound('feed', r)} />
+              : <FeedGame key={roundKey} level={level('feed')} round={round} bread={save.basket[0]} eater={eater} first={round === 0} assist={stepAssist} onRound={r => onRound('feed', r)} />)}
           {screen === 'peek' && <PeekGame key={`${sessionId}-${round}`} level={level('peek')} friends={friends} tent={zone === 'camp'} first={round === 0} assist={assist && gate === 'none'} onRound={(r) => onRound('peek', r)} />}
         </section>
       )}
 
       {screen === 'music' && <MusicBand friends={zone === 'camp' ? friends : ['bear', 'rabbit', 'elephant']} finale={bandFinale} close={() => setScreen('plaza')} />}
       {night === 'train' && <NightTrain />}
+      {screen === 'bake' && trip.stage === 'yard' && level('bake') >= 5 && <BakeOlder
+        seed={save.today.plays.bake} assist={stepAssist}
+        close={exitTrip} onRound={({ firstTry }, breads) => {
+          setSave(s => rotatePickup(breads.reduce(addBread,
+            noteRound(finishSession(recordOutcome(s, 'bake', firstTry), 'bake', false), 'bake', firstTry, 5))));
+          exitTrip();
+        }} />}
       {screen === 'bake' && (trip.stage === 'knead' || trip.stage === 'top' || trip.stage === 'oven' || trip.stage === 'baked') &&
         <Kitchen state={trip} unlocked={decosUnlocked(shownOpened)} level={level('bake')} visit={save.today.plays.bake} act={advance} close={exitTrip} assist={assist && gate === 'none'} />}
       {screen === 'ride' && 'vehicle' in trip &&
         <Ride state={trip} level={level('ride')} seed={save.today.plays.ride + sessionId} act={advance} close={exitTrip} deliver={deliverBread} assist={assist && gate === 'none'} />}
-      {screen === 'match' && <MatchGame key={`${sessionId}-${round}`} level={level('match')} round={sessionId + round}
-        assist={assist && gate === 'none'} done={firstTry => onRound('match', { firstTry })} />}
-      {screen === 'wash' && <WashGame key={`${sessionId}-${round}`} level={level('wash')} index={round}
-        assist={assist && gate === 'none'} done={firstTry => onRound('wash', { firstTry })} />}
+      {screen === 'match' && (level('match') >= 5
+        ? <MatchOlder key={roundKey} level={level('match')} seed={sessionId + round} assist={stepAssist} onRound={r => onRound('match', r)} />
+        : <MatchGame key={roundKey} level={level('match')} round={sessionId + round} assist={stepAssist} done={firstTry => onRound('match', { firstTry })} />)}
+      {screen === 'wash' && (level('wash') >= 5
+        ? <WashOlder key={roundKey} seed={sessionId + round} assist={stepAssist} onRound={r => onRound('wash', r)} />
+        : <WashGame key={roundKey} level={level('wash')} index={round} assist={stepAssist} done={firstTry => onRound('wash', { firstTry })} />)}
 
       {screen === 'gacha' && (
         <section className="screen gacha-screen" data-testid="gacha">
@@ -749,8 +785,17 @@ export default function App() {
           onSettings={settings} migrated={migrated} onWake={() => wakeUp()} onExtra={() => wakeUp(true)} onSleep={requestNight} onClose={() => setGate('none')}
           onLevel={(kind, next) => setSave(s => ({ ...s, settings: { ...s.settings, level: 'auto' },
             zpd: { ...adaptiveBaseline(s.zpd, s.settings.level), [kind]: { level: clampLevel(kind, next), hist: [] } } }))}
-          onPreset={(preset) => setSave(s => ({ ...s, settings: { ...s.settings, level: 'auto' },
-            zpd: preset === 'auto' ? s.zpd : raiseAll(adaptiveBaseline(s.zpd, s.settings.level), preset === 'step' ? 2 : 3) }))}
+          onPreset={(preset) => setSave(s => {
+            const settings: Settings = { ...s.settings, level: 'auto' };
+            if (preset === 'auto') return { ...s, settings };
+            const zpd = { ...adaptiveBaseline(s.zpd, s.settings.level) };
+            const [min, max] = preset === 'step' ? [2, 2] : preset === 'big' ? [3, 4] : [5, 6];
+            for (const k of KINDS) {
+              const next = clampLevel(k, Math.max(min, Math.min(max, zpd[k].level)));
+              if (zpd[k].level !== next) zpd[k] = { level: next, hist: [] };
+            }
+            return { ...s, settings, zpd };
+          })}
           onAddPhoto={(f) => void addPhoto(f)}
           onRemovePhoto={(slot) => void photoStore.remove(slot).then(refreshPhotos)}
           onClearPhotos={() => void photoStore.clear().then(refreshPhotos)} />

@@ -136,7 +136,23 @@ export type SortItem = { id: string; box: number };
 /** L1–L2: three things into two boxes · L3: four or five into two · L4: five into three. */
 export function sortRound(level: number, index: number, rng: () => number = Math.random): { boxes: number; items: SortItem[] } {
   const boxes = level >= 4 ? 3 : 2;
-  const n = level >= 4 ? 5 : level === 3 ? 4 + (index % 2) : 3;
+  const n = level >= 5 ? 6 : level === 4 ? 5 : level === 3 ? 4 + (index % 2) : 3;
+  if (level >= 5 && index % 2 === 0) {
+    // Two animal boxes share a kind. Two boxes share a colour. Either
+    // cue alone leaves an ambiguous choice for some of the six items.
+    const { items: animals } = SORT_BOXES[0];
+    const { items: foods } = SORT_BOXES[2];
+    const start = Math.floor(rng() * animals.length);
+    const food = Math.floor(rng() * foods.length);
+    return { boxes, items: [
+      { id: animals[start], box: 0 },
+      { id: animals[(start + 1) % animals.length], box: 1 },
+      { id: foods[food], box: 2 },
+      { id: animals[(start + 2) % animals.length], box: 1 },
+      { id: foods[(food + 1) % foods.length], box: 2 },
+      { id: animals[(start + 3) % animals.length], box: 0 },
+    ] };
+  }
   const pools = SORT_BOXES.slice(0, boxes).map((b, box) => b.items.map(id => ({ id, box })));
   const items = pools.map(pool => pool.splice(Math.floor(rng() * pool.length), 1)[0]);
   const remaining = pools.flat();

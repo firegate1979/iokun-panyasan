@@ -5,6 +5,28 @@ import type { DecoId } from '../logic/gacha';
 
 const hex = (n: number) => '#' + n.toString(16).padStart(6, '0');
 
+export function PickupIcon({ play }: { play: 'match' | 'bake' | 'wash' }) {
+  return <svg viewBox="0 0 100 100" aria-hidden="true">
+    {play === 'match' ? <>
+      <rect x="10" y="27" width="55" height="55" rx="11" fill="#a088cc" stroke="#7159a2" strokeWidth="5" transform="rotate(-12 38 54)" />
+      <circle cx="37" cy="53" r="13" fill="#fff2c7" />
+      <rect x="46" y="18" width="45" height="55" rx="11" fill="#75c4ad" stroke="#408e7f" strokeWidth="5" transform="rotate(12 68 46)" />
+      <circle cx="69" cy="46" r="12" fill="#fff2c7" />
+    </> : play === 'bake' ? <>
+      <path d="M12 82V50a38 38 0 0 1 76 0v32Z" fill="#df8a70" stroke="#995840" strokeWidth="5" strokeLinejoin="round" />
+      <path d="M26 78V52a24 24 0 0 1 48 0v26Z" fill="#793e32" />
+      <ellipse cx="50" cy="66" rx="18" ry="10" fill="#ffc672" />
+      <path d="m41 65 5-5m5 5 5-5" stroke="#d88c4e" strokeWidth="3" strokeLinecap="round" />
+    </> : <>
+      <path d="M19 59h62l-8 24H27Z" fill="#7eb8dc" stroke="#447d9c" strokeWidth="5" strokeLinejoin="round" />
+      <circle cx="30" cy="45" r="13" fill="#e7fbfd" stroke="#67acc9" strokeWidth="4" />
+      <circle cx="55" cy="34" r="18" fill="#e7fbfd" stroke="#67acc9" strokeWidth="4" />
+      <circle cx="77" cy="50" r="11" fill="#e7fbfd" stroke="#67acc9" strokeWidth="4" />
+      <path d="M47 31a9 9 0 0 1 7-6" fill="none" stroke="#fff" strokeWidth="4" strokeLinecap="round" />
+    </>}
+  </svg>;
+}
+
 function Eyes({ x1, x2, y }: { x1: number; x2: number; y: number }) {
   return (
     <>

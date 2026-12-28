@@ -46,11 +46,15 @@ describe('ZPD levels v2.1', () => {
       expect(run(zero, [['d1', false], ['d1', false]], k).level, k).toBe(1);
     }
   });
-  it('caps at the maximum (peek now has L4 too)', () => {
-    expect(LEVEL_RANGE.peek.max).toBe(4);
-    let s: LevelState = { level: 4, hist: [] };
-    s = run(s, Array.from({ length: 6 }, () => ['d1', true] as [string, boolean]), 'peek');
-    expect(s.level).toBe(4);
+  it.each(KINDS)('%s advances to L5, caps at the new maximum and can step down', kind => {
+    const successes = Array.from({ length: 4 }, () => ['d1', true] as [string, boolean]);
+    const misses = Array.from({ length: 5 }, () => ['d1', false] as [string, boolean]);
+    const five = run({ level: 4, hist: [] }, successes, kind);
+    expect(five.level).toBe(5);
+    const maximum = ['feed', 'match'].includes(kind) ? 6 : 5;
+    const top = run(five, [...successes, ...successes], kind);
+    expect(top.level).toBe(maximum);
+    expect(run(top, misses, kind).level).toBe(maximum - 1);
   });
   it('a fixed parent setting wins; feed step n is level n+1', () => {
     const st = { level: 2, hist: [] };
@@ -69,6 +73,6 @@ describe('ZPD levels v2.1', () => {
     const big = raiseAll(zpd, 3);
     for (const k of KINDS) expect(big[k].level, k).toBe(k === 'peek' ? 4 : 3);
     expect(clampLevel('feed', 0)).toBe(1);
-    expect(clampLevel('match', 9)).toBe(4);
+    expect(clampLevel('match', 9)).toBe(6);
   });
 });

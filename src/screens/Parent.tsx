@@ -12,17 +12,17 @@ import { SLOT_COUNT } from '../photo/photoStore';
 export type PhotoSlot = { slot: number; url: string };
 
 const KIND_LABEL = { word: 'ことばタッチ', feed: 'パンをどうぞ', peek: 'いないいないばあ', match: 'ぴったんこ', wash: 'ごしごし', bake: 'パンづくり', ride: 'のりもの配達' } as const;
-/** What each step plays (L0–L4), for the parents' level panel. */
+/** What each step plays, for the parents' level panel. */
 const LEVEL_HINT: Record<GameKind, readonly string[]> = {
-  word: ['絵本', '2択', '3択', '同じ仲間4択', '2語文・見分け4択'],
-  feed: ['', 'ひとつ', 'ふたつ（余分から）', 'みっつ・お皿えらび', 'わけっこ（1こ/2こずつ）'],
-  peek: ['布1枚', '2か所', '3か所', '2人から指名', '入れかわりを目で追う'],
-  match: ['', '2択', '3択', '4択・大中小', '色×かたち・なかま分け'],
-  wash: ['洗車', '洗う・2箱', '洗う・2箱', '4〜5個を2箱', '5個を3箱'],
-  bake: ['自由', '自由', '具の注文', 'かたち＋具', '生地＋かたち＋具'],
-  ride: ['出発', '汽笛・ふみきり', '汽笛・ふみきり', '荷物2つを積む', '荷物3つを積む'],
+  word: ['絵本', '2択', '3択', '同じ仲間4択', '2語文・見分け4択', '2つのおつかい'],
+  feed: ['', 'ひとつ', 'ふたつ（余分から）', 'みっつ・お皿えらび', 'わけっこ（1こ/2こずつ）', '5枠のパンケース', '数字の絵とパンの数'],
+  peek: ['布1枚', '2か所', '3か所', '2人から指名', '入れかわりを目で追う', '2回の入れかわり'],
+  match: ['', '2択', '3択', '4択・大中小', '色×かたち・なかま分け', '大きさ順・長さ比べ', '棚のおなじ場所'],
+  wash: ['洗車', '洗う・2箱', '洗う・2箱', '4〜5個を2箱', '5個を3箱', '6個を色と種類で仕分け'],
+  bake: ['自由', '自由', '具の注文', 'かたち＋具', '生地＋かたち＋具', '2人の注文を覚えて焼く'],
+  ride: ['出発', '汽笛・ふみきり', '汽笛・ふみきり', '荷物2つを積む', '荷物3つを積む', '3車両をお手本どおり連結'],
 };
-export type LevelPreset = 'auto' | 'step' | 'big';
+export type LevelPreset = 'auto' | 'step' | 'big' | 'older';
 
 function Choice<T extends string | number>({ value, options, onChange, name }: {
   value: T; options: readonly (readonly [T, string])[]; onChange: (v: T) => void; name: string;
@@ -74,7 +74,7 @@ export function Parent({ save, photos, onSettings, onWake, onExtra, onSleep, mig
     <div className="parent screen" data-adult="" role="dialog" aria-label="保護者メニュー" data-testid="parent">
       <header className="p-head">
         <div>
-          <p className="p-kicker">保護者メニュー</p>
+          <p className="p-kicker">保護者メニュー　<span data-testid="app-version">v2.2 おにいちゃんステップ</span></p>
           <h1><span data-testid="nickname">{label}</span> くんの きょう</h1>
         </div>
         <button type="button" className="p-close" onClick={onClose} data-testid="parent-close">とじる</button>
@@ -101,7 +101,7 @@ export function Parent({ save, photos, onSettings, onWake, onExtra, onSleep, mig
           <div className="p-stat"><b>{t.prizes ?? 0}</b><span>カプセル</span></div>
         </div>
         <p className="p-row"><b>ふれたことば</b>{words.length ? words.map((w) => <span key={w!.id} className="chip">{w!.name}<small>{CATEGORY_LABEL[w!.cat]}</small></span>) : <span className="mut">まだありません</span>}</p>
-        <p className="p-row"><b>かず</b>{counts.length ? counts.map((n) => <span key={n} className="chip">{COUNT_WORDS[n - 1]} どうぞ</span>) : <span className="mut">まだありません</span>}</p>
+        <p className="p-row"><b>かず</b>{counts.length ? counts.map((n) => <span key={n} className="chip">{n === 5 ? 'いつつ' : COUNT_WORDS[n - 1]} どうぞ</span>) : <span className="mut">まだありません</span>}</p>
         <p className="p-row"><b>みつけた</b><span className="chip">{t.found} かい</span></p>
         <div className="p-idea"><b>おうちで試すこと</b><p data-testid="home-idea">{homeIdea(save)}</p></div>
         <p className="mut sm">点数・正答率・ランキング・発達の判定は記録しません。記録はこの端末に保存し、保護者が家族クラウドにログインした場合だけ、進み具合（回数・ことばの種類・訪れた場所・あそび時間の目安）を家族専用サーバーへ送ります。写真は送りません。</p>
@@ -120,8 +120,9 @@ export function Parent({ save, photos, onSettings, onWake, onExtra, onSleep, mig
         <h2>あそびの段階</h2>
         <div className="p-presets">
           <button type="button" className={s.level === 'auto' ? 'on' : ''} aria-pressed={s.level === 'auto'} onClick={() => (onPreset ? onPreset('auto') : onSettings({ level: 'auto' }))} data-testid="level-auto">じどう（おすすめ）</button>
-          <button type="button" onClick={() => onPreset?.('step')} data-testid="level-step">🚀 ぜんぶ ステップアップ<small>L2 ふつう〜</small></button>
-          <button type="button" onClick={() => onPreset?.('big')} data-testid="level-big">🌟 ぜんぶ おにいちゃん<small>L3〜L4 むずかしめ</small></button>
+          <button type="button" onClick={() => onPreset?.('step')} data-testid="level-step">🚀 ステップアップ<small>Lv.2〜</small></button>
+          <button type="button" onClick={() => onPreset?.('big')} data-testid="level-big">🌟 おにいちゃん<small>Lv.3〜4</small></button>
+          <button type="button" onClick={() => onPreset?.('older')} data-testid="level-older">👑 もっと おにいちゃん<small>Lv.5〜6 ちょうせん！</small></button>
         </div>
         {s.level !== 'auto' && <p className="chip" data-testid="level-fixed">いまは全部を L{s.level} に固定しています。「じどう」か ＋／− で自動にもどります。</p>}
         <ul className="p-level-list">
@@ -136,7 +137,7 @@ export function Parent({ save, photos, onSettings, onWake, onExtra, onSleep, mig
             </li>;
           })}
         </ul>
-        <small className="mut">じどう：迷わずにできた回が4回つづくか、5回中4回になると、その日のうちでも1段上がります。手伝いが5回中4回になったら1段下がります。＋／−やまとめボタンで変えても「じどう」のまま、そこから続きます。家族クラウドでは、ことば・いないいないばあの L4 は L3 として共有され、この端末では L4 のまま遊べます。</small>
+        <small className="mut">じどう：迷わずにできた回が4回つづくか、5回中4回になると、その日のうちでも1段上がります。手伝いが5回中4回になったら1段下がります。＋／−やまとめボタンで変えても「じどう」のまま、そこから続きます。</small>
       </section>
 
       <section className="p-card" aria-label="なかま写真スロット" data-testid="photo-slots">

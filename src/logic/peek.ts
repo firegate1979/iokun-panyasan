@@ -1,6 +1,6 @@
 // いないいない ばあ・どこかな？: the hiding moment is always shown, and a wrong
-// bush gives a butterfly instead of a "no". v2.1 L4: after hiding, two hiding
-// places slowly swap once (the classic cup game) and the child follows with the eyes.
+// bush gives a butterfly. After hiding, L4 swaps once and L5 swaps twice so
+// the child can follow the hiding place with their eyes.
 import type { Rng } from './word';
 
 export type PeekRound = {
@@ -13,6 +13,7 @@ export type PeekRound = {
   targetSpot: number;
   /** L4: the two spots (one is always the target's) that change places once */
   swap?: [number, number];
+  secondSwap?: [number, number];
 };
 
 export type PeekPlay = { round: PeekRound; misses: number; done: boolean; faded: number[]; peeking: boolean };
@@ -37,7 +38,9 @@ export function makePeekRound(level: number, friends: readonly string[], rng: Rn
   if (level >= 4) {
     const free = [...Array(spots).keys()].filter((i) => i !== targetSpot);
     const other = free[Math.floor(rng() * free.length) % free.length];
-    return { level, spots, hidden, target: a, targetSpot, swap: [targetSpot, other] };
+    const remaining = free.find(i => i !== other)!;
+    return { level, spots, hidden, target: a, targetSpot, swap: [targetSpot, other],
+      ...(level >= 5 ? { secondSwap: [targetSpot, remaining] as [number, number] } : {}) };
   }
   return { level, spots, hidden, target: a, targetSpot };
 }
@@ -45,8 +48,9 @@ export function makePeekRound(level: number, friends: readonly string[], rng: Rn
 /** Where each spot stands on screen (left to right) once the swap has happened. */
 export function slotsAfterSwap(round: PeekRound): number[] {
   const slots = [...Array(round.spots).keys()];
-  if (round.swap) {
-    const [x, y] = round.swap;
+  for (const swap of [round.swap, round.secondSwap]) {
+    if (!swap) continue;
+    const x = slots.indexOf(swap[0]), y = slots.indexOf(swap[1]);
     [slots[x], slots[y]] = [slots[y], slots[x]];
   }
   return slots;

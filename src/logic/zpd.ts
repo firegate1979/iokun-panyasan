@@ -12,13 +12,13 @@ export type LevelState = { level: number; hist: Outcome[] };
 export type LevelSetting = 'auto' | 0 | 1 | 2 | 3;
 
 export const LEVEL_RANGE: Record<GameKind, { min: number; max: number; start: number }> = {
-  word: { min: 0, max: 4, start: 1 }, // L0 picture book, L1 two cards, L2 three, L3 same category ×4, L4 two-part prompts ×4
-  feed: { min: 1, max: 4, start: 1 }, // L1 one of two, L2 two of three-four, L3 three of four-five / pick the plate, L4 sharing
-  peek: { min: 0, max: 4, start: 1 }, // L0 one cloth, L1 two bushes, L2 three, L3 two hidden + named, L4 one swap to follow
-  match: { min: 1, max: 4, start: 1 }, // L4 colour × shape
-  wash: { min: 0, max: 4, start: 1 }, // L3 four-five things into two boxes, L4 five into three
-  bake: { min: 0, max: 4, start: 1 }, // L2 topping order, L3 shape + topping, L4 dough + shape + topping
-  ride: { min: 0, max: 4, start: 1 }, // L3/L4 pack the marked boxes before leaving
+  word: { min: 0, max: 5, start: 1 },
+  feed: { min: 1, max: 6, start: 1 },
+  peek: { min: 0, max: 5, start: 1 },
+  match: { min: 1, max: 6, start: 1 },
+  wash: { min: 0, max: 5, start: 1 },
+  bake: { min: 0, max: 5, start: 1 },
+  ride: { min: 0, max: 5, start: 1 },
 };
 
 const HIST = 8;

@@ -1,10 +1,18 @@
 import { TWO_WORD_PHRASES } from '../logic/word';
 import { LEGACY_WORDS, WORDS } from '../logic/catalog';
 import { voiceManifest } from './voiceManifest';
+import { SORT_BOXES } from '../logic/journey';
 
 export const VOICE_CACHE = 'iokun-voice-packs-v2';
 const samples = new Set(LEGACY_WORDS.filter((_, i) => i % 8 < 2).map(w => w.id));
+const stepCues = new Set([
+  'match.start', 'match.help', 'match.done', 'wash.tidy', 'wash.done', 'praise.pittanko',
+  ...['large', 'small', 'long', 'short'].map(id => `word.w_${id}.ask1`),
+  ...[...SORT_BOXES.flatMap(box => box.items), 'w_strawberry', 'w_chocolate', 'w_cheese', 'w_melon']
+    .map(id => `word.${id}.name`),
+]);
 export function voicePack(clip: string) {
+  if (stepCues.has(clip)) return 'core';
   if (clip.startsWith('word.w_')) {
     const id = clip.split('.')[1];
     if (samples.has(id)) return 'core';
@@ -41,7 +49,8 @@ const clipFileName = (clip: string) => voiceManifest[clip] ? `${voiceManifest[cl
 
 async function installedVoiceFiles() {
   const cache = await caches.open(VOICE_CACHE);
-  return new Set((await cache.keys()).map(req => new URL(req.url).pathname.split('/').at(-1)));
+  return new Set([...voicePacks.core.map(file => `${file}.mp3`),
+    ...(await cache.keys()).map(req => new URL(req.url).pathname.split('/').at(-1))]);
 }
 
 export async function offlineWordContent() {

@@ -75,6 +75,8 @@ export type Save = {
   pendingCapsule?: boolean;
   /** v2.1 one-time lift: saves with real play history restart every play at L2 or above. */
   zpdBoostV21?: boolean;
+  zpdBoostV22?: boolean;
+  plazaPickup?: number;
 };
 
 /** v2.1: a save counts as "already played" with 20+ rounds, or 5+ rounds of any one play. */
@@ -171,8 +173,8 @@ export function noteRound(save: Save, kind: GameKind, firstTry: boolean | undefi
   rounds[kind] += 1;
   const today: DayLog = { ...save.today, rounds };
   const next: Stats = { ...stats, kinds: { ...stats.kinds, [kind]: stats.kinds[kind] + 1 }, rounds: stats.rounds + 1 };
-  if (kind === 'feed' && level >= 1 && level <= 4) {
-    const k = String(level) as keyof Stats['feed'];
+  if (kind === 'feed' && level >= 1) {
+    const k = String(Math.min(level, 4)) as keyof Stats['feed'];
     next.feed = { ...stats.feed, [k]: stats.feed[k] + 1 };
     if (firstTry) today.ff = { ...save.today.ff, [k]: (save.today.ff?.[k] ?? 0) + 1 };
   }
@@ -233,6 +235,14 @@ function sanitize(raw: unknown, day: string): Save {
     for (const k of KINDS) zpd[k] = { ...zpd[k], hist: [] };
     s.level = 'auto';
   }
+  const boostV22 = r.zpdBoostV22 !== true && (r.stats?.rounds ?? 0) >= 100;
+  if (boostV22) {
+    const advanced = (['word', 'peek'] as const).filter(k => zpd[k].level === 3);
+    zpd = raiseAll(zpd, 3);
+    for (const k of advanced) zpd[k] = { level: 4, hist: [] };
+    for (const k of KINDS) zpd[k] = { ...zpd[k], hist: [] };
+    s.level = 'auto';
+  }
   if (migrated) {
     zpd.feed = { ...zpd.feed, hist: [] };
     if (zpd.word.level === 0) zpd.word = { ...zpd.word, hist: [] };
@@ -259,6 +269,8 @@ function sanitize(raw: unknown, day: string): Save {
     ...(migrated || r.migrationNotice === true ? { migrationNotice: true } : {}),
     ...(r.pendingCapsule === true ? { pendingCapsule: true } : {}),
     zpdBoostV21: true,
+    ...(boostV22 || r.zpdBoostV22 === true ? { zpdBoostV22: true } : {}),
+    ...(Number.isInteger(r.plazaPickup) ? { plazaPickup: Math.max(0, Math.min(3, r.plazaPickup!)) } : {}),
     history: Array.isArray(r.history) ? r.history.filter(d => d && typeof d.day === 'string').slice(-14).map(cleanDay) : [],
     ...(r.stats && typeof r.stats === 'object' ? { stats: { ...emptyStats(), ...r.stats, kinds: { ...gameCounts(), ...r.stats.kinds } } } : {}),
   }, day);

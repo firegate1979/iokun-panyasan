@@ -125,7 +125,7 @@ describe('local play time and bedtime', () => {
 });
 
 describe('v2.1 one-time lift for saves that already played a lot', () => {
-  // the production save before v2.1: 175 rounds, but several plays stuck at their first steps
+  // A save eligible for the v2.1 lift only.
   const stuck = () => {
     const { zpdBoostV21: _, ...s } = freshSave(day);
     return {
@@ -133,8 +133,8 @@ describe('v2.1 one-time lift for saves that already played a lot', () => {
       settings: { ...s.settings, level: 1 },
       zpd: { word: { level: 0, hist: [{ day, firstTry: false }] }, feed: { level: 1, hist: [] }, peek: { level: 2, hist: [] },
         match: { level: 1, hist: [{ day, firstTry: true }] }, wash: { level: 1, hist: [] }, bake: { level: 1, hist: [] }, ride: { level: 3, hist: [] } },
-      stats: { words: {}, feed: { 1: 59, 2: 0, 3: 0, 4: 0 }, rounds: 175, repeats: 0,
-        kinds: { word: 24, feed: 59, peek: 45, match: 14, wash: 8, bake: 14, ride: 11 } },
+      stats: { words: {}, feed: { 1: 19, 2: 0, 3: 0, 4: 0 }, rounds: 59, repeats: 0,
+        kinds: { word: 10, feed: 19, peek: 15, match: 4, wash: 2, bake: 5, ride: 4 } },
     };
   };
 
@@ -171,4 +171,26 @@ describe('v2.1 one-time lift for saves that already played a lot', () => {
     storeSave({ ...s, stats: { ...s.stats!, rounds: 60, kinds: { ...s.stats!.kinds, word: 30 } } }, st);
     expect(loadSave(st, day).zpd.word.level).toBe(1);
   });
+});
+
+it('v2.2 boosts a 338-round save once and lets it advance through the new levels', () => {
+  const st = mem();
+  const s = freshSave(day);
+  const stats = { words: {}, feed: { 1: 100, 2: 0, 3: 0, 4: 0 }, rounds: 338, repeats: 0,
+    kinds: { word: 100, feed: 100, peek: 98, match: 10, wash: 10, bake: 10, ride: 10 } };
+  const old = { ...s, zpd: { ...s.zpd, word: { level: 3, hist: [] }, peek: { level: 3, hist: [] } },
+    settings: { ...s.settings, level: 1 }, stats };
+  st.setItem(SAVE_KEY, JSON.stringify({ ...old, stats: { ...stats, rounds: 99 } }));
+  expect(loadSave(st, day).zpdBoostV22).toBeUndefined();
+  st.setItem(SAVE_KEY, JSON.stringify(old));
+  let up = loadSave(st, day);
+  expect(up.zpdBoostV22).toBe(true);
+  expect(up.settings.level).toBe('auto');
+  expect(Object.fromEntries(Object.entries(up.zpd).map(([k, z]) => [k, z.level])))
+    .toEqual({ word: 4, peek: 4, feed: 3, match: 3, wash: 3, bake: 3, ride: 3 });
+  for (let i = 0; i < 12; i++) up = recordOutcome(up, 'feed', true);
+  storeSave({ ...up, zpd: { ...up.zpd, word: { level: 1, hist: [] } } }, st);
+  const restored = loadSave(st, day);
+  expect(restored.zpd.word.level).toBe(1);
+  expect(restored.zpd.feed.level).toBe(6);
 });

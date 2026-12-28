@@ -15,7 +15,7 @@ import { Tap } from '../ui/Tap';
 
 export type RoundResult = { firstTry?: boolean; level?: number; words?: string[]; count?: number };
 
-function Card({ w, phrase }: { w: Word; phrase?: NonNullable<WordPlay['round']['phrase']> }) {
+export function WordPicture({ w, phrase }: { w: Word; phrase?: NonNullable<WordPlay['round']['phrase']> }) {
   const example = phrase?.cards.find(c => c.label === w.name);
   if (example?.color) return <svg viewBox="0 0 120 90" aria-hidden="true">
     {example.pic === 'car' ? <>
@@ -170,7 +170,7 @@ function WordRoundScreen({ level, recent, first, assist, onRound, pool, known, c
           return (
             <Tap key={w.id} className={`card${glow ? ' glow' : ''}${faded ? ' faded' : ''}${seen ? ' seen' : ''}`}
               label={w.name} onTap={() => void touch(w)} data-word={w.id} data-target={round.target?.id === w.id || undefined}>
-              <Card w={w} phrase={round.phrase} />
+              <WordPicture w={w} phrase={round.phrase} />
             </Tap>
           );
         })}
