@@ -52,7 +52,8 @@ function ShareFeed({ round, bread, eater, assist, first, onRound }: ModeProps) {
   const tray = useRef<HTMLSpanElement>(null);
   const root = useRef<HTMLDivElement>(null);
   const [friends] = useState<[FriendKey, FriendKey]>(() => [eater, eater === 'rabbit' ? 'bear' : 'rabbit']);
-  const [opening] = useState(() => per === 1 ? ['feed.share'] : [...(first ? ['intro.feed'] : []), `${calleeOf(friends[0])}.hungry`, 'feed.ask2']);
+  const [opening] = useState(() => [...(first ? ['intro.feed'] : []),
+    ...(per === 1 ? ['feed.share'] : [`${calleeOf(friends[0])}.hungry`, 'feed.ask2'])]);
   useEffect(() => {
     alive.current = true;
     void sound.say(opening);

@@ -137,8 +137,8 @@ export function Kitchen({ state, level, visit, act, assist, close, unlocked }: {
 }
 
 export type RideState = Extract<Journey, { vehicle: Vehicle }>;
-export function Ride({ state, act, assist, close, deliver, level = 1, seed = 0 }: {
-  state: RideState; act: (a: JourneyAction) => void; assist: boolean; close: () => void; deliver: () => void; level?: number; seed?: number;
+export function Ride({ state, act, assist, close, deliver, level = 1, seed = 0, travelMs = 20_000 }: {
+  state: RideState; act: (a: JourneyAction) => void; assist: boolean; close: () => void; deliver: () => void; level?: number; seed?: number; travelMs?: number;
 }) {
   const { stage, to, vehicle, cargo } = state;
   const train = vehicle === 'train';
@@ -150,10 +150,10 @@ export function Ride({ state, act, assist, close, deliver, level = 1, seed = 0 }
     if (stage === 'arrived') void sound.say([...(to === 'camp' ? ['ride.camp-arrive'] : []), cargo ? 'ride.arrive' : 'ride.visit']);
     if (stage !== 'travel') return;
     void sound.say([`ride.${to}`], train ? 'steam' : airship ? 'chime' : 'engine');
-    const timer = setTimeout(() => act({ type: 'arrived' }), 20_000);
+    const timer = setTimeout(() => act({ type: 'arrived' }), travelMs);
     const engine = setInterval(() => sound.effect(train ? 'rail' : airship ? 'propeller' : 'engine'), 2100);
     return () => { clearTimeout(timer); clearInterval(engine); };
-  }, [stage, act, to, train, airship, cargo]);
+  }, [stage, act, to, train, airship, cargo, travelMs]);
   useIdleAssist(assist, () => {
     if (stage === 'arrived') deliver();
     if (stage === 'load' || stage === 'ready') close();
@@ -257,8 +257,8 @@ export function MatchGame({ level, round, assist, done }: { level: number; round
   </section>;
 }
 
-export function WashGame({ level, index, assist, done }: { level: number; index: number; assist: boolean; done: (firstTry?: boolean) => void }) {
-  const [mode, setMode] = useState<WashMode>(['truck', 'hands', 'toys'][index % (level === 0 ? 1 : 3)] as WashMode);
+export function WashGame({ level, index, firstToday, assist, done }: { level: number; index: number; firstToday: boolean; assist: boolean; done: (firstTry?: boolean) => void }) {
+  const [mode, setMode] = useState<WashMode>(() => firstToday || level === 0 ? 'truck' : (['truck', 'hands', 'toys'] as const)[index % 3]);
   const [state, setState] = useState(() => startWash(mode));
   const live = useRef(state);
   const drag = useRef<{x: number; y: number; moved: boolean} | null>(null);

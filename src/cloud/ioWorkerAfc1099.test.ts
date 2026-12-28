@@ -7,10 +7,11 @@ import { describe, expect, it } from 'vitest';
 import { CloudSave } from './client';
 import { fakeCloud } from './fakeServer';
 import { CLOUD_LEVEL_MAX, fromDoc, ioAdapter, ioCard, ioManifest, ioRules, ioView, mergeIoDocs, toDoc } from './ioCloud';
-import { IO_DOC_V2_MAX_BYTES, IO_VIEW_MAX_BYTES, isIoDoc2, isIoView, readCard } from './fixtures/ioWorkerAfc1099';
+import { IO_DOC_V2_MAX_BYTES, IO_VIEW_MAX_BYTES, isIoDoc2, isIoView, ioToday, makeIoCard2, readCard } from './fixtures/ioWorkerAfc1099';
 import { WORDS } from '../logic/catalog';
 import { LEVEL_RANGE, type GameKind } from '../logic/zpd';
-import { dayKey, freshSave, loadSave, noteCount, noteRound, noteWord, rollDay, SAVE_KEY, storeSave, visitZone, type Save } from '../logic/save';
+import { dayKey, finishSession, freshSave, loadSave, loadWorkSets, noteCount, noteRound, noteWord, rollDay, SAVE_KEY, storeSave, storeWorkSets, visitZone, type Save } from '../logic/save';
+import { completeCourseRound, planCourse } from '../logic/course';
 
 const KINDS = Object.keys(LEVEL_RANGE) as GameKind[];
 const bytes = (v: unknown) => new TextEncoder().encode(JSON.stringify(v)).length;
@@ -19,10 +20,10 @@ function memoryStorage() {
   const m = new Map<string, string>();
   return { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v), map: m };
 }
-function ipad(cloud: ReturnType<typeof fakeCloud>) {
+function ipad(cloud: ReturnType<typeof fakeCloud>, fetch = cloud.fetch) {
   const storage = memoryStorage();
   const client = new CloudSave(ioAdapter({ safe: () => true, applied: () => {} }, storage), cloud.origin,
-    { indexedDB: new IDBFactory(), fetch: cloud.fetch });
+    { indexedDB: new IDBFactory(), fetch });
   return {
     client, storage,
     get save() { return loadSave(storage); },
@@ -59,7 +60,42 @@ function stuckSave(day = dayKey()): Save {
   } as Save;
 }
 
-describe('deployed family Worker afc1099 accepts v2.2 pushes', () => {
+describe('deployed family Worker afc1099 accepts current pushes', () => {
+  it('accepts both work-set settings and builds the delivery story from the same schema', async () => {
+    const cloud = fakeCloud();
+    cloud.supportIoSchema(2);
+    const statuses: number[] = [];
+    const a = ipad(cloud, async (input, init) => {
+      if (!String(input).endsWith('/save/push')) return cloud.fetch(input, init);
+      const payload = JSON.parse(String(init?.body));
+      const bad = workerAccepts({ ...payload, bytes: String(init?.body) });
+      const response = bad.length ? Response.json({ code: 'E_SCHEMA', bad }, { status: 400 }) : await cloud.fetch(input, init);
+      statuses.push(response.status);
+      return response;
+    });
+    await a.login();
+    expect(loadWorkSets(a.storage)).toBe(true);
+    for (const enabled of [true, false]) {
+      storeWorkSets(enabled, a.storage);
+      a.play(s => {
+        if (!enabled) return finishSession([1, 2, 3, 4].reduce(save => noteRound(save, 'feed', true, 1), s), 'feed');
+        const course = planCourse(s, 'feed', false);
+        return course.reduce((save, k, i) => {
+          const played = completeCourseRound(noteRound(save, k, true, 1), course, i);
+          return k === 'ride' ? { ...visitZone(played, 'forest', true), zone: save.zone } : played;
+        }, s);
+      });
+      expect((await a.client.sync('io')).state).toBe('synced');
+      expect(loadWorkSets(a.storage)).toBe(enabled);
+      const push = cloud.pushes.at(-1)!;
+      expect(push.doc.settings).toEqual({ sessionsPerDay: 1, level: 'auto', nextUp: 'none' });
+      expect(push.doc.days).toHaveProperty(dayKey());
+      const workerCard = makeIoCard2(push.doc, dayKey());
+      expect(workerCard).toMatchObject({ dom: { bake: 1, ride: 1 }, trips: { forest: 1 } });
+      expect(ioToday(workerCard).story).toContain('森のえきへ届けて');
+    }
+    expect(statuses).toEqual([200, 200]);
+  });
   it('stores all advanced levels losslessly and clamps the report projections', () => {
     const day = '2026-12-27';
     let s = WORDS.reduce((save, w) => noteWord(save, w.id), freshSave(day));

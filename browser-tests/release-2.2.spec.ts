@@ -100,8 +100,8 @@ test('both five-slot patterns advance to the numeral matching round', async ({ p
     await expectBigAndVisible(page, '.case-bun');
     const goal = Number(await box.getAttribute('data-goal'));
     const filled = Number(await box.getAttribute('data-filled'));
-    expect(round % 2 === 0 ? filled === 0 : filled === 3 || filled === 4).toBe(true);
-    if (round === 1 && shots && info.project.name === shotProject)
+    expect(round % 2 === 0 ? filled === 3 || filled === 4 : filled === 0).toBe(true);
+    if (round === 0 && shots && info.project.name === shotProject)
       fiveSlots = await page.screenshot({ scale: 'css' });
     for (let i = 0; i < goal - filled; i++) await tap(page, tray.getByTestId(`case-bun-${i}`));
     await expect(box).toHaveAttribute('data-filled', String(goal));
@@ -140,7 +140,7 @@ test('size, ordering and length at L5 lead into the L6 shelf', async ({ page }) 
   await tap(page, page.getByTestId('go-match'));
   const game = page.getByTestId('game-match');
   await expect(game).toHaveAttribute('data-level', '5');
-  for (const [round, target] of [[0, 0], [1, 0], [1, 1], [1, 2], [2, 1], [3, 0]]) {
+  for (const [round, target] of [[0, 3], [1, 0], [2, 0], [2, 1], [2, 2], [3, 1]]) {
     await expect.poll(() => recordOf(page, 'match')).toBe(round);
     await expect(game.locator('.step-choice[data-target=true]')).toHaveAttribute('data-size', String(target));
     await tap(page, game.locator('.step-choice[data-target=true]'));
@@ -157,8 +157,10 @@ test('the two-word errand plays both voices and the three train cars connect in 
   await expectBigAndVisible(page, '.step-pictures .step-choice');
   await expect.poll(async () => (await spoken(page)).filter(id => /^word\.w_.*\.name$/.test(id)).length).toBe(2);
   await expect.poll(() => page.evaluate(() => window.__iokun.voiceStarted())).toBeGreaterThanOrEqual(2);
-  await tap(page, word.locator('.step-pictures [data-target=true]'));
-  await tap(page, word.locator('.step-pictures [data-target=true]'));
+  const errand = word.locator('.step-pictures [data-target=true]');
+  await expect(errand).toBeEnabled({ timeout: 12_000 });
+  await tap(page, errand);
+  await tap(page, errand);
   await expect.poll(() => recordOf(page, 'word')).toBe(1);
   expect((await page.evaluate(() => window.__iokun.save().today.words)).length).toBe(2);
   await page.reload();
@@ -177,7 +179,7 @@ test('the two-word errand plays both voices and the three train cars connect in 
 test('parent sees the new version and can switch presets and all seven levels', async ({ page }, info) => {
   await boot(page, staged({}));
   await openParent(page);
-  await expect(page.getByTestId('app-version')).toHaveText('v2.2 おにいちゃんステップ');
+  await expect(page.getByTestId('app-version')).toHaveText('v2.3 おしごとセット');
   await page.getByTestId('level-older').click();
   const panel = page.getByTestId('parent-levels');
   for (const kind of ['word', 'feed', 'peek', 'match', 'wash', 'bake', 'ride'])

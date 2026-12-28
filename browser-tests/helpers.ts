@@ -1,5 +1,5 @@
 import { expect, type Page } from '@playwright/test';
-import { freshSave, SAVE_KEY, type Save } from '../src/logic/save';
+import { freshSave, SAVE_KEY, WORK_SETS_KEY, type Save } from '../src/logic/save';
 
 export type Debug = {
   geometries: number; textures: number; webgl2: boolean; gpu: string; calls: number; triangles: number; fps: number; phase: string; bedtime: boolean; shutterClosed: boolean;
@@ -28,7 +28,8 @@ export function seed(patch: (s: Save) => Save = (s) => s): Save {
 }
 
 /** Load the app (optionally with a seeded save) and collect console errors. */
-export async function boot(page: Page, save?: Save, accelerateRide = true) {
+export async function boot(page: Page, save?: Save, accelerateRide = true, workSets = false) {
+  if (!workSets) await page.addInitScript(key => localStorage.setItem(key, 'off'), WORK_SETS_KEY);
   if (accelerateRide) await page.addInitScript(() => {
     const schedule = window.setTimeout.bind(window);
     Object.defineProperty(window, 'setTimeout', { value: (handler: TimerHandler, timeout?: number, ...args: unknown[]) =>

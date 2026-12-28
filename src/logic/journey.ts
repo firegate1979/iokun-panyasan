@@ -29,7 +29,7 @@ export type JourneyAction =
   | { type: 'shape'; shape: Bread['shape'] }
   | { type: 'color'; color: NonNullable<Bread['color']> }
   | { type: 'topping'; topping: NonNullable<Bread['topping']> }
-  | { type: 'board'; from: Zone; vehicle: Vehicle; cargo?: Bread }
+  | { type: 'board'; from: Zone; to?: Zone; vehicle: Vehicle; cargo?: Bread }
   | { type: 'pack'; misses: number };
 
 export const destination = (from: Zone, vehicle: Vehicle): Zone => {
@@ -43,7 +43,7 @@ export function journey(state: Journey, action: JourneyAction): Journey {
     case 'yard':
       if (action.type === 'kitchen') return { stage: 'knead', presses: 0 };
       if (action.type === 'board') return { stage: action.cargo ? 'load' : 'ready',
-        vehicle: action.vehicle, to: destination(action.from, action.vehicle), cargo: action.cargo, signals: 0 };
+        vehicle: action.vehicle, to: action.to ?? destination(action.from, action.vehicle), cargo: action.cargo, signals: 0 };
       break;
     case 'knead':
       if (action.type === 'knead') return state.presses < 2 ? { ...state, presses: state.presses + 1 } : { stage: 'top', bread: plainBread };

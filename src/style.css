@@ -92,7 +92,6 @@ label.haptic { display: inline-grid; place-items: center; }
 /* ---------- game screens ---------- */
 .screen { position: absolute; inset: 0; z-index: 4; }
 .game-screen, .gacha-screen { background: radial-gradient(120% 90% at 50% 0%, #fffaf0 0%, #ffeccc 70%, #ffdca8 100%); }
-.game-screen .tokens { left: calc(var(--safe-l) + 64px); }
 .game { position: absolute; inset: 0; padding: calc(var(--safe-t) + 70px) var(--safe-r) var(--safe-b) var(--safe-l);
   display: flex; flex-direction: column; align-items: center; justify-content: space-evenly; gap: 12px; }
 .landscape .game { flex-direction: row; padding: calc(var(--safe-t) + 50px) calc(var(--safe-r) + 104px) var(--safe-b) var(--safe-l); }
@@ -246,6 +245,25 @@ label.haptic { display: inline-grid; place-items: center; }
 .p-stat { background: #fff6e6; border-radius: 12px; padding: 8px; text-align: center; }
 .p-stat b { display: block; font-size: 24px; color: #d9772a; }
 .p-stat span { font-size: 11px; }
+.p-stat b small { margin-left: .2em; font-size: 12px; }
+.p-work-switch { display: flex; align-items: center; gap: 10px; padding: 9px 12px; border-radius: 12px; background: #fff6e6; cursor: pointer; }
+.p-work-switch span { flex: 1; }
+.p-work-switch small { display: block; }
+.p-work-switch input { appearance: none; width: 44px; height: 26px; border-radius: 20px; background: #806f63; padding: 3px; cursor: pointer; }
+.p-work-switch input:checked { background: #3f745f; }
+.p-work-switch input::before { display: block; content: ''; width: 20px; height: 20px; border-radius: 50%; background: white; transition: transform .15s; }
+.p-work-switch input:checked::before { transform: translateX(18px); }
+.p-balance-legend { display: flex; gap: 16px; margin-top: 12px; font-size: 12px; }
+.p-balance-legend span::before { content: ''; display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: #b9572f; margin-right: 5px; }
+.p-balance-legend span + span::before { background: #4b816e; }
+.p-balance-list { list-style: none; margin: 6px 0 0; padding: 0; }
+.p-balance-list li { display: grid; gap: 1px; padding: 5px 0; border-top: 1px solid #eadcc9; }
+.p-balance-name { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; font-size: 13px; }
+.p-balance-name .chip { padding: 1px 6px; font-size: 11px; }
+.p-balance-bar { display: grid; grid-template-columns: 1fr 4ch; gap: 8px; align-items: center; }
+.p-balance-bar > span { background: #f1e8da; border-radius: 8px; overflow: hidden; }
+.p-balance-bar i { display: block; height: 6px; border-radius: inherit; background: #b9572f; }
+.p-balance-bar + .p-balance-bar i { background: #4b816e; }
 .p-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 6px 0; }
 .p-row > b { width: 6.5em; font-size: 13px; }
 .chip { background: #eefbea; border-radius: 999px; padding: 2px 10px; font-size: 13px; }

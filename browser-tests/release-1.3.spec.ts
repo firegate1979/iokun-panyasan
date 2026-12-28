@@ -46,7 +46,8 @@ async function advance(page: Page, ms: number) {
 }
 
 test('three reward loops, reloads around a reward and repeatable daytime naps', async ({ page }, info) => {
-  const errors = await boot(page, muted());
+  // Start at the bakery in the rotating slot so peek is available after two sets.
+  const errors = await boot(page, { ...muted(), plazaPickup: 1 });
   const gpu = (await debug(page)).gpu;
   if (process.platform === 'win32' && !process.env.CI) {
     expect(gpu).toMatch(/AMD.*D3D11/i);

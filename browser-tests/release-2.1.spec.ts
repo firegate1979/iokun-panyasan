@@ -124,9 +124,7 @@ test('パンを どうぞ L4: two each, then one each, handed to each friend', a
 test('ぴったんこ L4: colour × shape, only the exact piece fits', async ({ page }, info) => {
   const errors = await boot(page, quiet(s => at({ ...s, zone: 'forest' }, { match: 4 })));
   await page.getByTestId('go-match').click();
-  // the first round of a session is a 4-colour round; the next one is colour × shape
-  const target = await page.getByTestId('match-sample').getAttribute('data-target');
-  await page.locator(`[data-option="${target}"]`).click();
+  // The first seed offers colour × shape, then colour, colour × shape and category.
   await expect(page.getByTestId('game-match')).toHaveAttribute('data-axis', 'combo', { timeout: 8000 });
   await page.waitForTimeout(400);
   await bigTargets(page, '.match-tray', 104);
@@ -134,14 +132,18 @@ test('ぴったんこ L4: colour × shape, only the exact piece fits', async ({ 
   await shot(page, 'match-L4-combo', info.project.name);
   const t = await page.getByTestId('match-sample').getAttribute('data-target');
   await page.locator(`[data-option="${t}"]`).click();
-  await expect.poll(async () => (await spoken(page)).filter(s => s === 'match.done').length, { timeout: 8000 }).toBe(2);
+  for (const axis of ['color', 'combo']) {
+    await expect(page.getByTestId('game-match')).toHaveAttribute('data-axis', axis, { timeout: 8000 });
+    const target = await page.getByTestId('match-sample').getAttribute('data-target');
+    await page.locator(`[data-option="${target}"]`).click();
+  }
   await expect(page.getByTestId('game-match')).toHaveAttribute('data-axis', 'category');
   await bigTargets(page, '.match-tray', 104);
   await noWords(page, '[data-testid=game-match]');
   await shot(page, 'match-L4-category', info.project.name);
   const categoryTarget = await page.getByTestId('match-sample').getAttribute('data-target');
   await page.locator(`[data-option="${categoryTarget}"]`).click();
-  await expect.poll(async () => (await spoken(page)).filter(s => s === 'match.done').length, { timeout: 8000 }).toBe(3);
+  await expect.poll(async () => (await spoken(page)).filter(s => s === 'match.done').length, { timeout: 8000 }).toBe(4);
   expect(errors).toEqual([]);
 });
 
@@ -216,7 +218,7 @@ test('パンづくり L4: a big order card with dough colour, shape and topping'
   // bake exactly the order: shape, dough and topping from the card
   const order = await page.evaluate(() => {
     const s = window.__iokun.save();
-    const visit = s.today.plays.bake;
+    const visit = s.stats?.kinds.bake ?? 0;
     return { shape: ['round', 'triangle', 'square'][visit % 3], topping: ['strawberry', 'chocolate', 'cheese', 'melon'][visit % 4], color: ['gold', 'pink', 'green'][(visit + 1) % 3] };
   });
   await page.getByTestId(`shape-${order.shape}`).click();

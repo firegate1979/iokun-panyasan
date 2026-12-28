@@ -65,12 +65,12 @@ function NumberPlate({ count, dots }: { count: number; dots: boolean }) {
   </svg>;
 }
 
-export function NumberFeed({ seed, assist, eater, dots, onRound }: RoundProps & { eater: FriendKey; dots: boolean }) {
+export function NumberFeed({ seed, assist, eater, dots, first, onRound }: RoundProps & { eater: FriendKey; dots: boolean; first: boolean }) {
   const [plates] = useState(() => shuffle([1, 2, 3], Math.random));
   const count = seed % 3 + 1;
   const say = `feed.ask${count}`;
   const play = useSteps([count], assist, firstTry => onRound({ count, firstTry }), 'praise.pittanko', [say]);
-  useEffect(() => { if (dots) void sound.say([say]); else void sound.say(['match.start']); }, [dots, say]);
+  useEffect(() => { void sound.say([...(first ? ['intro.feed'] : []), dots ? say : 'match.start']); }, [dots, first, say]);
   return <div className="game older-step count-step" data-level={6}>
     <div className="step-example number-example">
       <Friend k={eater} size={118} />
@@ -87,7 +87,7 @@ export function NumberFeed({ seed, assist, eater, dots, onRound }: RoundProps & 
   </div>;
 }
 
-export function CaseFeed({ seed, assist, eater, onRound }: RoundProps & { eater: FriendKey }) {
+export function CaseFeed({ seed, assist, eater, first, onRound }: RoundProps & { eater: FriendKey; first: boolean }) {
   const fillBox = seed % 2 === 0;
   const initial = fillBox ? 3 + (Math.floor(seed / 2) % 2) : 0;
   const goal = fillBox ? 5 : 3 + (Math.floor(seed / 2) % 3);
@@ -117,7 +117,7 @@ export function CaseFeed({ seed, assist, eater, onRound }: RoundProps & { eater:
     else put(indices(available).find(i => !taken.current.includes(i))!);
   });
   const instruction = goal - initial === 1 ? 'feed.more1' : goal === 3 ? 'feed.ask3' : 'ride.load';
-  useEffect(() => { void sound.say([instruction]); }, [instruction]);
+  useEffect(() => { void sound.say([...(first ? ['intro.feed'] : []), instruction]); }, [first, instruction]);
   useEffect(() => {
     if (!done) return;
     void sound.say(['praise.pittanko'], 'sparkle');
@@ -142,7 +142,7 @@ export function CaseFeed({ seed, assist, eater, onRound }: RoundProps & { eater:
   </div>;
 }
 
-export function MatchOlder({ level, seed, assist, onRound }: RoundProps & { level: number }) {
+export function MatchOlder({ level, seed, assist, first, onRound }: RoundProps & { level: number; first: boolean }) {
   const [order] = useState(() => shuffle(indices(4), Math.random));
   const shelf = level === 6;
   const kind = seed % 5;
@@ -152,7 +152,7 @@ export function MatchOlder({ level, seed, assist, onRound }: RoundProps & { leve
   const answers = sequence && !shelf ? [0, 1, 2] : [target];
   const play = useSteps(answers, assist, firstTry => onRound({ firstTry }), 'match.done', shelf ? ['match.help'] : []);
   const clip = shelf ? 'match.start' : `word.w_${['large', 'small', 'small', 'long', 'short'][kind]}.ask1`;
-  useEffect(() => { void sound.say([clip]); }, [clip]);
+  useEffect(() => { void sound.say([...(first && !shelf ? ['match.start'] : []), clip]); }, [clip, first, shelf]);
   const piece: ComboPiece = { color: seed % 3, shape: Math.floor(seed / 3) % 3 };
   const picture = (size: number) => train ? <svg viewBox="0 0 100 72" aria-hidden="true">
     <path d={`M4 52h${51 + size * 35}V29H30V16H15v13H4Z`} fill="#58ac99" stroke="#27645a" strokeWidth="3" />
@@ -216,7 +216,7 @@ export function WashOlder({ seed, assist, onRound }: RoundProps) {
   </section>;
 }
 
-function ErrandCards({ pool, assist, onRound }: Omit<RoundProps, 'seed'> & { pool: typeof WORDS }) {
+function ErrandCards({ pool, assist, first, onRound }: Omit<RoundProps, 'seed'> & { pool: typeof WORDS; first: boolean }) {
   const [cards] = useState(() => shuffle(pool, Math.random).filter((word, index, all) =>
     all.findIndex(other => other.pic === word.pic) === index).slice(0, 4));
   const [order] = useState(() => shuffle(indices(cards.length), Math.random));
@@ -226,9 +226,9 @@ function ErrandCards({ pool, assist, onRound }: Omit<RoundProps, 'seed'> & { poo
     'praise.pittanko');
   const [listening, setListening] = useState(true);
   const [preview, setPreview] = useState(false);
-  const replay = async () => {
+  const replay = async (intro = false) => {
     setListening(true);
-    const heard = await Promise.race([sound.say(play.step === 0 ? [call[0], 0.4, call[1]] : [call[1]]),
+    const heard = await Promise.race([sound.say([...(intro ? ['intro.word'] : []), ...(play.step === 0 ? [call[0], 0.4, call[1]] : [call[1]])]),
       wait(8000).then(() => false)]);
     if (!heard) {
       setPreview(true);
@@ -237,7 +237,7 @@ function ErrandCards({ pool, assist, onRound }: Omit<RoundProps, 'seed'> & { poo
     }
     setListening(false);
   };
-  useEffect(() => { void replay(); }, []);
+  useEffect(() => { void replay(first); }, []);
   return <div className="game older-step word-step" data-level={5}>
     <div className="step-example">
       <Tap instant quiet label="もういちど きく" className="step-choice step-listen" data-picture="🔊"
@@ -256,7 +256,7 @@ function ErrandCards({ pool, assist, onRound }: Omit<RoundProps, 'seed'> & { poo
   </div>;
 }
 
-export function WordOlder(props: Omit<RoundProps, 'seed'>) {
+export function WordOlder(props: Omit<RoundProps, 'seed'> & { first: boolean }) {
   const [pool, setPool] = useState(navigator.onLine ? WORDS : undefined);
   useEffect(() => {
     if (pool) return;
@@ -279,12 +279,12 @@ export function BakeOlder({ seed, assist, onRound, close }: Omit<RoundProps, 'on
   const requested = Math.floor(play.step / 2);
   const baked = play.step % 2 === 1;
   const [shown, show] = useState(false);
-  const replay = async () => {
+  const replay = async (intro = false) => {
     show(true);
-    await Promise.all([Promise.race([sound.say(order.map(i => `word.w_${choices[i]}.name`)), wait(8000)]), wait(1500)]);
+    await Promise.all([Promise.race([sound.say([...(intro ? ['bake.knead'] : []), ...order.map(i => `word.w_${choices[i]}.name`)]), wait(8000)]), wait(1500)]);
     show(false);
   };
-  useEffect(() => { void replay(); }, []);
+  useEffect(() => { void replay(true); }, []);
   return <section className="screen older-step bake-step" data-testid="bake-pair" data-level={5}>
     <div className="step-example bake-pair">
       {order.map((i, step) => <Tap instant quiet className="order-friend" key={i} data-active={step === requested}

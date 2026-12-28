@@ -4,7 +4,8 @@ import { offlinePackStatus, queueVoicePacks } from '../audio/packs';
 import { ENGINE_CREDITS, voiceCredits } from '../audio/cast';
 import { CATEGORY_LABEL, HOME_IDEA, wordById, WORDS } from '../logic/catalog';
 import { COUNT_WORDS } from '../logic/feed';
-import type { Crowd, NextUp, Save, Settings } from '../logic/save';
+import { fluent, struggling, warmingUp } from '../logic/course';
+import { KINDS, type Crowd, type NextUp, type Save, type Settings } from '../logic/save';
 import { MINUTE, remainingMs, type TimeLimit } from '../logic/playTime';
 import { effectiveLevel, LEVEL_RANGE, type GameKind } from '../logic/zpd';
 import { SLOT_COUNT } from '../photo/photoStore';
@@ -46,8 +47,46 @@ export function homeIdea(save: Save): string {
   return 'おさんぽ中に見つけたものを指さして、名前を言ってあげるだけで十分なことばあそびになります。';
 }
 
-export function Parent({ save, photos, onSettings, onWake, onExtra, onSleep, migrated, onClose, onAddPhoto, onRemovePhoto, onClearPhotos, photoError, cloud, onLevel, onPreset }: {
+function PlayBalance({ save, enabled, onChange }: { save: Save; enabled: boolean; onChange: (enabled: boolean) => void }) {
+  const since = new Date(`${save.today.day}T00:00:00Z`);
+  since.setUTCDate(since.getUTCDate() - 6);
+  const cutoff = since.toISOString().slice(0, 10);
+  const week = [...save.history.filter(d => d.day >= cutoff && d.day < save.today.day), save.today];
+  const rows = KINDS.map(kind => {
+    const today = save.today.rounds?.[kind] ?? 0;
+    const total = week.reduce((sum, day) => sum + (day.rounds?.[kind] ?? 0), 0);
+    const tag = enabled && warmingUp(save, kind) ? 'やさしめ中'
+      : !total ? 'ごぶさた' : struggling(save, kind) ? 'のびしろ' : fluent(save, kind) ? 'とくい' : undefined;
+    return { kind, today, total, tag };
+  });
+  const max = Math.max(1, ...rows.map(row => row.total));
+  return <section className="p-card" aria-label="7つのあそびバランス" data-testid="play-balance">
+    <h2>7つのあそびバランス</h2>
+    <label className="p-work-switch">
+      <span><b>おしごとセット</b><small>7つのあそびを まんべんなく</small></span>
+      <input type="checkbox" role="switch" checked={enabled} onChange={e => onChange(e.target.checked)} data-testid="work-sets" />
+      <b aria-hidden="true">{enabled ? 'ON' : 'OFF'}</b>
+    </label>
+    <div className="p-balance-legend" aria-hidden="true"><span>きょう</span><span>直近7日</span></div>
+    <ul className="p-balance-list">
+      {rows.map(({ kind, today, total, tag }) => <li key={kind}>
+        <div className="p-balance-name">
+          <b>{KIND_LABEL[kind]}</b><span>Lv.{effectiveLevel(kind, save.zpd[kind], save.settings.level)}</span>
+          {tag && <span className="chip">{tag}</span>}
+        </div>
+        {([['きょう', today], ['直近7日', total]] as const).map(([label, value]) =>
+          <div className="p-balance-bar" key={label} aria-label={`${label} ${value}問`}>
+            <span aria-hidden="true"><i style={{ width: `${100 * value / max}%` }} /></span>
+            <small aria-hidden="true">{value}問</small>
+          </div>)}
+      </li>)}
+    </ul>
+  </section>;
+}
+
+export function Parent({ save, photos, onSettings, onWake, onExtra, onSleep, migrated, onClose, onAddPhoto, onRemovePhoto, onClearPhotos, photoError, cloud, onLevel, onPreset, workSets, onWorkSets }: {
   save: Save; photos: PhotoSlot[]; cloud?: ReactNode;
+  workSets: boolean; onWorkSets: (enabled: boolean) => void;
   onSettings: (s: Partial<Settings>) => void; onWake: () => void; onExtra: () => void; onSleep: () => void; migrated: boolean; onClose: () => void;
   onAddPhoto: (file: File) => void; onRemovePhoto: (slot: number) => void; onClearPhotos: () => void; photoError?: string;
   onLevel?: (kind: GameKind, level: number) => void; onPreset?: (preset: LevelPreset) => void;
@@ -74,7 +113,7 @@ export function Parent({ save, photos, onSettings, onWake, onExtra, onSleep, mig
     <div className="parent screen" data-adult="" role="dialog" aria-label="保護者メニュー" data-testid="parent">
       <header className="p-head">
         <div>
-          <p className="p-kicker">保護者メニュー　<span data-testid="app-version">v2.2 おにいちゃんステップ</span></p>
+          <p className="p-kicker">保護者メニュー　<span data-testid="app-version">v2.3 おしごとセット</span></p>
           <h1><span data-testid="nickname">{label}</span> くんの きょう</h1>
         </div>
         <button type="button" className="p-close" onClick={onClose} data-testid="parent-close">とじる</button>
@@ -92,11 +131,13 @@ export function Parent({ save, photos, onSettings, onWake, onExtra, onSleep, mig
         </div>
       </section>
 
+      <PlayBalance save={save} enabled={workSets} onChange={onWorkSets} />
+
       <section className="p-card" aria-label="きょうの見守り">
         <h2>きょうの見守り</h2>
         <div className="p-stats">
           {(Object.keys(KIND_LABEL) as (keyof typeof KIND_LABEL)[]).map((k) => (
-            <div key={k} className="p-stat"><b>{t.plays[k]}</b><span>{KIND_LABEL[k]}</span></div>
+            <div key={k} className="p-stat"><b>{t.rounds?.[k] ?? 0}<small>問</small></b><span>{KIND_LABEL[k]}</span></div>
           ))}
           <div className="p-stat"><b>{t.prizes ?? 0}</b><span>カプセル</span></div>
         </div>
@@ -108,7 +149,7 @@ export function Parent({ save, photos, onSettings, onWake, onExtra, onSleep, mig
         {save.history.length > 0 && (
           <details className="p-hist"><summary>これまで（{save.history.length}日）</summary>
             <ul>{[...save.history].reverse().map((d) => (
-              <li key={d.day}>{d.day}：ことば{d.plays.word}・パン{d.plays.feed}・ばあ{d.plays.peek}（ことば{d.words.length}語）</li>
+              <li key={d.day}>{d.day}：{KINDS.map(k => `${KIND_LABEL[k]} ${d.rounds?.[k] ?? 0}問`).join('・')}</li>
             ))}</ul>
           </details>
         )}

@@ -305,3 +305,13 @@ export function storeSave(save: Save, storage: Pick<Storage, 'setItem'> | undefi
 }
 
 export const SAVE_KEY = KEY;
+
+export const WORK_SETS_KEY = 'iokun-work-sets';
+export function loadWorkSets(storage: Pick<Storage, 'getItem'> = localStorage) {
+  try { return storage.getItem(WORK_SETS_KEY) !== 'off'; }
+  catch { return true; }
+}
+export function storeWorkSets(enabled: boolean, storage: Pick<Storage, 'setItem'> = localStorage) {
+  try { storage.setItem(WORK_SETS_KEY, enabled ? 'on' : 'off'); }
+  catch { /* storage unavailable: keep the setting in memory */ }
+}
