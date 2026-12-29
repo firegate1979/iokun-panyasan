@@ -67,6 +67,8 @@ test('four-area delivery, music, two-word choices, sharing and bedtime train', a
   await assertChildScreen(page);
   if (takeShots) await page.screenshot({path:join(shots!, 'iokun-v20b-music-band.png'),animations:'disabled'});
   await page.getByTestId('adventure-exit').click();
+  await expect(page.getByTestId('music-band')).toBeVisible();
+  await hold(page, '[data-testid=adventure-exit]', 750);
 
   await page.getByTestId('go-word').click();
   await expect(page.locator('.word')).toHaveAttribute('data-level', '4');
@@ -139,6 +141,10 @@ test('four-area delivery, music, two-word choices, sharing and bedtime train', a
   await tapUntil(page, '[data-testid=gacha-handle]', () => page.getByTestId('gacha-capsule').isVisible());
   await tapUntil(page, '[data-testid=gacha-capsule]', async () => (await progress(page)).opened === 1);
   await expect(page.getByTestId('go-word')).toBeEnabled();
+  if (await page.getByTestId('picnic-skip').isVisible()) {
+    await hold(page, '[data-testid=picnic-skip]', 750);
+    await expect(page.getByTestId('picnic-invite')).toHaveCount(0);
+  }
   await hold(page, '[data-testid=moon]', 1000);
   await page.getByTestId('moon-confirm').click();
   await page.getByTestId('shutter').click();
@@ -167,7 +173,7 @@ test('the last capsule starts the finale and later capsules bake celebration bre
   console.log(info.project.name, 'camp with all capsule prizes', {calls:d.calls,triangles:d.triangles,fps:d.fps});
   await page.getByTestId('band-finale').click();
   await expect(page.getByTestId('music-band')).toBeVisible();
-  await page.getByTestId('adventure-exit').click();
+  await hold(page, '[data-testid=adventure-exit]', 750);
   await page.getByTestId('go-train').click();
   await page.getByTestId('ride-load').click();
   await page.getByTestId('ride-depart').click();

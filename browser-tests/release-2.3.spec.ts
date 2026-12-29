@@ -35,7 +35,9 @@ test('two feed sets visit all seven games and the delivery returns to the plaza'
   await feed();
   await step('wash', 3, 'wash.start');
   await expect(page.getByTestId('game-wash')).toHaveAttribute('data-mode', 'truck');
-  await tapUntil(page, '[data-testid=wash-target]', async () => (await screen(page)) === 'bake');
+  await page.getByTestId('wash-target').tap();
+  await expect(page.getByTestId('game-wash')).toHaveAttribute('data-phase', 'rinse');
+  await page.getByTestId('wash-target').tap();
   await step('bake', 2, 'bake.knead');
   for (let i = 0; i < 3; i++) await page.getByTestId('knead').click();
   await expect(page.getByTestId('bake-request')).toHaveAttribute('data-level', '2');

@@ -7,6 +7,7 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { sound } from '../audio/sound';
 import { guard, instantOk } from '../input/guard';
+import { HouseIcon } from './art';
 
 type Props = {
   children: ReactNode;
@@ -101,7 +102,7 @@ export function Tap({ children, onTap, label, className = '', style, disabled, s
   );
 }
 
-/** Press-and-hold button (the moon, the parent gate). Fills a ring while held. */
+/** Press-and-hold button. Fills a ring while held. */
 export function HoldButton({ children, onDone, label, ms, className = '', ...data }: {
   children: ReactNode; onDone: () => void; label: string; ms: number; className?: string;
   [data: `data-${string}`]: string | number | boolean | undefined;
@@ -130,13 +131,14 @@ export function HoldButton({ children, onDone, label, ms, className = '', ...dat
     <button {...data} type="button" className={`hold ${className}`} aria-label={label}
       style={{ ['--p' as string]: p }}
       onPointerDown={(e) => {
-        if (!e.isPrimary) return;
+        if (!e.isPrimary || e.button !== 0 || timer.current) return;
         sound.unlock();
         start.current = performance.now();
         try { (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId); } catch { /* ignore */ }
+        guard.claimPress(e.currentTarget, e.pointerId);
         timer.current = requestAnimationFrame(tick);
       }}
-      onPointerUp={stop} onPointerCancel={stop}
+      onPointerUp={stop} onPointerCancel={stop} onLostPointerCapture={stop}
       onKeyDown={(e) => {
         if (e.key !== 'Enter' && e.key !== ' ') return;
         e.preventDefault();
@@ -152,6 +154,10 @@ export function HoldButton({ children, onDone, label, ms, className = '', ...dat
       {children}
     </button>
   );
+}
+
+export function HomeButton({ className, ...props }: Omit<Parameters<typeof HoldButton>[0], 'children' | 'ms'>) {
+  return <HoldButton {...props} ms={700} className={`home-exit ${className ?? ''}`}><HouseIcon /></HoldButton>;
 }
 
 /** A picture of bread that is not a button still answers a poke: it hops with a soft ぷに. */

@@ -3,14 +3,43 @@ import { join } from 'node:path';
 import { boot, debug, seed, tapUntil } from './helpers';
 
 const shotDir = process.env.IOKUN_V20A_SHOTS;
+const v25Shots = process.env.IOKUN_V25_SHOTS;
 const app = (page: Page) => page.locator('.app');
 const save = (page: Page) => page.evaluate(() => window.__iokun.save());
 
 async function childScreen(page: Page) {
   expect(await app(page).innerText()).not.toMatch(/[ぁ-ヿ一-龯A-Za-z0-9]/u);
+  await expect(app(page).locator('svg text')).toHaveCount(0);
   await expect(app(page).locator('a[href]')).toHaveCount(0);
   expect(await app(page).evaluate(el => el.scrollWidth)).toBeLessThanOrEqual(page.viewportSize()!.width);
 }
+
+test('the small home button ignores a tap and returns after holding', async ({ page }, info) => {
+  await page.clock.install();
+  await boot(page, seed(s => ({ ...s, settings: { ...s.settings, timeLimit: 0, voice: false, music: false } })));
+  await page.getByTestId('go-bake').tap();
+  const home = page.getByTestId('journey-back');
+  await expect(home).toBeVisible();
+  await childScreen(page);
+  await expect(home).toHaveCSS('width', '52px');
+  await expect(home).toHaveCSS('opacity', '0.55');
+  await home.tap();
+  await expect(app(page)).toHaveAttribute('data-screen', 'bake');
+
+  await page.clock.pauseAt(new Date(Date.now() + 1000));
+  const box = (await home.boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.clock.runFor(490);
+  await expect(app(page)).toHaveAttribute('data-screen', 'bake');
+  expect(Number(await home.evaluate(el => el.style.getPropertyValue('--p')))).toBeGreaterThan(0.6);
+  if (v25Shots && info.project.name === 'portrait-390x844') {
+    await page.screenshot({ path: join(v25Shots, 'iokun-v25-subtle-home-hold.png') });
+  }
+  await page.clock.runFor(240);
+  await expect(app(page)).toHaveAttribute('data-screen', 'plaza');
+  await page.mouse.up();
+});
 
 test('bakery → steam train → forest matching → harbor washing → visible capsule', async ({ page }, info) => {
   const errors = await boot(page, seed(s => ({ ...s, settings: { ...s.settings, timeLimit: 0, voice: false, music: false } })), false);
@@ -86,15 +115,27 @@ test('bakery → steam train → forest matching → harbor washing → visible 
   await measure('harbor');
 
   await page.getByTestId('go-wash').click();
-  for (let i = 0; i < 2; i++) await page.getByTestId('wash-target').click();
   await childScreen(page);
-  await shot('harbor-wash', 'portrait-390x844');
+  const wash = page.getByTestId('game-wash');
+  const target = page.getByTestId('wash-target');
   for (let round = 0; round < 2; round++) {
     if (round === 1) await page.getByTestId('wash-hands').click();
-    await tapUntil(page, '[data-testid=wash-target]', async () =>
-      (await page.getByTestId('game-wash').getAttribute('data-phase').catch(() => null)) === 'done', 9000);
-    if (round === 0) await expect(page.getByTestId('game-wash')).toHaveAttribute('data-phase', 'scrub');
-    else await expect(page.getByTestId('game-wash')).toHaveCount(0);
+    await expect(wash).toHaveAttribute('data-phase', 'scrub');
+    await target.tap();
+    if (round === 0 && v25Shots && info.project.name === 'portrait-390x844') {
+      await expect(wash.locator('.foam i').nth(7)).toBeVisible();
+      await page.screenshot({ path: join(v25Shots, 'iokun-v25-wash-one-action.png') });
+    }
+    await expect(wash).toHaveAttribute('data-phase', 'rinse');
+    if (round === 0) await shot('harbor-wash', 'portrait-390x844');
+    await target.tap();
+    if (round === 1) {
+      await expect(wash).toHaveAttribute('data-phase', 'dry');
+      await target.tap();
+    }
+    await expect(wash).toHaveAttribute('data-phase', 'done');
+    if (round === 0) await expect(wash).toHaveAttribute('data-phase', 'scrub');
+    else await expect(wash).toHaveCount(0);
   }
   await expect(app(page)).toHaveAttribute('data-screen', 'plaza');
   await page.getByTestId('delivery-capsule').click();

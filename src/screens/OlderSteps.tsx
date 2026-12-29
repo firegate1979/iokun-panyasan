@@ -6,9 +6,9 @@ import { coreWords, offlineWordContent } from '../audio/packs';
 import { WORDS, wordById } from '../logic/catalog';
 import { packRound, sortRound, type Bread, type ComboPiece } from '../logic/journey';
 import { shuffle } from '../logic/word';
-import { Bun, HouseIcon } from '../ui/art';
+import { Bun } from '../ui/art';
 import { Friend, type FriendKey } from '../ui/Friend';
-import { Tap } from '../ui/Tap';
+import { HomeButton, Tap } from '../ui/Tap';
 import { useIdleAssist } from './useIdleAssist';
 import { BreadArt, ComboShape } from './Journey';
 import { WordPicture, type RoundResult } from './WordGame';
@@ -337,7 +337,7 @@ export function BakeOlder({ seed, assist, onRound, close }: Omit<RoundProps, 'on
         data-cued={play.misses >= 2 && play.target === i || undefined}
         disabled={play.complete || play.faded(i)} onTap={() => play.choose(i)}><BreadArt bread={cook(i)} baked={false} /></Tap>)}
     </Options>}
-    <Tap className="adventure-exit" label="ひろばへ もどる" data-testid="journey-back" onTap={close}><HouseIcon /></Tap>
+    <HomeButton className="adventure-exit" label="ひろばへ もどる" data-testid="journey-back" onDone={close} />
   </section>;
 }
 

@@ -192,9 +192,9 @@ export function Moon() {
 export function HouseIcon() {
   return (
     <svg viewBox="0 0 100 100" aria-hidden="true">
-      <path d="M12 46 L50 14 L88 46 Z" fill="#e5604d" />
-      <rect x="20" y="44" width="60" height="44" rx="6" fill="#fff1d6" />
-      <rect x="42" y="60" width="16" height="28" rx="4" fill="#a86a3a" />
+      <path d="M12 46 L50 14 L88 46 Z" fill="#87947c" />
+      <rect x="20" y="44" width="60" height="44" rx="6" fill="#deccb0" />
+      <rect x="42" y="60" width="16" height="28" rx="4" fill="#887964" />
     </svg>
   );
 }

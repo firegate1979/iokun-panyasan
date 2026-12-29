@@ -1,12 +1,12 @@
 /* Shared controls and illustrated stages for the bakery route. */
 .stop-buttons { position:absolute; z-index:3; top:calc(env(safe-area-inset-top) + 12px); left:50%; transform:translateX(-50%); display:flex; gap:6px; }
 .landscape .stop-buttons { left:calc((100% - var(--dock)) / 2); }
-.stop-btn,.ingredient,.adventure-action,.adventure-exit,.delivery-capsule {
+.stop-btn,.ingredient,.adventure-action,.delivery-capsule {
   display:grid; place-items:center; padding:7px; border:0; border-radius:24px;
   background:#fff9e9; box-shadow:0 4px 0 #b58052,0 8px 16px #394e3333; color:#65432d;
 }
 .stop-btn { width:clamp(72px, 18vw, 108px); height:72px; background:#fffae9ed; }
-.stop-btn svg,.ingredient svg,.adventure-action svg,.adventure-exit svg { width:100%; height:100%; }
+.stop-btn svg,.ingredient svg,.adventure-action svg { width:100%; height:100%; }
 .stop-btn:first-child>svg { max-height:59px; }
 .bread-basket { position:absolute; top:100%; left:50%; translate:-50% 10px; display:flex; gap:4px; padding:4px 8px; border-radius:10px 10px 24px 24px; background:repeating-linear-gradient(110deg,#e8a260 0 7px,#d98b48 9px 12px); box-shadow:0 3px 0 #a36748; }
 .bread-basket .bread-art { width:30px; }
@@ -23,7 +23,7 @@
 .adventure { overflow:hidden; color:#593b2e; display:grid; place-items:center; touch-action:none; }
 .adventure-action { width:clamp(116px,17vmin,150px); height:clamp(116px,17vmin,150px); }
 .adventure-action .emoji,.ingredient .emoji { font-size:clamp(36px,7vmin,66px); line-height:1; }
-.adventure-exit { z-index:5; position:absolute; width:76px; height:76px; left:21px; bottom:25px; }
+.hold.adventure-exit { z-index:5; left:21px; bottom:25px; }
 .bread-art { width:100%; max-width:150px; aspect-ratio:1.34; border-radius:51% 50% 42% 42%; background:radial-gradient(at 38% 26%,#fffbe1,#efcd98 69%,#dea66f); position:relative; display:inline-grid; place-items:center; box-shadow:inset 0 -8px 0 #a2603d3d; pointer-events:none; }
 .bread-art.baked { background:radial-gradient(at 35% 22%,#fff1b5,#eda54e 54%,#c56b31 98%); }
 .bread-art.shape-square { border-radius:24%; }
@@ -114,12 +114,22 @@
 .match-item.emoji { font-size:clamp(46px,12vmin,94px); }
 .washing { background:radial-gradient(ellipse at 53% 37%,#e7fcff,#a6d9ef); align-content:center; gap:17px; }
 .wash-picker { z-index:2; }
-.wash-target { border:0; width:min(82vw,590px); height:min(53vh,390px); border-radius:34px; background:linear-gradient(#f8ffff,#c4ecf3); box-shadow:0 8px #85bacb,inset 0 0 0 7px #ffffff8a; display:grid; place-items:center; position:relative; touch-action:none; }
+.wash-target { border:0; width:min(82vw,590px); height:min(53vh,390px); border-radius:34px; background:linear-gradient(#f8ffff,#c4ecf3); box-shadow:0 8px #85bacb,inset 0 0 0 7px #ffffff8a; display:grid; place-items:center; position:relative; touch-action:none; overflow:hidden; }
 .wash-target>svg { width:88%; height:100%; }
 .wash-picture { font-size:clamp(72px,23vmin,163px); }
-.wash-tool { position:absolute; bottom:8%; right:11%; font-size:clamp(34px,10vmin,78px); }
+.wash-tool { position:absolute; left:81%; top:81%; translate:-50% -50%; font-size:clamp(34px,10vmin,78px); pointer-events:none;
+  transition:left .11s ease-out, top .11s ease-out; }
+.washing-active .wash-tool { left:clamp(14%,var(--x,58%),86%); top:clamp(16%,var(--y,53%),84%); }
+.washing-active .wash-tool .emoji { display:block; animation:wash-swish .28s ease-in-out infinite alternate; }
+@keyframes wash-swish { from { transform:translate(-16%,8%) rotate(-16deg) scale(1.14); } to { transform:translate(19%,-14%) rotate(12deg) scale(1.24); } }
 .foam { position:absolute; inset:13% 14%; pointer-events:none; }
-.foam i { position:absolute; left:calc(6% + mod(var(--i) * 17%, 79%)); top:calc(12% + mod(var(--i) * 31%, 61%)); width:13%; aspect-ratio:1; border-radius:50%; background:radial-gradient(at 35% 25%,white,#e4ffffa8 36%,#76cfe2a0 85%,#ddffff); border:2px solid #fff; }
+.foam i { position:absolute; left:calc(6% + mod(var(--i) * 17%, 79%)); top:calc(12% + mod(var(--i) * 31%, 61%)); width:calc(12% + mod(var(--i) * 3%, 7%)); aspect-ratio:1; border-radius:50%; background:radial-gradient(at 35% 25%,white,#e4ffffa8 36%,#76cfe2a0 85%,#ddffff); border:2px solid #fff; animation:foam-pop .2s ease-out backwards; }
+@keyframes foam-pop { from { transform:translateY(12px) scale(.3); opacity:.3; } to { transform:none; opacity:1; } }
+.wash-spray { position:absolute; inset:0; pointer-events:none; }
+.wash-spray i { position:absolute; left:calc(13% + var(--i) * 9%); top:calc(18% + mod(var(--i) * 7%,27%)); width:3%; height:20%;
+  border-radius:50%; background:linear-gradient(transparent,#f6ffff 38%,#54bedf 75%,#eaffff);
+  rotate:23deg; animation:wash-drop .36s linear infinite; animation-delay:calc(var(--i) * -65ms); }
+@keyframes wash-drop { from { transform:translateY(-110%); opacity:.2; } 60% { opacity:1; } to { transform:translateY(190%); opacity:0; } }
 @media(max-height:500px) and (orientation:landscape) {
   .worktable { height:68vh; }
   /* keep the toppings clear of the house button in the corner */

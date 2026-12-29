@@ -117,10 +117,10 @@ export function matchRound(level: number, round: number): MatchRound {
 export type WashMode = 'truck' | 'hands' | 'toys';
 export type WashState = { phase: 'scrub' | 'rinse' | 'dry' | 'tidy' | 'done'; amount: number };
 export const startWash = (mode: WashMode): WashState => ({ phase: mode === 'toys' ? 'tidy' : 'scrub', amount: 0 });
-export function washStep(mode: WashMode, state: WashState, amount: number, tidy = 3): WashState {
+/** A completed wash action advances one phase. Tidying still counts individual toys. */
+export function washStep(mode: WashMode, state: WashState, amount = 1, tidy = 3): WashState {
   if (state.phase === 'done' || amount <= 0) return state;
-  const limits = { scrub: 8, rinse: 8, dry: 4, tidy };
-  if (state.amount + amount < limits[state.phase]) return { ...state, amount: state.amount + amount };
+  if (state.phase === 'tidy' && state.amount + amount < tidy) return { ...state, amount: state.amount + amount };
   const phase = state.phase === 'scrub' ? 'rinse' : state.phase === 'rinse' && mode === 'hands' ? 'dry' : 'done';
   return { phase, amount: 0 };
 }

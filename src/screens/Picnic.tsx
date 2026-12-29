@@ -5,9 +5,9 @@ import { PrizeArt } from './Gacha';
 import { dayKey, prizeProgress, type Save } from '../logic/save';
 import { motorMedian, result, type Form, type Item, type Probe } from '../picnic/protocol';
 import { picnicCues, picnicTasks, type Task } from '../picnic/tasks';
-import { Bun, Bush, HouseIcon } from '../ui/art';
+import { Bun, Bush } from '../ui/art';
 import { Friend } from '../ui/Friend';
-import { Tap } from '../ui/Tap';
+import { HomeButton, Tap } from '../ui/Tap';
 import { ComboShape, VehicleArt } from './Journey';
 import { NumberPlate } from './OlderSteps';
 import { WordPicture } from './WordGame';
@@ -32,7 +32,7 @@ export function PicnicInvite({ start, skip }: { start: () => void; skip: () => v
     <Tap instant quiet label="ぴくにっくへ いく" className="picnic-basket" data-testid="picnic-start" onTap={start}>
       <span aria-hidden="true">🎈</span><span aria-hidden="true">🧺</span><i aria-hidden="true">✦</i>
     </Tap>
-    <Tap quiet label="いつもの ひろばで あそぶ" className="picnic-back" data-testid="picnic-skip" onTap={skip}><HouseIcon /></Tap>
+    <HomeButton label="いつもの ひろばで あそぶ" className="picnic-back" data-testid="picnic-skip" onDone={skip} />
   </aside>;
 }
 
@@ -159,7 +159,7 @@ export function Picnic({ save, form, hasPrize, complete, leave }: {
   return <section className="picnic-screen" aria-label="くるりごうの わくわくぴくにっくびん" data-testid="picnic"
     data-step={phase === 'motor' ? 'motor' : phase === 'finish' || phase === 'gift' ? phase : task?.id} data-phase={phase}>
     {(phase === 'motor' || phase === 'prompt' || phase === 'hide' || phase === 'move' || phase === 'choose') &&
-      <Tap quiet className="picnic-back" label="ひろばへ もどる" onTap={leave}><HouseIcon /></Tap>}
+      <HomeButton className="picnic-back" label="ひろばへ もどる" onDone={leave} />}
     {phase === 'motor' && <>
       <VehicleArt vehicle="airship" />
       <div className="picnic-lights" aria-hidden="true">{motorPositions.map((_, i) => <span key={i} data-lit={i < motor} />)}</div>

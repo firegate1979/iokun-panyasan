@@ -97,18 +97,21 @@ describe('matching levels and accessible washing', () => {
     }
   });
 
-  it('supports repeated taps and completes rinsing, drying and tidying in order', () => {
+  it('advances one phase per wash action and counts every toy when tidying', () => {
     for (const mode of ['truck', 'hands'] as const) {
       let s = startWash(mode);
-      for (let i = 0; i < 4; i++) s = washStep(mode, s, 2);
+      s = washStep(mode, s);
       expect(s.phase).toBe('rinse');
-      for (let i = 0; i < 8; i++) s = washStep(mode, s, 1);
+      s = washStep(mode, s);
       expect(s.phase).toBe(mode === 'hands' ? 'dry' : 'done');
-      expect(washStep(mode, s, 4).phase).toBe('done');
+      expect(washStep(mode, s).phase).toBe('done');
     }
     let s = startWash('toys');
-    for (let i = 0; i < 3; i++) s = washStep('toys', s, 1);
-    expect(s.phase).toBe('done');
+    for (let i = 1; i < 3; i++) {
+      s = washStep('toys', s);
+      expect(s).toEqual({ phase: 'tidy', amount: i });
+    }
+    expect(washStep('toys', s).phase).toBe('done');
     s = startWash('toys');
     for (let i = 0; i < 4; i++) s = washStep('toys', s, 1, 5);
     expect(s.phase).toBe('tidy');

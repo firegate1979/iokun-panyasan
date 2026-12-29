@@ -7,7 +7,7 @@ import type { DecoId } from '../logic/gacha';
 import { guard, instantOk } from '../input/guard';
 import { Bun, HouseIcon } from '../ui/art';
 import { Friend } from '../ui/Friend';
-import { Poke, Tap } from '../ui/Tap';
+import { HomeButton, Poke, Tap } from '../ui/Tap';
 import { anim } from '../ui/fx';
 import { useIdleAssist } from './useIdleAssist';
 import { CoupleCars } from './OlderSteps';
@@ -269,7 +269,9 @@ export function WashGame({ level, index, firstToday, assist, done }: { level: nu
   const [mode, setMode] = useState<WashMode>(() => firstToday || level === 0 ? 'truck' : (['truck', 'hands', 'toys'] as const)[index % 3]);
   const [state, setState] = useState(() => startWash(mode));
   const live = useRef(state);
-  const drag = useRef<{x: number; y: number; moved: boolean} | null>(null);
+  const burst = useRef<ReturnType<typeof setInterval> | undefined>(undefined);
+  const [beat, setBeat] = useState(0);
+  const [aim, setAim] = useState<{ x: number; y: number }>();
   const finish = useRef(done);
   const [sorting] = useState(() => sortRound(level, index));
   const helped = useRef(false);
@@ -277,6 +279,7 @@ export function WashGame({ level, index, firstToday, assist, done }: { level: nu
   const [hint, setHint] = useState(false);
   const tidy = mode === 'toys' && level >= 1 ? sorting.items.length : 3;
   finish.current = done;
+  useEffect(() => () => clearInterval(burst.current), []);
   useEffect(() => {
     const id = { scrub: 'start', rinse: 'rinse', dry: 'dry', tidy: 'tidy', done: 'done' }[state.phase];
     void sound.say([`wash.${id}`], state.phase === 'done' ? 'sparkle' : undefined);
@@ -291,11 +294,38 @@ export function WashGame({ level, index, firstToday, assist, done }: { level: nu
     if (next === current) return;
     live.current = next;
     setState(next);
-    if (current.phase === next.phase) sound.effect(next.phase === 'rinse' ? 'whoosh' : 'puni');
+    if (current.phase === next.phase) sound.effect('puni');
   };
-  useIdleAssist(assist, () => { assisted.current = true; step(8); });
+  const wash = () => {
+    const { phase } = live.current;
+    if (phase === 'done' || phase === 'tidy') return;
+    const effect = phase === 'rinse' ? 'whoosh' : 'puni';
+    sound.unlock();
+    sound.effect(effect);
+    if (burst.current !== undefined) return;
+    let frame = 1;
+    setBeat(frame);
+    burst.current = setInterval(() => {
+      frame++;
+      if (frame === 9) {
+        clearInterval(burst.current);
+        burst.current = undefined;
+        setBeat(0);
+        step(1);
+        return;
+      }
+      setBeat(frame);
+      if (frame === 4 || frame === 7) sound.effect(effect);
+    }, 70);
+  };
+  useIdleAssist(assist, () => {
+    if (burst.current !== undefined || live.current.phase === 'done') return;
+    assisted.current = true;
+    if (live.current.phase === 'tidy') step(8);
+    else wash();
+  });
   const select = (option: WashMode) => {
-    if (live.current.amount || (live.current.phase !== 'scrub' && live.current.phase !== 'tidy')) return;
+    if (burst.current !== undefined || live.current.amount || (live.current.phase !== 'scrub' && live.current.phase !== 'tidy')) return;
     setMode(option);
     setHint(false);
     helped.current = false;
@@ -318,7 +348,8 @@ export function WashGame({ level, index, firstToday, assist, done }: { level: nu
   };
   const current = sorting.items[state.amount];
   const brush = state.phase === 'scrub' ? '🧽' : state.phase === 'rinse' ? '🚿' : state.phase === 'dry' ? '🧻' : '✨';
-  const mud = state.phase === 'scrub' ? 1 - state.amount / 10 : state.phase === 'rinse' ? (8 - state.amount) / 36 : 0;
+  const mud = state.phase === 'scrub' ? 1 - beat / 10 : state.phase === 'rinse' ? (8 - beat) / 36 : 0;
+  const bubbles = state.phase === 'scrub' ? beat * 2 : state.phase === 'rinse' ? (8 - beat) * 2 : 0;
   return <section className="screen adventure washing" data-testid="game-wash" data-phase={state.phase} data-mode={mode}>
     <div className="wash-picker">
       <Tap className="ingredient" label="せんしゃ" data-testid="wash-truck" onTap={() => select('truck')}><VehicleArt vehicle="truck" /></Tap>
@@ -331,28 +362,35 @@ export function WashGame({ level, index, firstToday, assist, done }: { level: nu
       {Array.from({ length: sorting.boxes }, (_, box) => <Tap key={box} instant quiet className={`adventure-action sort-box${hint && box === current.box ? ' invite' : ''}`}
         label={['どうぶつの はこ', 'のりものの はこ', 'たべものの はこ'][box]} data-testid={`sort-box-${box}`} onTap={() => sort(box)}>
         <span className="emoji" aria-hidden="true">{SORT_ICONS[box]}</span></Tap>)}
-    </div> : <button type="button" className="wash-target" disabled={state.phase === 'done'} aria-label={state.phase === 'tidy' ? 'はこへ ぽん' : 'ごしごし'} data-testid="wash-target"
-      onPointerDown={e => { if (e.isPrimary) { drag.current = { x: e.clientX, y: e.clientY, moved: false }; e.currentTarget.setPointerCapture(e.pointerId); } }}
-      onPointerMove={e => {
-        if (!drag.current || !e.isPrimary || !guard.allow(performance.now()) || state.phase === 'tidy') return;
-        if (Math.hypot(e.clientX - drag.current.x, e.clientY - drag.current.y) < 15) return;
-        Object.assign(drag.current, { x: e.clientX, y: e.clientY, moved: true });
-        step(1);
-      }} onPointerCancel={() => { drag.current = null; }} onClick={() => {
-        if (!drag.current?.moved && guard.allow(performance.now())) step(state.phase === 'tidy' ? 1 : 2);
-        drag.current = null;
+    </div> : <button type="button" className={`wash-target${beat ? ' washing-active' : ''}`} disabled={state.phase === 'done'} aria-label={state.phase === 'tidy' ? 'はこへ ぽん' : 'ごしごし'} data-testid="wash-target"
+      onPointerDown={e => {
+        if (mode === 'toys' || e.button !== 0 || !instantOk(e.clientX, e.clientY)) return;
+        const rect = e.currentTarget.getBoundingClientRect();
+        setAim({ x: (e.clientX - rect.left) / rect.width * 100, y: (e.clientY - rect.top) / rect.height * 100 });
+        guard.claimPress(e.currentTarget, e.pointerId);
+        wash();
+      }} onClick={e => {
+        if (mode === 'toys') {
+          if (guard.allow(performance.now())) step(1);
+        // The release of a held tap or swipe may land in the next phase.
+        } else if (e.detail === 0) wash();
       }}>
       {mode === 'truck' ? <VehicleArt vehicle="truck" muddy={mud} /> : <span aria-hidden="true" className="emoji wash-picture">{mode === 'hands' ? '👐' : '🧺'}</span>}
-      {mode !== 'toys' && state.phase !== 'done' && <div className="foam" aria-hidden="true">
-        {Array.from({ length: state.phase === 'scrub' ? state.amount : state.phase === 'rinse' ? 8 - state.amount : 0 }, (_, i) => <i key={i} style={{ '--i': i } as CSSProperties} />)}
+      {bubbles > 0 && <div className="foam" aria-hidden="true">
+        {Array.from({ length: bubbles }, (_, i) => <i key={i} style={{ '--i': i } as CSSProperties} />)}
       </div>}
-      <span className="wash-tool emoji" aria-hidden="true">{mode === 'toys' && state.phase !== 'done' ? ['🧸', '🚗', '🪀'][state.amount] : brush}</span>
+      {beat > 0 && state.phase === 'rinse' && <div className="wash-spray" aria-hidden="true">
+        {Array.from({ length: 9 }, (_, i) => <i key={i} style={{ '--i': i } as CSSProperties} />)}
+      </div>}
+      <span className="wash-tool" style={aim && { '--x': `${aim.x}%`, '--y': `${aim.y}%` } as CSSProperties} aria-hidden="true">
+        <span className="emoji">{mode === 'toys' && state.phase !== 'done' ? ['🧸', '🚗', '🪀'][state.amount] : brush}</span>
+      </span>
     </button>}
   </section>;
 }
 
 function HomeExit({ close }: { close: () => void }) {
-  return <Tap className="adventure-exit" label="ひろばへ もどる" data-testid="journey-back" onTap={close}><HouseIcon /></Tap>;
+  return <HomeButton className="adventure-exit" label="ひろばへ もどる" data-testid="journey-back" onDone={close} />;
 }
 
 const SORT_ICONS = SORT_BOXES.map(b => b.icon);

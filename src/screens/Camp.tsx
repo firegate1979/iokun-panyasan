@@ -1,8 +1,7 @@
 import { useEffect, useState } from 'react';
 import { sound } from '../audio/sound';
 import { Friend, type FriendKey } from '../ui/Friend';
-import { HouseIcon } from '../ui/art';
-import { Tap } from '../ui/Tap';
+import { HomeButton, Tap } from '../ui/Tap';
 import { VehicleArt } from './Journey';
 
 const instruments = [
@@ -69,7 +68,7 @@ export function MusicBand({ friends, finale, close }: { friends: FriendKey[]; fi
             if (hint === i) setHint((i + 1) % instruments.length);
           }}>{id === 'bar' ? <Xylophone star={note === 4} /> : <span className="emoji" aria-hidden="true">{glyph}</span>}</Tap>)}
     </div>
-    <Tap className="adventure-exit" label="もどる" data-testid="adventure-exit" onTap={close}><HouseIcon /></Tap>
+    <HomeButton className="adventure-exit" label="もどる" data-testid="adventure-exit" onDone={close} />
   </section>;
 }
 

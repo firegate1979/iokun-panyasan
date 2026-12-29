@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { emptyStats, freshSave, prizeProgress, SAVE_KEY, sleep } from '../src/logic/save';
 import { picnicTasks } from '../src/picnic/tasks';
-import { boot, expectBigAndVisible, screen } from './helpers';
+import { boot, expectBigAndVisible, hold, screen } from './helpers';
 
 const at = (time: string) => new Date(`2028-06-15T${time}+09:00`);
 const goodSave = () => {
@@ -18,6 +18,8 @@ test('offers before the cutoff, and skip leaves normal plaza play available all 
   await boot(page, goodSave(), false, true);
   await expect(page.getByTestId('picnic-invite')).toBeVisible();
   await page.getByTestId('picnic-skip').tap();
+  await expect(page.getByTestId('picnic-invite')).toBeVisible();
+  await hold(page, '[data-testid=picnic-skip]', 750);
   await expect(page.getByTestId('picnic-invite')).toHaveCount(0);
   await page.locator('.dock-btn.feed-btn').tap();
   await expect.poll(() => screen(page)).toBe('feed');

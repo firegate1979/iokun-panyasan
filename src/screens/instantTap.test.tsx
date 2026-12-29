@@ -33,6 +33,8 @@ const { PeekGame } = await import('./PeekGame');
 const { Gacha } = await import('./Gacha');
 const { FeedGame } = await import('./FeedGame');
 const { WordOlder, BakeOlder } = await import('./OlderSteps');
+const { WashGame } = await import('./Journey');
+const { HomeButton } = await import('../ui/Tap');
 const { guard } = await import('../input/guard');
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -84,6 +86,64 @@ async function flushAll(ms = 2500) {
 }
 
 describe('v2.4 instant response during narration', () => {
+  it.each(['truck', 'hands'] as const)('WashGame: each %s phase responds during narration and finishes after one touch', mode => {
+    const done = vi.fn();
+    render(createElement(WashGame, { level: 1, index: mode === 'hands' ? 1 : 0, firstToday: false, assist: false, done }));
+    const game = host.querySelector<HTMLElement>('[data-testid="game-wash"]')!;
+    const target = host.querySelector<HTMLButtonElement>('[data-testid="wash-target"]')!;
+    vi.spyOn(target, 'getBoundingClientRect').mockReturnValue(new DOMRect(40, 150, 600, 400));
+    const advance = (ms: number) => act(() => { vi.advanceTimersByTime(ms); });
+    expect(game.dataset.phase).toBe('scrub');
+    touch(target);
+    expect(effects).toEqual(['puni']);
+    expect(target.querySelectorAll('.foam i')).toHaveLength(2);
+    advance(280);
+    expect(target.querySelectorAll('.foam i').length).toBeGreaterThan(2);
+    expect(game.dataset.phase).toBe('scrub');
+    advance(280);
+    expect(game.dataset.phase).toBe('rinse');
+    // The finger was held across the transition, moved, and then released.
+    act(() => target.dispatchEvent(new MouseEvent('pointermove', { bubbles: true, clientX: 350, clientY: 400 })));
+    lift(target);
+    act(() => target.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 })));
+    advance(600);
+    expect(game.dataset.phase).toBe('rinse');
+
+    touch(target);
+    lift(target);
+    expect(effects.at(-1)).toBe('whoosh');
+    expect(target.querySelector('.wash-spray')).not.toBeNull();
+    touch(target, 260);
+    lift(target, 260);
+    expect(effects.slice(-2)).toEqual(['whoosh', 'whoosh']);
+    advance(560);
+    if (mode === 'hands') {
+      expect(game.dataset.phase).toBe('dry');
+      touch(target);
+      lift(target);
+      advance(560);
+    }
+    expect(game.dataset.phase).toBe('done');
+    expect(game.textContent).not.toMatch(/[\p{L}\p{N}]/u);
+    expect(game.querySelector('svg text')).toBeNull();
+    advance(1150);
+    expect(done).toHaveBeenCalledExactlyOnceWith(true);
+  });
+
+  it('WashGame: L0 tidying still puts away one toy per tap', () => {
+    render(createElement(WashGame, { level: 0, index: 0, firstToday: true, assist: false, done: vi.fn() }));
+    const game = host.querySelector<HTMLElement>('[data-testid="game-wash"]')!;
+    const toys = game.querySelector<HTMLButtonElement>('[data-testid="wash-toys"]')!;
+    act(() => toys.click());
+    const target = game.querySelector<HTMLButtonElement>('[data-testid="wash-target"]')!;
+    for (const toy of ['🧸', '🚗', '🪀']) {
+      expect(game.dataset.phase).toBe('tidy');
+      expect(target.querySelector('.wash-tool')?.textContent).toBe(toy);
+      act(() => target.click());
+    }
+    expect(game.dataset.phase).toBe('done');
+  });
+
   it('WordGame: tapping the wrong card during intro skips intro, bounces, asks now, and does NOT count a miss', async () => {
     const onRound = vi.fn();
     render(createElement(WordGame, { level: 1, recent: [], first: true, assist: false, onRound }));
@@ -214,4 +274,29 @@ describe('v2.4 instant response during narration', () => {
     expect(btns.length).toBe(4);
     for (const b of btns) expect(b.disabled).toBe(false);
   });
+});
+
+it('the child home button holds for 700 ms, cancels a tap and renders only pictures', () => {
+  vi.useRealTimers();
+  vi.useFakeTimers({ toFake: ['requestAnimationFrame', 'cancelAnimationFrame', 'performance'] });
+  const close = vi.fn();
+  render(createElement(HomeButton, { label: 'ひろばへ もどる', onDone: close }));
+  const button = host.querySelector('button')!;
+  const frame = (ms: number) => act(() => { vi.advanceTimersByTime(ms); });
+  expect(button.textContent).toBe('');
+  expect(button.querySelector('svg text')).toBeNull();
+  touch(button);
+  frame(64);
+  lift(button);
+  act(() => button.click());
+  frame(768);
+  expect(close).not.toHaveBeenCalled();
+  expect(button.style.getPropertyValue('--p')).toBe('0');
+  touch(button);
+  frame(688);
+  expect(close).not.toHaveBeenCalled();
+  expect(Number(button.style.getPropertyValue('--p'))).toBeGreaterThan(0.9);
+  frame(32);
+  expect(close).toHaveBeenCalledTimes(1);
+  lift(button);
 });
