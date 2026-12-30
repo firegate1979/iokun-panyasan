@@ -1,7 +1,7 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { sound } from '../audio/sound';
 import { Friend, type FriendKey } from '../ui/Friend';
-import { HomeButton, Tap } from '../ui/Tap';
+import { Tap } from '../ui/Tap';
 import { VehicleArt } from './Journey';
 
 const instruments = [
@@ -41,7 +41,8 @@ function Xylophone({ star }: { star: boolean }) {
   </svg>;
 }
 
-export function MusicBand({ friends, finale, close }: { friends: FriendKey[]; finale: boolean; close: () => void }) {
+export function MusicBand({ friends, finale }: { friends: FriendKey[]; finale: boolean }) {
+  const phrase = useRef({ time: -Infinity, step: 0 });
   const [beat, setBeat] = useState(0);
   const [hint, setHint] = useState(0);
   useEffect(() => {
@@ -61,14 +62,17 @@ export function MusicBand({ friends, finale, close }: { friends: FriendKey[]; fi
     </div>
     <div className="band-instruments">
       {instruments.map(({id, label, color, glyph, note}, i) =>
-        <Tap key={label} className={`band-instrument ${hint === i ? 'band-lit' : ''}`} style={{ backgroundColor: color }}
+        <Tap key={label} instant multiTouch className={`band-instrument ${hint === i ? 'band-lit' : ''}`} style={{ backgroundColor: color }}
           label={label} quiet data-testid={`instrument-${i}`} onTap={() => {
-            sound.band(id, note);
+            const now = performance.now();
+            const offsets = [0, 1, 2, 3, 4, 3, 2, 1];
+            const step = now - phrase.current.time < 900 ? phrase.current.step + 1 : 0;
+            phrase.current = { time: now, step };
+            sound.band(id, (note + offsets[step % offsets.length]) % 5);
             setBeat(b => b + 1);
             if (hint === i) setHint((i + 1) % instruments.length);
           }}>{id === 'bar' ? <Xylophone star={note === 4} /> : <span className="emoji" aria-hidden="true">{glyph}</span>}</Tap>)}
     </div>
-    <HomeButton className="adventure-exit" label="もどる" data-testid="adventure-exit" onDone={close} />
   </section>;
 }
 

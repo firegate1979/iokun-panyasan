@@ -245,3 +245,17 @@ describe('いおくん family cloud', () => {
     expect(a.save.today.sessions).toBe(1);
   });
 });
+
+it('keeps the v3 bakery display and capsule queue device-local in both wire schemas', () => {
+  const local = freshSave();
+  const decorated = { ...local, todayShowcase: [{ shape: 'star' as const, color: 'pink' as const }],
+    lastGuest: 'deer' as const, plazaPickup: 2, pendingCapsule: true, queuedCapsules: 1, capsuleDeferred: true as const };
+  for (const version of [1, 2]) {
+    const wire = toDoc(decorated, version);
+    expect(wire).toEqual(toDoc(local, version));
+    expect(fromDoc(wire, decorated)).toMatchObject({
+      todayShowcase: decorated.todayShowcase, lastGuest: 'deer', plazaPickup: 2,
+      pendingCapsule: true, queuedCapsules: 1, capsuleDeferred: true,
+    });
+  }
+});

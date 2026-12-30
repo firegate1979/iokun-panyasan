@@ -46,13 +46,13 @@ describe('ZPD levels v2.1', () => {
       expect(run(zero, [['d1', false], ['d1', false]], k).level, k).toBe(1);
     }
   });
-  it.each(KINDS)('%s advances to L5, caps at the new maximum and can step down', kind => {
+  it.each(KINDS)('%s caps automatic progression at L4 and can step down', kind => {
     const successes = Array.from({ length: 4 }, () => ['d1', true] as [string, boolean]);
     const misses = Array.from({ length: 5 }, () => ['d1', false] as [string, boolean]);
-    const five = run({ level: 4, hist: [] }, successes, kind);
-    expect(five.level).toBe(5);
+    const four = run({ level: 3, hist: [] }, [...successes, ...successes], kind);
+    expect(four.level).toBe(4);
     const maximum = ['feed', 'match'].includes(kind) ? 6 : 5;
-    const top = run(five, [...successes, ...successes], kind);
+    const top = run({ level: maximum, hist: [] }, successes, kind);
     expect(top.level).toBe(maximum);
     expect(run(top, misses, kind).level).toBe(maximum - 1);
   });

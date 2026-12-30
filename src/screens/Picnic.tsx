@@ -158,8 +158,6 @@ export function Picnic({ save, form, hasPrize, complete, leave }: {
   const [x, y] = motorPositions[motor];
   return <section className="picnic-screen" aria-label="くるりごうの わくわくぴくにっくびん" data-testid="picnic"
     data-step={phase === 'motor' ? 'motor' : phase === 'finish' || phase === 'gift' ? phase : task?.id} data-phase={phase}>
-    {(phase === 'motor' || phase === 'prompt' || phase === 'hide' || phase === 'move' || phase === 'choose') &&
-      <HomeButton className="picnic-back" label="ひろばへ もどる" onDone={leave} />}
     {phase === 'motor' && <>
       <VehicleArt vehicle="airship" />
       <div className="picnic-lights" aria-hidden="true">{motorPositions.map((_, i) => <span key={i} data-lit={i < motor} />)}</div>
@@ -170,7 +168,7 @@ export function Picnic({ save, form, hasPrize, complete, leave }: {
       <div className="picnic-guide" aria-hidden="true">
         {task.kind === 'word' && (heard || phase !== 'choose' ? <Friend k="rabbit" size={98} /> :
           <WordPicture w={task.options[task.answer]} phrase={task.phrase} />)}
-        {task.kind === 'number' && (task.id === 'breadSign' ? <NumberPlate count={task.count} dots={false} /> :
+        {task.kind === 'number' && (task.id === 'breadSign' ? <NumberPlate count={task.count} /> :
           !heard && phase === 'choose' ? <BreadPlate count={task.count} /> : <Friend k="bear" size={98} />)}
         {task.kind === 'match' && (task.id === 'matchShelf' ? <div className="picnic-shelf">{[0, 1, 2, 3].map(i =>
           <span key={i}>{i === task.answer && <ComboShape piece={task.sample} />}</span>)}</div> : <ComboShape piece={task.sample} />)}

@@ -1,7 +1,8 @@
 // Device-local progress and settings (localStorage). Photos are never stored
 // here: they live only in the separate IndexedDB store in src/photo.
+import { CHIBI, type ChibiId } from '../characters';
 import { PRIZES, LEGACY_PRIZE_COUNT } from './gacha';
-import { BASKET_SIZE, DOUGH_COLORS, SHAPES, TOPPINGS, type Bread, type Zone } from './journey';
+import { BASKET_SIZE, DOUGH_COLORS, SHAPES, TOPPINGS, plainBread, type Bread, type Zone } from './journey';
 import { clampLevel, initialLevel, raiseAll, record, type GameKind, type LevelSetting, type LevelState, type Outcome } from './zpd';
 import { dayKey, grantTime, migrateLimit, newPlayTime, TIME_LIMITS, type PlayTime, type TimeLimit } from './playTime';
 export { dayKey } from './playTime';
@@ -77,6 +78,10 @@ export type Save = {
   zpdBoostV21?: boolean;
   zpdBoostV22?: boolean;
   plazaPickup?: number;
+  todayShowcase?: Bread[];
+  queuedCapsules?: number;
+  capsuleDeferred?: true;
+  lastGuest?: ChibiId;
 };
 
 /** v2.1: a save counts as "already played" with 20+ rounds, or 5+ rounds of any one play. */
@@ -123,7 +128,7 @@ export function freshSave(day = dayKey()): Save {
 export function rollDay(save: Save, day = dayKey()): Save {
   if (save.today.day === day) return save;
   const history = [...save.history, dayProgress(save.today, save.playTime)].filter(hasProgress).slice(-14);
-  return { ...save, today: emptyDay(day), playTime: newPlayTime(day), history };
+  return { ...save, today: emptyDay(day), playTime: newPlayTime(day), history, todayShowcase: undefined, lastGuest: undefined };
 }
 
 export const hasProgress = (d: DayLog) => !!(d.sessions || d.words.length || d.counts.length || d.found ||
@@ -135,11 +140,26 @@ export const dayProgress = (d: DayLog, t: PlayTime): DayLog => ({
 export function addBread(save: Save, bread: Bread): Save {
   return { ...save, basket: [...save.basket, bread].slice(-BASKET_SIZE) };
 }
+export function replenishBasket(save: Save): Save {
+  return save.basket.length ? save : addBread(save, plainBread);
+}
+
+export const PLAZA_PICKUPS = ['match', 'wash', 'peek'] as const;
+// Keep the v2 slot numbers on disk. Slot 1 used to be the oven.
+const pickupSlots = [0, 2, 3] as const;
+export const plazaPickupIndex = (slot?: number) => slot === 0 ? 0 : slot === 2 ? 1 : 2;
+export const nextPlazaPickup = (slot?: number) => pickupSlots[(plazaPickupIndex(slot) + 1) % pickupSlots.length];
+
+export function showcaseBread(save: Save, bread: Bread): Save {
+  return { ...addBread(save, bread), todayShowcase: [...(save.todayShowcase ?? []), bread].slice(-BASKET_SIZE) };
+}
+
 export function visitZone(save: Save, zone: Zone, delivered: boolean): Save {
   const d = save.today;
   const visits = { ...d.visits, [zone]: (d.visits?.[zone] ?? 0) + 1 };
   const trips = delivered && zone !== 'plaza' ? { ...d.trips, [zone]: (d.trips?.[zone] ?? 0) + 1 } : d.trips;
-  return { ...save, zone, today: { ...d, visits, trips }, ...(delivered ? { basket: save.basket.slice(1), pendingCapsule: true } : {}) };
+  return { ...save, zone, today: { ...d, visits, trips }, ...(delivered ? { basket: save.basket.slice(1), pendingCapsule: true,
+    ...(save.pendingCapsule ? { queuedCapsules: (save.queuedCapsules ?? 0) + 1 } : {}) } : {}) };
 }
 
 export function finishSession(save: Save, kind: GameKind, session = true): Save {
@@ -149,6 +169,7 @@ export function finishSession(save: Save, kind: GameKind, session = true): Save 
 
 export const sleep = (save: Save): Save => ({
   ...save, today: { ...save.today, asleep: true },
+  ...(save.pendingCapsule ? { capsuleDeferred: true } : {}),
   playTime: { ...save.playTime, lockGen: save.playTime.wakes },
 });
 
@@ -162,8 +183,8 @@ export const prizeProgress = (s: Pick<Save, 'legacyBase' | 'opened' | 'v2Opened'
   Math.min(LEGACY_PRIZE_COUNT, s.opened) + s.v2Opened;
 
 export function openCapsule(save: Save): Save {
-  const { pendingCapsule: _, ...rest } = save;
-  return { ...rest, opened: save.opened + 1, v2Opened: save.v2Opened + Number(save.opened >= LEGACY_PRIZE_COUNT && prizeProgress(save) < PRIZES.length), today: { ...save.today, prizes: (save.today.prizes ?? 0) + 1 } };
+  const { pendingCapsule: _, capsuleDeferred, queuedCapsules = 0, ...rest } = save;
+  return { ...rest, ...(queuedCapsules > 0 ? { pendingCapsule: true, queuedCapsules: queuedCapsules - 1, capsuleDeferred } : {}), opened: save.opened + 1, v2Opened: save.v2Opened + Number(save.opened >= LEGACY_PRIZE_COUNT && prizeProgress(save) < PRIZES.length), today: { ...save.today, prizes: (save.today.prizes ?? 0) + 1 } };
 }
 
 /** One finished round (for the parents' view and the family report). */
@@ -249,6 +270,9 @@ function sanitize(raw: unknown, day: string): Save {
     if (zpd.peek.level === 0) zpd.peek = { ...zpd.peek, hist: [] };
   }
   const opened = Math.max(0, Math.floor(Number(r.opened) || 0));
+  const cleanBreads = (breads: unknown) => Array.isArray(breads) ? breads.filter(b => b &&
+    SHAPES.includes(b.shape) && (!b.topping || TOPPINGS.includes(b.topping)) &&
+    (!b.color || DOUGH_COLORS.includes(b.color))).slice(-BASKET_SIZE) as Bread[] : [];
   const cleanDay = (d: DayLog): DayLog => ({ ...emptyDay(d.day), ...d, plays: { ...gameCounts(), ...d.plays },
     ...(d.rounds ? { rounds: { ...gameCounts(), ...d.rounds } } : {}) });
   return rollDay({
@@ -257,8 +281,9 @@ function sanitize(raw: unknown, day: string): Save {
     legacyBase: r.v === 2 ? Math.max(0, Number(r.legacyBase) || 0) : opened,
     v2Opened: r.v === 2 ? Math.max(0, Math.min(PRIZES.length - LEGACY_PRIZE_COUNT, Number(r.v2Opened) || 0)) : 0,
     zone: r.zone === 'forest' || r.zone === 'harbor' || r.zone === 'camp' ? r.zone : 'plaza',
-    basket: Array.isArray(r.basket) ? r.basket.filter(b => b && SHAPES.includes(b.shape) &&
-      (!b.topping || TOPPINGS.includes(b.topping)) && (!b.color || DOUGH_COLORS.includes(b.color))).slice(-BASKET_SIZE) : [],
+    basket: cleanBreads(r.basket),
+    ...(r.today?.day === day && r.todayShowcase ? { todayShowcase: cleanBreads(r.todayShowcase) } : {}),
+    ...(r.today?.day === day && r.lastGuest && Object.hasOwn(CHIBI, r.lastGuest) ? { lastGuest: r.lastGuest } : {}),
     settings: s,
     opened,
     zpd,
@@ -267,7 +292,7 @@ function sanitize(raw: unknown, day: string): Save {
     playTime: r.playTime?.day === day && [r.playTime.usedMs, r.playTime.budgetMs, r.playTime.wakes]
       .every(n => Number.isFinite(n) && n >= 0) ? { ...r.playTime, warned: r.playTime.warned === true } : base.playTime,
     ...(migrated || r.migrationNotice === true ? { migrationNotice: true } : {}),
-    ...(r.pendingCapsule === true ? { pendingCapsule: true } : {}),
+    ...(r.pendingCapsule === true ? { pendingCapsule: true, ...(r.capsuleDeferred === true ? { capsuleDeferred: true } : {}), ...(Number.isSafeInteger(r.queuedCapsules) && r.queuedCapsules! > 0 ? { queuedCapsules: r.queuedCapsules } : {}) } : {}),
     zpdBoostV21: true,
     ...(boostV22 || r.zpdBoostV22 === true ? { zpdBoostV22: true } : {}),
     ...(Number.isInteger(r.plazaPickup) ? { plazaPickup: Math.max(0, Math.min(3, r.plazaPickup!)) } : {}),

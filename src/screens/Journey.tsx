@@ -1,13 +1,14 @@
-import { useEffect, useRef, useState, type CSSProperties } from 'react';
+import { useEffect, useRef, useState, type CSSProperties, type PointerEvent } from 'react';
+import { cues } from '../audio/lines';
 import { sound } from '../audio/sound';
-import { bakeOrder, COMBO_NAMES, DOUGH_COLORS, matchRound, MATCH_NAMES, orderMatched, packRound, samePiece, SHAPES, SORT_BOXES, sortRound, startWash, TOPPINGS, washStep, type Bread,
+import { ARRIVAL_GUEST, bakeOrder, COMBO_NAMES, DOUGH_COLORS, matchRound, MATCH_NAMES, orderMatched, packRound, samePiece, SHAPES, SORT_BOXES, sortRound, startWash, TOPPINGS, washStep, type Bread,
   type ComboPiece, type Journey, type JourneyAction, type MatchAxis, type Vehicle, type WashMode, type Zone } from '../logic/journey';
 import { wordById } from '../logic/catalog';
 import type { DecoId } from '../logic/gacha';
 import { guard, instantOk } from '../input/guard';
-import { Bun, HouseIcon } from '../ui/art';
+import { Bun, HouseIcon, PickupIcon } from '../ui/art';
 import { Friend } from '../ui/Friend';
-import { HomeButton, Poke, Tap } from '../ui/Tap';
+import { Poke, Tap } from '../ui/Tap';
 import { anim } from '../ui/fx';
 import { useIdleAssist } from './useIdleAssist';
 import { CoupleCars } from './OlderSteps';
@@ -61,12 +62,12 @@ export function VehicleArt({ vehicle, muddy = 0 }: { vehicle: Vehicle; muddy?: n
   </svg>;
 }
 
-export function StopButtons({ zone, basket, earnedCapsule, kitchenInDock, onKitchen, onBoard }: {
-  zone: Zone; basket: Bread[]; earnedCapsule: boolean; kitchenInDock?: boolean; onKitchen: () => void; onBoard: (vehicle: Vehicle) => void;
+export function StopButtons({ zone, basket, earnedCapsule, onKitchen, onBoard }: {
+  zone: Zone; basket: Bread[]; earnedCapsule: boolean; onKitchen: () => void; onBoard: (vehicle: Vehicle) => void;
 }) {
   const invite = basket.length > 0 && !earnedCapsule;
   return <div className="stop-buttons">
-    {zone === 'plaza' && !kitchenInDock && <Tap instant className="stop-btn" label="ぱんづくり" data-testid="go-bake" onTap={onKitchen}><Bun /></Tap>}
+    {zone === 'plaza' && <Tap instant className="stop-btn" label="ぱんづくり" data-testid="go-bake" onTap={onKitchen}><PickupIcon play="bake" /></Tap>}
     <Tap className={`stop-btn${invite && zone !== 'forest' ? ' invite' : ''}`} label={zone === 'forest' ? 'きしゃで かえる' : 'もりの えきゆき'} data-testid="go-train" onTap={() => onBoard('train')}><VehicleArt vehicle="train" /></Tap>
     <Tap className={`stop-btn${invite && zone === 'forest' ? ' invite' : ''}`} label={zone === 'harbor' ? 'とらっくで かえる' : 'うみべの みなとゆき'} data-testid="go-truck" onTap={() => onBoard('truck')}><VehicleArt vehicle="truck" /></Tap>
     <Tap className={`stop-btn${invite && zone === 'harbor' ? ' invite' : ''}`} label={zone === 'camp' ? 'ひこうせんで かえる' : 'ほしぞら きゃんぷゆき'}
@@ -76,13 +77,27 @@ export function StopButtons({ zone, basket, earnedCapsule, kitchenInDock, onKitc
 }
 
 type KitchenState = Extract<Journey, { stage: 'knead' | 'top' | 'oven' | 'baked' }>;
-export function Kitchen({ state, level, visit, act, assist, close, unlocked }: {
+export function bakingToppings(unlocked: readonly DecoId[]) {
+  return TOPPINGS.filter((topping, i) => i < 4 || unlocked.includes(topping));
+}
+
+function fingerPoint(e: PointerEvent) {
+  const rect = e.currentTarget.getBoundingClientRect();
+  return {
+    x: Math.max(0, Math.min(100, (e.clientX - rect.left) / rect.width * 100)),
+    y: Math.max(0, Math.min(100, (e.clientY - rect.top) / rect.height * 100)),
+  };
+}
+
+export function Kitchen({ state, level, visit, act, assist, close, unlocked, guest = 'rabbit', onServe, onDeliver }: {
   state: KitchenState; unlocked: readonly DecoId[]; level: number; visit: number; act: (a: JourneyAction) => void; assist: boolean; close: () => void;
+  guest?: string; onServe?: () => void; onDeliver?: () => void;
 }) {
   const stage = state.stage;
   // the order is fixed for this bake (baking it counts a visit and may raise the level)
-  const [request] = useState(() => bakeOrder(level, visit));
+  const [request] = useState(() => bakeOrder(level, visit, bakingToppings(unlocked)));
   const [orderLevel] = useState(level);
+  const [stretch, setStretch] = useState<{ x: number; y: number }>();
   const matched = stage === 'baked' && orderLevel >= 2 && orderMatched(orderLevel, state.bread, request);
   useEffect(() => {
     if (stage === 'knead') void sound.say(['bake.knead']);
@@ -99,15 +114,22 @@ export function Kitchen({ state, level, visit, act, assist, close, unlocked }: {
   const arrangingThree = stage === 'top' && orderLevel >= 4;
   const orderCard = (stage === 'top' || matched) && orderLevel >= 2 && <div className={`bake-request${orderLevel >= 3 ? ' big' : ''}${matched ? ' matched' : ''}`}
     aria-label="なかまの おねがい" data-testid="bake-request" data-level={orderLevel}>
-    <Friend k="rabbit" size={72} /><Poke><BreadArt bread={request} /></Poke>
+    <Friend k={guest} size={72} /><Poke><BreadArt bread={request} /></Poke>
   </div>;
   return <section className="screen adventure kitchen" data-testid="kitchen" data-stage={stage}>
     <div className="kitchen-wall" aria-hidden="true"><i/><i/><i/></div>
     <div className={`worktable${arrangingThree ? ' order-four' : ''}`}>
       <div className="oven-frame" data-stage={stage}><i/><i/><i/></div>
-      {stage === 'knead' && <Tap instant className="adventure-action dough" label="きじを こねる" data-testid="knead" onTap={() => act({ type: 'knead' })}>
-        <span className="dough-ball" style={{ '--presses': state.presses } as CSSProperties} />
-      </Tap>}
+      {stage === 'knead' && <div className="dough-follow" onPointerMove={e => {
+        if (e.buttons && !guard.held) setStretch(fingerPoint(e));
+      }} onPointerDown={e => { if (instantOk(e.clientX, e.clientY)) setStretch(fingerPoint(e)); }}
+        onPointerUp={() => setStretch(undefined)} onPointerCancel={() => setStretch(undefined)}>
+        <Tap instant className="adventure-action dough" label="きじを こねる" data-testid="knead" onTap={() => act({ type: 'knead' })}>
+          <span className="dough-ball" style={{ '--presses': state.presses,
+            '--dx': `${((stretch?.x ?? 50) - 50) * .38}px`,
+            '--dy': `${((stretch?.y ?? 50) - 50) * .38}px` } as CSSProperties} />
+        </Tap>
+      </div>}
       {!arrangingThree && orderCard}
       {stage === 'top' && <div className="pan-work">
         {arrangingThree && orderCard}
@@ -131,14 +153,41 @@ export function Kitchen({ state, level, visit, act, assist, close, unlocked }: {
       {stage === 'oven' && <Poke className="oven-bread oven"><BreadArt bread={state.bread} /></Poke>}
       {stage === 'baked' && <Tap instant className={`oven-bread baked${matched ? ' matched' : ''}`} label="やきたて ぱん" data-testid="baked-bread" onTap={close}><BreadArt bread={state.bread} /></Tap>}
     </div>
-    {stage === 'baked' && <Tap instant className="adventure-action oven-action basket-action invite" data-testid="bake-done" label="かごに いれる" onTap={close}><span className="emoji" aria-hidden="true">🧺</span></Tap>}
-    {stage !== 'oven' && stage !== 'baked' && <HomeExit close={close} />}
+    {stage === 'baked' && <div className="bake-destinations">
+      {onServe && <Tap instant className="adventure-action" data-testid="bake-serve" label="ぱんを どうぞ" onTap={onServe}>
+        <Friend k={guest} size={76} className="open" />
+      </Tap>}
+      <Tap instant className="adventure-action basket-action" data-testid="bake-done" label="かごに いれる" onTap={close}><span className="emoji" aria-hidden="true">🧺</span></Tap>
+      {onDeliver && <Tap instant className="adventure-action" data-testid="bake-deliver" label="のりもので おとどけ" onTap={onDeliver}>
+        <VehicleArt vehicle="truck" />
+      </Tap>}
+    </div>}
   </section>;
 }
 
+export function Munch({ bread, guest, done }: { bread?: Bread; guest: string; done: () => void }) {
+  const finish = useRef(done);
+  finish.current = done;
+  const [happy, setHappy] = useState(false);
+  useEffect(() => {
+    void sound.say(cues.bite(guest, 1, true), 'chomp');
+    const smile = setTimeout(() => {
+      setHappy(true);
+      void sound.say(cues.fed(guest, false), 'sparkle');
+    }, 1200);
+    const end = setTimeout(() => finish.current(), 1850);
+    return () => { clearTimeout(smile); clearTimeout(end); };
+  }, [guest]);
+  return <div className="munch-scene" data-testid="bread-munch" data-happy={happy}>
+    <Friend k={guest} size={164} className={happy ? 'munch-happy' : 'munch-chew'} />
+    {!happy && <span className="munch-bread"><BreadArt bread={bread} /></span>}
+    {happy && <span className="emoji munch-spark" aria-hidden="true">✨</span>}
+  </div>;
+}
+
 export type RideState = Extract<Journey, { vehicle: Vehicle }>;
-export function Ride({ state, act, assist, close, deliver, level = 1, seed = 0, travelMs = 20_000 }: {
-  state: RideState; act: (a: JourneyAction) => void; assist: boolean; close: () => void; deliver: () => void; level?: number; seed?: number; travelMs?: number;
+export function Ride({ state, act, assist, close, deliver, level = 1, seed = 0, travelMs = 20_000, munching = false, onMunched = () => {} }: {
+  state: RideState; act: (a: JourneyAction) => void; assist: boolean; close: () => void; deliver: () => void; level?: number; seed?: number; travelMs?: number; munching?: boolean; onMunched?: () => void;
 }) {
   const { stage, to, vehicle, cargo } = state;
   const train = vehicle === 'train';
@@ -164,8 +213,9 @@ export function Ride({ state, act, assist, close, deliver, level = 1, seed = 0, 
       {Array.from({ length: 7 }, (_, i) => <i key={i} style={{ '--i': i } as CSSProperties} />)}
     </div>}
     <div className="route-lane" />
-    {stage === 'arrived' && <div className="route-friend"><Friend size={156} k={to === 'forest' ? 'deer' : to === 'harbor' ? 'seal' : to === 'camp' ? 'wolf' : 'bear'} /></div>}
-    <div className="route-vehicle"><VehicleArt vehicle={vehicle} />{cargo && stage !== 'load' && <Poke className="vehicle-load"><BreadArt bread={cargo} /></Poke>}</div>
+    {munching && <Munch bread={cargo} guest={ARRIVAL_GUEST[to]} done={onMunched} />}
+    {stage === 'arrived' && !munching && <div className="route-friend"><Friend size={156} k={ARRIVAL_GUEST[to]} /></div>}
+    <div className="route-vehicle"><VehicleArt vehicle={vehicle} />{cargo && stage !== 'load' && !munching && <Poke className="vehicle-load"><BreadArt bread={cargo} /></Poke>}</div>
     {stage === 'load' && <Tap instant className="adventure-action route-action invite" label="ぱんを のせる" data-testid="ride-load" onTap={() => act({ type: 'loaded' })}><BreadArt bread={cargo} /></Tap>}
     {stage === 'ready' && !packing && <Tap instant className="adventure-action route-action invite" label="しゅっぱつ" data-testid="ride-depart" onTap={() => act({ type: 'depart' })}><VehicleArt vehicle={vehicle} /></Tap>}
     {packing && (level >= 5 ? <CoupleCars seed={seed} done={misses => act({ type: 'pack', misses })} />
@@ -178,10 +228,9 @@ export function Ride({ state, act, assist, close, deliver, level = 1, seed = 0, 
         act({ type: 'signal' });
       }}><span className="emoji" aria-hidden="true">{crossing ? '🟡' : train ? '🚧' : airship ? '☁️' : '🛣️'}</span></Tap>
     </div>}
-    {stage === 'arrived' && <Tap instant className="adventure-action route-action invite" label={cargo ? 'ぱんを どうぞ' : 'おりる'} data-testid="ride-deliver" onTap={deliver}>
+    {stage === 'arrived' && !munching && <Tap instant className="adventure-action route-action invite" label={cargo ? 'ぱんを どうぞ' : 'おりる'} data-testid="ride-deliver" onTap={deliver}>
       {cargo ? <BreadArt bread={cargo} /> : <HouseIcon />}
     </Tap>}
-    {(stage === 'load' || stage === 'ready') && <HomeExit close={close} />}
   </section>;
 }
 
@@ -365,10 +414,12 @@ export function WashGame({ level, index, firstToday, assist, done }: { level: nu
     </div> : <button type="button" className={`wash-target${beat ? ' washing-active' : ''}`} disabled={state.phase === 'done'} aria-label={state.phase === 'tidy' ? 'はこへ ぽん' : 'ごしごし'} data-testid="wash-target"
       onPointerDown={e => {
         if (mode === 'toys' || e.button !== 0 || !instantOk(e.clientX, e.clientY)) return;
-        const rect = e.currentTarget.getBoundingClientRect();
-        setAim({ x: (e.clientX - rect.left) / rect.width * 100, y: (e.clientY - rect.top) / rect.height * 100 });
+        setAim(fingerPoint(e));
+        e.currentTarget.setPointerCapture?.(e.pointerId);
         guard.claimPress(e.currentTarget, e.pointerId);
         wash();
+      }} onPointerMove={e => {
+        if (e.buttons && burst.current !== undefined && !guard.held) setAim(fingerPoint(e));
       }} onClick={e => {
         if (mode === 'toys') {
           if (guard.allow(performance.now())) step(1);
@@ -382,15 +433,13 @@ export function WashGame({ level, index, firstToday, assist, done }: { level: nu
       {beat > 0 && state.phase === 'rinse' && <div className="wash-spray" aria-hidden="true">
         {Array.from({ length: 9 }, (_, i) => <i key={i} style={{ '--i': i } as CSSProperties} />)}
       </div>}
+      {beat > 0 && aim && <span className="wash-contact" aria-hidden="true"
+        style={{ left: `${aim.x}%`, top: `${aim.y}%` }} />}
       <span className="wash-tool" style={aim && { '--x': `${aim.x}%`, '--y': `${aim.y}%` } as CSSProperties} aria-hidden="true">
         <span className="emoji">{mode === 'toys' && state.phase !== 'done' ? ['🧸', '🚗', '🪀'][state.amount] : brush}</span>
       </span>
     </button>}
   </section>;
-}
-
-function HomeExit({ close }: { close: () => void }) {
-  return <HomeButton className="adventure-exit" label="ひろばへ もどる" data-testid="journey-back" onDone={close} />;
 }
 
 const SORT_ICONS = SORT_BOXES.map(b => b.icon);

@@ -216,14 +216,15 @@ test('パンづくり L4: a big order card with dough colour, shape and topping'
   expect(card.width).toBeGreaterThanOrEqual(100);
   expect(card.y).toBeGreaterThanOrEqual(0);
   // bake exactly the order: shape, dough and topping from the card
-  const order = await page.evaluate(() => {
-    const s = window.__iokun.save();
-    const visit = s.stats?.kinds.bake ?? 0;
-    return { shape: ['round', 'triangle', 'square'][visit % 3], topping: ['strawberry', 'chocolate', 'cheese', 'melon'][visit % 4], color: ['gold', 'pink', 'green'][(visit + 1) % 3] };
-  });
-  await page.getByTestId(`shape-${order.shape}`).click();
-  await page.getByTestId(`dough-${order.color}`).click();
-  await page.getByTestId(`top-${order.topping}`).click();
+  const shown = page.getByTestId('bake-request').locator('.bread-art');
+  const classes = (await shown.getAttribute('class'))?.split(' ') ?? [];
+  const shape = classes.find(c => c.startsWith('shape-'));
+  const color = classes.find(c => c.startsWith('dough-'));
+  const topping = await shown.locator('b').textContent();
+  const ingredient = page.locator('[data-testid^=top-]').filter({ hasText: topping! });
+  await page.getByTestId(shape!).click();
+  await page.getByTestId(color!).click();
+  await ingredient.click();
   await page.getByTestId('bake-oven').click();
   await expect(page.locator('.oven-bread.baked.matched')).toBeVisible({ timeout: 6000 });
   await expect.poll(async () => (await spoken(page)).includes('praise.pittanko')).toBe(true);

@@ -269,7 +269,7 @@ describe('v2.4 instant response during narration', () => {
   });
 
   it('BakeOlder: oven ingredient buttons are never disabled during narration', () => {
-    render(createElement(BakeOlder, { seed: 0, assist: false, onRound: vi.fn(), close: vi.fn() }));
+    render(createElement(BakeOlder, { seed: 0, assist: false, onRound: vi.fn(), guest: 'rabbit' }));
     const btns = [...host.querySelectorAll<HTMLButtonElement>('[data-testid^="pair-oven-"]')];
     expect(btns.length).toBe(4);
     for (const b of btns) expect(b.disabled).toBe(false);

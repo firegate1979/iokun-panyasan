@@ -173,7 +173,7 @@ describe('v2.1 one-time lift for saves that already played a lot', () => {
   });
 });
 
-it('v2.2 boosts a 338-round save once and lets it advance through the new levels', () => {
+it('v2.2 boosts a 338-round save once and caps later automatic advances at level four', () => {
   const st = mem();
   const s = freshSave(day);
   const stats = { words: {}, feed: { 1: 100, 2: 0, 3: 0, 4: 0 }, rounds: 338, repeats: 0,
@@ -192,5 +192,5 @@ it('v2.2 boosts a 338-round save once and lets it advance through the new levels
   storeSave({ ...up, zpd: { ...up.zpd, word: { level: 1, hist: [] } } }, st);
   const restored = loadSave(st, day);
   expect(restored.zpd.word.level).toBe(1);
-  expect(restored.zpd.feed.level).toBe(6);
+  expect(restored.zpd.feed.level).toBe(4);
 });

@@ -1,5 +1,6 @@
 export const ZONES = ['plaza', 'forest', 'harbor', 'camp'] as const;
 export type Zone = typeof ZONES[number];
+export const ARRIVAL_GUEST = { forest: 'deer', harbor: 'seal', camp: 'wolf', plaza: 'bear' } as const;
 export type Vehicle = 'train' | 'truck' | 'airship';
 export const SHAPES = ['round', 'triangle', 'square', 'star', 'moon', 'flower'] as const;
 export const TOPPINGS = ['strawberry', 'chocolate', 'cheese', 'melon', 'honey', 'berry', 'chestnut', 'celebration'] as const;
@@ -7,10 +8,10 @@ export const DOUGH_COLORS = ['gold', 'pink', 'green'] as const;
 export type Bread = { shape: typeof SHAPES[number]; topping?: typeof TOPPINGS[number]; color?: typeof DOUGH_COLORS[number] };
 export const plainBread: Bread = { shape: 'round' };
 export const BASKET_SIZE = 4;
-export const bakeOrder = (level: number, visit: number): Bread => ({
+export const bakeOrder = (level: number, visit: number, toppings: readonly NonNullable<Bread['topping']>[] = TOPPINGS.slice(0, 4)): Bread => ({
   shape: SHAPES[level >= 3 ? visit % 3 : 0],
-  topping: TOPPINGS[visit % 4],
-  ...(level >= 4 ? { color: DOUGH_COLORS[(visit + 1) % 3] } : {}),
+  topping: toppings[(visit + Math.floor(visit / 9)) % toppings.length],
+  ...(level >= 4 ? { color: DOUGH_COLORS[(Math.floor(visit / 3) + 1) % 3] } : {}),
 });
 /** L2 topping, L3 + shape, L4 + dough colour (the plain dough is the golden one). Free baking below L2. */
 export const orderMatched = (level: number, bread: Bread, order: Bread) => level < 2 || (bread.topping === order.topping &&

@@ -21,8 +21,8 @@ test('the small home button ignores a tap and returns after holding', async ({ p
   const home = page.getByTestId('journey-back');
   await expect(home).toBeVisible();
   await childScreen(page);
-  await expect(home).toHaveCSS('width', '52px');
-  await expect(home).toHaveCSS('opacity', '0.55');
+  await expect(home).toHaveCSS('width', '72px');
+  await expect(home).toHaveCSS('opacity', '0.76');
   await home.tap();
   await expect(app(page)).toHaveAttribute('data-screen', 'bake');
 

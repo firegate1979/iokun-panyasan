@@ -23,7 +23,7 @@ const LEVEL_HINT: Record<GameKind, readonly string[]> = {
   bake: ['自由', '自由', '具の注文', 'かたち＋具', '生地＋かたち＋具', '2人の注文を覚えて焼く'],
   ride: ['出発', '汽笛・ふみきり', '汽笛・ふみきり', '荷物2つを積む', '荷物3つを積む', '3車両をお手本どおり連結'],
 };
-export type LevelPreset = 'auto' | 'step' | 'big' | 'older';
+export type LevelPreset = 'auto' | 'step' | 'big';
 
 function Choice<T extends string | number>({ value, options, onChange, name }: {
   value: T; options: readonly (readonly [T, string])[]; onChange: (v: T) => void; name: string;
@@ -113,7 +113,7 @@ export function Parent({ save, photos, onSettings, onWake, onExtra, onSleep, mig
     <div className="parent screen" data-adult="" role="dialog" aria-label="保護者メニュー" data-testid="parent">
       <header className="p-head">
         <div>
-          <p className="p-kicker">保護者メニュー　<span data-testid="app-version">v2.5 サクサク反応</span></p>
+          <p className="p-kicker">保護者メニュー　<span data-testid="app-version">v3.0</span></p>
           <h1><span data-testid="nickname">{label}</span> くんの きょう</h1>
         </div>
         <button type="button" className="p-close" onClick={onClose} data-testid="parent-close">とじる</button>
@@ -163,7 +163,6 @@ export function Parent({ save, photos, onSettings, onWake, onExtra, onSleep, mig
           <button type="button" className={s.level === 'auto' ? 'on' : ''} aria-pressed={s.level === 'auto'} onClick={() => (onPreset ? onPreset('auto') : onSettings({ level: 'auto' }))} data-testid="level-auto">じどう（おすすめ）</button>
           <button type="button" onClick={() => onPreset?.('step')} data-testid="level-step">🚀 ステップアップ<small>Lv.2〜</small></button>
           <button type="button" onClick={() => onPreset?.('big')} data-testid="level-big">🌟 おにいちゃん<small>Lv.3〜4</small></button>
-          <button type="button" onClick={() => onPreset?.('older')} data-testid="level-older">👑 もっと おにいちゃん<small>Lv.5〜6 ちょうせん！</small></button>
         </div>
         {s.level !== 'auto' && <p className="chip" data-testid="level-fixed">いまは全部を L{s.level} に固定しています。「じどう」か ＋／− で自動にもどります。</p>}
         <ul className="p-level-list">

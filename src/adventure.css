@@ -328,3 +328,38 @@
 .pack-box.loaded { opacity: .2; }
 .pack-box.stays { opacity: .45; filter: grayscale(.6); }
 .portrait .pack { padding: 0 12px 84px; }
+
+/* Game controls sit inside the safe corner reserved for home. */
+.app[data-screen=bake] :is(.moon-btn, .moon-confirm) { right: var(--safe-r); }
+.app[data-screen=bake] .moon-confirm { top: calc(var(--safe-t) + 77px); }
+.kitchen .oven-frame { right: 13%; pointer-events: none; }
+.portrait .kitchen .oven-frame { right: 24%; }
+.dough-ball { translate: var(--dx, 0) var(--dy, 0); transition: translate .12s ease-out, transform .18s ease-out; }
+.bake-destinations { position: absolute; z-index: 3; bottom: max(26px, env(safe-area-inset-bottom));
+  left: calc(var(--safe-l) + 94px); right: var(--safe-r); display: flex; justify-content: center; gap: 10px; }
+.bake-destinations .adventure-action { width: clamp(72px, 14vmin, 122px); height: clamp(78px, 15vmin, 126px); }
+.bake-destinations .basket-action { width: clamp(84px, 17vmin, 130px); }
+.bake-destinations .friend { max-width: 100%; max-height: 100%; }
+.serving { display: grid; place-items: center; }
+.munch-scene { position: absolute; z-index: 3; display: grid; place-items: center; left: 50%; top: 44%;
+  translate: -50% -50%; width: clamp(180px, 40vmin, 270px); height: clamp(180px, 40vmin, 270px);
+  border-radius: 42%; background: radial-gradient(ellipse, #fff8dc 44%, #ffebb98c 69%, transparent 73%); }
+.munch-bread { position: absolute; width: 36%; left: 32%; top: 58%; animation: bread-bite 1.2s ease-in-out both; }
+.munch-chew { animation: munch-chew .32s ease-in-out 4; }
+.munch-happy { animation: munch-smile .62s ease-out; }
+.munch-spark { position: absolute; right: 8%; top: 12%; font-size: 42px; }
+@keyframes bread-bite { 48% { transform: translateY(-12%) scale(.88); } 88%, 100% { transform: translateY(-48%) scale(.16); opacity: .2; } }
+@keyframes munch-chew { 50% { transform: scale(1.04, .94); } }
+@keyframes munch-smile { 45% { transform: translateY(-9px); } }
+.older-wash-switch { background: #e2f5fa; border-radius: 18px; width: 68px; height: 64px; font-size: 36px; }
+@media (max-width: 430px) { .portrait .stop-buttons { top: calc(var(--safe-t) + 82px); } }
+@media (min-width: 700px) and (min-height: 600px) { .stop-btn:first-child > svg { max-height: 80px; } }
+
+.wash-contact { position: absolute; pointer-events: none; width: 78px; height: 64px; translate: -50% -50%;
+  background: radial-gradient(circle at 30% 35%, #faffffdb 0 15%, transparent 17%),
+    radial-gradient(circle at 65% 62%, #dcfbffdb 0 22%, transparent 24%),
+    radial-gradient(circle at 40% 80%, #fff 0 7%, transparent 9%); }
+.munch-chew .m-open { display: inline; animation: mouth-bite .32s steps(1) 4; }
+@keyframes mouth-bite { 50% { opacity: 0; } }
+
+.route:has(.munch-scene) .route-vehicle { width: min(37vw, 300px); left: 9%; bottom: 17%; }

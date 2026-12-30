@@ -38,7 +38,7 @@ export function record(kind: GameKind, state: LevelState, outcome: Outcome): Lev
   const streak = hist.length >= STREAK && hist.slice(-STREAK).every((o) => o.firstTry);
   const recent = hist.slice(-PROMOTE_WINDOW);
   const mostly = recent.length >= PROMOTE_WINDOW && recent.filter((o) => o.firstTry).length >= PROMOTE_NEEDED;
-  if ((streak || mostly) && state.level < range.max) return { level: state.level + 1, hist: [] };
+  if ((streak || mostly) && state.level < Math.min(4, range.max)) return { level: state.level + 1, hist: [] };
   const tail = hist.slice(-DEMOTE_WINDOW);
   if (tail.length >= DEMOTE_WINDOW && tail.filter((o) => !o.firstTry).length >= DEMOTE_MISSES && state.level > range.min)
     return { level: state.level - 1, hist: [] };

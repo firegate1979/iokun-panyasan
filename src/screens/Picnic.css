@@ -76,3 +76,7 @@
   .picnic-screen{--picnic-size:min(156px,calc((100vw - 22px)/2),calc((100dvh - 113px)/2))}
   .picnic-board{gap:6px}.picnic-guide{width:87px;height:78px}
 }
+
+.picnic-invite { top: max(218px, 30dvh); pointer-events: none; }
+.picnic-invite .tap, .picnic-invite .hold { pointer-events: auto; }
+@media (orientation: landscape) { .picnic-invite { top: max(126px, 26dvh); } }

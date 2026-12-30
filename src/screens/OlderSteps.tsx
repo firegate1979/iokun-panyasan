@@ -8,9 +8,9 @@ import { packRound, sortRound, type Bread, type ComboPiece } from '../logic/jour
 import { shuffle } from '../logic/word';
 import { Bun } from '../ui/art';
 import { Friend, type FriendKey } from '../ui/Friend';
-import { HomeButton, Tap } from '../ui/Tap';
+import { Tap } from '../ui/Tap';
 import { useIdleAssist } from './useIdleAssist';
-import { BreadArt, ComboShape } from './Journey';
+import { BreadArt, ComboShape, Munch, WashGame } from './Journey';
 import { WordPicture, type RoundResult } from './WordGame';
 import { wait } from '../ui/fx';
 
@@ -51,44 +51,40 @@ function Options({ children, label, pictures }: { children: ReactNode; label: st
   return <div className={`step-options${pictures ? ' step-pictures' : ''}`} aria-label={label}>{children}</div>;
 }
 
-const digits = [
-  'M43 31 60 18h12v69H54V39l-11 8Z',
-  'M39 39C39 10 90 10 90 39c0 14-13 22-30 32h31v16H37V73c23-16 35-24 35-33 0-10-16-10-16-1Z',
-  'M37 29c19-23 55-13 55 8 0 10-6 15-12 17 25 8 15 36-13 36-16 0-26-5-34-15l13-10c7 12 29 13 29 0 0-7-8-9-20-8V44c11 1 19-1 19-7 0-9-16-11-25-1Z',
-];
-export function NumberPlate({ count, dots }: { count: number; dots: boolean }) {
+export function NumberPlate({ count }: { count: number }) {
   return <svg className="number-plate" viewBox="0 0 128 122" aria-hidden="true">
     <rect x="5" y="10" width="118" height="108" rx="25" fill="#ac6a43" />
     <rect x="5" y="3" width="118" height="108" rx="25" fill="#fee0a4" stroke="#f8b971" strokeWidth="4" />
-    <path d={digits[count - 1]} transform="translate(1 3)" fill="#a45d39" />
-    <path d={digits[count - 1]} fill="#67382a" stroke="#67382a" strokeLinejoin="round" strokeWidth="2" />
-    {dots && indices(count).map(i => <ellipse key={i} cx={64 + (i - (count - 1) / 2) * 15} cy="99" rx="5" ry="4" fill="#bb6d38" />)}
+    {indices(count).map(i => <circle key={i} cx={64 + (i - (count - 1) / 2) * 29} cy="59" r="11" fill="#793e29" />)}
   </svg>;
 }
 
-export function NumberFeed({ seed, assist, eater, dots, first, onRound }: RoundProps & { eater: FriendKey; dots: boolean; first: boolean }) {
+export function NumberFeed({ seed, assist, eater, bread, first, onRound }: RoundProps & { eater: FriendKey; bread?: Bread; first: boolean }) {
   const [plates] = useState(() => shuffle([1, 2, 3], Math.random));
   const count = seed % 3 + 1;
   const say = `feed.ask${count}`;
-  const play = useSteps([count], assist, firstTry => onRound({ count, firstTry }), 'praise.pittanko', [say]);
-  useEffect(() => { void sound.say([...(first ? ['intro.feed'] : []), dots ? say : 'match.start']); }, [dots, first, say]);
+  const result = useRef<{ firstTry?: boolean }>({});
+  const [meal, setMeal] = useState(false);
+  const play = useSteps([count], assist, firstTry => { result.current = { firstTry }; setMeal(true); }, 'praise.pittanko', [say]);
+  useEffect(() => { void sound.say([...(first ? ['intro.feed'] : []), say]); }, [first, say]);
+  if (meal) return <Munch bread={bread} guest={eater} done={() => onRound({ count, ...result.current })} />;
   return <div className="game older-step count-step" data-level={6}>
     <div className="step-example number-example">
       <Friend k={eater} size={118} />
-      <NumberPlate count={count} dots={dots} />
+      <NumberPlate count={count} />
     </div>
     <Options label="おなじ かずの おさら">
       {plates.map(n => <Tap key={n} instant quiet label={['ひとつ', 'ふたつ', 'みっつ'][n - 1]}
         className={`step-choice number-choice${play.complete && n === count ? ' chosen' : ''}`}
         data-faded={play.faded(n) || undefined} data-cued={play.misses >= 2 && play.target === n || undefined}
         data-count={n} data-target={n === count || undefined} disabled={play.complete || play.faded(n)} onTap={() => play.choose(n)}>
-        {indices(n).map(i => <Bun key={i} />)}
+        {indices(n).map(i => <BreadArt key={i} bread={bread} />)}
       </Tap>)}
     </Options>
   </div>;
 }
 
-export function CaseFeed({ seed, assist, eater, first, onRound }: RoundProps & { eater: FriendKey; first: boolean }) {
+export function CaseFeed({ seed, assist, eater, bread, first, onRound }: RoundProps & { eater: FriendKey; bread?: Bread; first: boolean }) {
   const fillBox = seed % 2 === 0;
   const initial = fillBox ? 3 + (Math.floor(seed / 2) % 2) : 0;
   const goal = fillBox ? 5 : 3 + (Math.floor(seed / 2) % 3);
@@ -97,8 +93,6 @@ export function CaseFeed({ seed, assist, eater, first, onRound }: RoundProps & {
   const taken = useRef<number[]>([]);
   const [done, setDone] = useState(false);
   const delivered = useRef(false);
-  const finish = useRef(onRound);
-  finish.current = onRound;
   const assisted = useRef(false);
   const full = initial + used.length === goal;
   const put = (slot: number) => {
@@ -119,12 +113,8 @@ export function CaseFeed({ seed, assist, eater, first, onRound }: RoundProps & {
   });
   const instruction = goal - initial === 1 ? 'feed.more1' : goal === 3 ? 'feed.ask3' : 'ride.load';
   useEffect(() => { void sound.say([...(first ? ['intro.feed'] : []), instruction]); }, [first, instruction]);
-  useEffect(() => {
-    if (!done) return;
-    void sound.say(['praise.pittanko'], 'sparkle');
-    const timer = setTimeout(() => finish.current({ count: goal, firstTry: assisted.current ? undefined : true }), 850);
-    return () => clearTimeout(timer);
-  }, [done, goal]);
+  if (done) return <Munch bread={bread} guest={eater}
+    done={() => onRound({ count: goal, firstTry: assisted.current ? undefined : true })} />;
   return <div className="game older-step case-step" data-level={5} data-testid="five-case">
     <div className="step-example">
       <Tap instant quiet className={`case-deliver${full && !done ? ' invite' : ''}`} label="ぱんを どうぞ"
@@ -132,13 +122,13 @@ export function CaseFeed({ seed, assist, eater, first, onRound }: RoundProps & {
     </div>
     <div className="five-case" aria-label="いつつの ます" data-filled={initial + used.length} data-goal={goal}>
       {indices(5).map(i => <span key={i} className={`case-slot${i >= goal ? ' closed' : i >= initial + used.length ? ' open' : ''}`}>
-        {i < initial + used.length && <Bun />}
+        {i < initial + used.length && <BreadArt bread={bread} />}
       </span>)}
     </div>
     <Options label="かごの ぱん">
       {indices(available).map(i => <Tap key={i} instant quiet label="ぱんを いれる" className="step-choice case-bun"
         data-testid={`case-bun-${i}`} data-faded={used.includes(i) || undefined}
-        disabled={full || used.includes(i)} onTap={() => put(i)}><Bun /></Tap>)}
+        disabled={full || used.includes(i)} onTap={() => put(i)}><BreadArt bread={bread} /></Tap>)}
     </Options>
   </div>;
 }
@@ -189,7 +179,14 @@ export function MatchOlder({ level, seed, assist, first, onRound }: RoundProps &
   </section>;
 }
 
-export function WashOlder({ seed, assist, onRound }: RoundProps) {
+export function WashOlder(props: RoundProps) {
+  const [washing, setWashing] = useState(false);
+  if (washing) return <WashGame level={5} index={props.seed} firstToday={false}
+    assist={props.assist} done={firstTry => props.onRound({ firstTry })} />;
+  return <SortOlder {...props} wash={() => setWashing(true)} />;
+}
+
+function SortOlder({ seed, assist, onRound, wash }: RoundProps & { wash: () => void }) {
   const [round] = useState(() => sortRound(5, seed));
   const cross = seed % 2 === 0;
   const boxes = ['🐻', cross ? '🐻' : '🚗', '🍎'];
@@ -212,6 +209,9 @@ export function WashOlder({ seed, assist, onRound }: RoundProps) {
   }, [item, play.step]);
   return <section className="screen older-step wash-step" data-testid="game-wash" data-level={5}>
     <div className="step-example">
+      <Tap className="older-wash-switch" label="あわあわ ごしごし" data-testid="wash-sensory" onTap={wash}>
+        <span className="emoji" aria-hidden="true">🫧</span>
+      </Tap>
       {item && <div className="sort-card" style={{ borderColor: cross ? colors[item.box] : undefined }}>
         <WordPicture w={wordById(item.id)!} />
         {cross && <span className="sort-badge" data-picture={boxes[item.box]} aria-hidden="true" />}
@@ -301,8 +301,8 @@ export function WordOlder(props: Omit<RoundProps, 'seed'> & { first: boolean }) 
   return pool ? <ErrandCards {...props} pool={pool} /> : null;
 }
 
-export function BakeOlder({ seed, assist, onRound, close }: Omit<RoundProps, 'onRound'> & {
-  onRound: (result: RoundResult, breads: Bread[]) => void; close: () => void;
+export function BakeOlder({ seed, assist, onRound, guest }: Omit<RoundProps, 'onRound'> & {
+  onRound: (result: RoundResult, breads: Bread[]) => void; guest: string;
 }) {
   const [choices] = useState(() => shuffle(['strawberry', 'chocolate', 'cheese', 'melon'] as const, Math.random));
   const order = [seed % 4, (seed + 1 + Math.floor(seed / 4) % 3) % 4];
@@ -323,7 +323,7 @@ export function BakeOlder({ seed, assist, onRound, close }: Omit<RoundProps, 'on
       {order.map((i, step) => <Tap instant quiet className="order-friend" key={i} data-active={step === requested}
         label="やきたてを どうぞ" data-testid={`pair-friend-${step}`}
         disabled={!baked || step !== requested} onTap={() => play.choose(4)}>
-        <Friend k={step === 0 ? 'bear' : 'rabbit'} size={95} />
+        <Friend k={step === 0 ? guest : guest === 'rabbit' ? 'bear' : 'rabbit'} size={95} />
         <span className="order-dish">{(shown || step < requested || step === requested && (baked || play.misses >= 2)) &&
           <BreadArt bread={cook(i)} />}</span>
       </Tap>)}
@@ -337,7 +337,6 @@ export function BakeOlder({ seed, assist, onRound, close }: Omit<RoundProps, 'on
         data-cued={play.misses >= 2 && play.target === i || undefined}
         disabled={play.complete || play.faded(i)} onTap={() => play.choose(i)}><BreadArt bread={cook(i)} baked={false} /></Tap>)}
     </Options>}
-    <HomeButton className="adventure-exit" label="ひろばへ もどる" data-testid="journey-back" onDone={close} />
   </section>;
 }
 

@@ -118,7 +118,7 @@ function ShareFeed({ round, bread, eater, assist, first, onRound }: ModeProps) {
 }
 
 /** L3: three plates with one, two and three buns; the friend wants two or three. */
-function TrayFeed({ round, eater, first, assist, onRound }: ModeProps) {
+function TrayFeed({ round, bread, eater, first, assist, onRound }: ModeProps) {
   const [play, setPlayState] = useState<TrayPlay>(() => startTrays(round));
   const playRef = useRef(play);
   const setPlay = (p: TrayPlay) => { playRef.current = p; setPlayState(p); };
@@ -185,7 +185,7 @@ function TrayFeed({ round, eater, first, assist, onRound }: ModeProps) {
             disabled={chosen !== undefined && chosen !== i}>
             <span className="tray-plate" aria-hidden="true"><Plate /></span>
             <span className={`tray-buns n-${n}`} aria-hidden="true">
-              {Array.from({ length: n }, (_, b) => <span key={b} className={b < gone ? 'gone' : ''}><Bun glaze={GLAZE[b % 3]} /></span>)}
+              {Array.from({ length: n }, (_, b) => <span key={b} className={b < gone ? 'gone' : ''}>{bread ? <BreadArt bread={bread} /> : <Bun glaze={GLAZE[b % 3]} />}</span>)}
             </span>
           </Tap>;
         })}

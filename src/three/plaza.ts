@@ -98,6 +98,7 @@ export class WorldHost {
   private actors: Actor[] = [];
   private bench = new Map<string, Actor>(); // built rigs not currently in the plaza
   private decos = new Map<DecoId, THREE.Group>();
+  private plazaDecorations = new Map<DecoId, THREE.Group>();
   private drops: { g: THREE.Group; y: number; vy: number; b: number; rest: number; prize: Prize; x: number; z: number }[] = [];
   private photos = new Map<string, Actor>();
   private textures = new Map<string, THREE.Texture>();
@@ -180,7 +181,7 @@ export class WorldHost {
       id, label, point: this.project(root.position.clone().setY(id === 'star' ? 2.72 : id === 'lighthouse' ? 1.7 : .85)),
     })) ?? [];
     for (const id of CAPSULE_TOYS) {
-      const toy = this.decos.get(id);
+      const toy = this.zone === 'plaza' ? this.plazaDecorations.get(id) ?? this.decos.get(id) : this.decos.get(id);
       if (toy?.visible) features.push({id:`deco.${id}`,label:DECO_NAME[id],point:this.project(toy.position.clone().setY(.6))});
     }
     return features;
@@ -189,8 +190,12 @@ export class WorldHost {
   playFeature(id: string) {
     this.stage?.play(id);
     if (id.startsWith('deco.')) {
-      const toy = this.decos.get(id.slice(5) as DecoId);
-      if (toy?.visible) toy.userData.played = this.last / 1000;
+      const key = id.slice(5) as DecoId;
+      const toy = this.zone === 'plaza' ? this.plazaDecorations.get(key) ?? this.decos.get(key) : this.decos.get(key);
+      if (toy?.visible) {
+        toy.userData.played = this.last / 1000;
+        this.inviteToDecoration(toy);
+      }
       this.wave();
     }
     if (id === 'stump' || id === 'picnic' || id === 'band') this.allJump();
@@ -217,8 +222,8 @@ export class WorldHost {
     if (restore) this.shutter.position.y = this.shutterGoal;
   }
 
-  objectPosition(which: 'daybed' | 'shutter'): [number, number] {
-    const point = which === 'daybed' ? this.daybed.position.clone().setY(.65) : new THREE.Vector3(0, 1.2, -4.23);
+  objectPosition(which: 'daybed' | 'shutter' | 'showcase'): [number, number] {
+    const point = which === 'showcase' ? new THREE.Vector3(1.38, .9, -4.17) : which === 'daybed' ? this.daybed.position.clone().setY(.65) : new THREE.Vector3(0, 1.2, -4.23);
     return this.project(point);
   }
 
@@ -421,7 +426,11 @@ export class WorldHost {
   }
 
   private refreshDecorations() {
-    for (const [id, object] of this.decos) object.visible = object.userData.zone === this.zone;
+    for (const object of this.decos.values()) object.visible = object.userData.zone === this.zone;
+    const recent = [...this.plazaDecorations.keys()].slice(-4);
+    for (const [id, object] of this.plazaDecorations) {
+      object.visible = this.zone === 'plaza' && recent.includes(id);
+    }
   }
 
   setDecorations(ids: readonly DecoId[]) {
@@ -443,7 +452,27 @@ export class WorldHost {
       g.visible = g.userData.zone === this.zone;
       this.decos.set(id, g);
       this.scene.add(g);
+      if (g.userData.zone !== 'plaza') {
+        const display = g.clone();
+        this.plazaDecorations.set(id, display);
+        this.scene.add(display);
+      }
     }
+    const spots = [[-2.4, .2], [2.4, .1], [-1.8, 2.8], [1.8, 2.8]];
+    [...this.plazaDecorations.values()].slice(-4).forEach((display, i) => {
+      const [x, z] = spots[i];
+      display.position.set(x, 0, z);
+    });
+    this.refreshDecorations();
+  }
+
+  private inviteToDecoration(toy: THREE.Group) {
+    const actor = this.ground().find(a => a.state === 'idle' || a.state === 'walk');
+    if (!actor) return;
+    actor.state = 'walk';
+    actor.tx = toy.position.x + .55;
+    actor.tz = toy.position.z + .45;
+    actor.wave = 1.4;
   }
 
   /** Photo stands from the device-only photo slots (object URLs). */
@@ -496,7 +525,8 @@ export class WorldHost {
       this.after(650, () => this.jump(a));
     } else if (p.type === 'deco') {
       this.setDecorations([p.id]);
-      const g = this.decos.get(p.id);
+      const g = this.zone === 'plaza' ? this.plazaDecorations.get(p.id) ?? this.decos.get(p.id) : this.decos.get(p.id);
+      if (g?.visible) this.inviteToDecoration(g);
       if (g) g.userData.pop = 0;
     } else this.allJump();
     this.events.landed?.(p);
@@ -555,23 +585,27 @@ export class WorldHost {
     for (const c of this.clouds) c.visible = !night;
   }
 
-  /** Bedtime: a few friends stay to be tucked in, the rest go home through the door. */
-  startBedtime(maxSleepers = 4): string[] {
+  /** Bedtime starts with the last guest and a few friends already beside the beds. */
+  startBedtime(maxSleepers = 4, guest?: ChibiId): string[] {
     this.endNap();
     this.bedtime = true;
     this.stage?.setBedrolls(true);
+    if (guest && !this.ground().some(a => a.id === guest)) this.enter(this.benchOrMake(guest));
     const cast = this.ground();
-    const friends = cast.filter((a) => a.id !== 'photo' && a.state !== 'home').sort((a, b) => Number(!!b.fresh) - Number(!!a.fresh));
-    const stay = [...cast.filter((a) => a.id === 'photo').slice(0, 1), ...friends].slice(0, maxSleepers);
+    const friends = cast.filter(a => a.id !== 'photo' && a.state !== 'home')
+      .sort((a, b) => Number(b.id === guest) - Number(a.id === guest) || Number(!!b.fresh) - Number(!!a.fresh));
+    const stay = [...friends.slice(0, guest ? 1 : 0), ...cast.filter(a => a.id === 'photo').slice(0, 1),
+      ...friends.slice(guest ? 1 : 0)].slice(0, maxSleepers);
     const n = stay.length;
     stay.forEach((a, i) => {
       a.state = 'bed';
       a.bedX = (i - (n - 1) / 2) * Math.min(2.1, (this.halfW * 1.7) / Math.max(1, n - 1 || 1));
       a.bedZ = 1.6;
-      a.tx = a.bedX;
-      a.tz = a.bedZ;
+      a.x = a.tx = a.bedX;
+      a.z = a.tz = a.bedZ;
+      a.y = a.vy = 0;
     });
-    for (const a of cast) if (!stay.includes(a)) this.goHome(a);
+    for (const a of cast) if (!stay.includes(a)) this.leave(a);
     return stay.map((a) => a.name);
   }
 
@@ -601,6 +635,7 @@ export class WorldHost {
       a.z = a.tz = a.bedZ ?? a.z;
       a.h = a.th = 0;
       this.tuck(a, true);
+      if (a.blanket) a.blanket.scale.y = .75 * a.scale;
     }
     for (const a of [...this.actors]) if (a.state === 'home') this.leave(a);
   }
@@ -614,6 +649,9 @@ export class WorldHost {
 
   private tuck(a: Actor, silent = false) {
     a.state = 'asleep';
+    this.setEyes(a, .12);
+    a.head.rotation.x = .35;
+    a.head.rotation.z = .26;
     if (a.blanket) {
       a.blanket.visible = true;
       a.blanket.scale.y = this.awake ? 0.001 : .75 * a.scale;
@@ -941,7 +979,7 @@ export class WorldHost {
         this.land(d);
       }
     }
-    for (const [, g2] of this.decos) {
+    for (const g2 of [...this.decos.values(), ...this.plazaDecorations.values()]) {
       if (!g2.visible) continue;
       const base = g2.userData.base as number;
       if (typeof g2.userData.pop === 'number') {

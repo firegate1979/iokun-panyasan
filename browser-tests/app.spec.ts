@@ -33,7 +33,7 @@ test('@live 3D plaza: WebGL2 on the real GPU, friends walk, a tap makes them jum
   }, { timeout: 15000 }).toBe(true);
   // child UI: big icon buttons, no text
   await expectBigAndVisible(page, '.dock-btn');
-  await expectBigAndVisible(page, '[data-testid=moon]');
+  await expectBigAndVisible(page, '[data-testid=moon]', 66);
   expect(await page.locator('.dock').innerText()).not.toMatch(/[぀-ヿ一-鿿A-Za-z0-9]/);
   await expect.poll(() => page.evaluate(() => window.__iokun.voiceStarted()), { timeout: 15000 }).toBeGreaterThan(0);
   expect(errors).toEqual([]);

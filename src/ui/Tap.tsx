@@ -20,6 +20,7 @@ type Props = {
   quiet?: boolean;
   /** Answer on touch-down instead of on release (play objects, never exits). */
   instant?: boolean;
+  multiTouch?: boolean;
   [data: `data-${string}`]: string | number | boolean | undefined;
 };
 
@@ -30,7 +31,7 @@ export function supportsSwitchHaptics() {
     && (/iPhone|iPad|iPod/.test(navigator.userAgent) || navigator.platform === 'MacIntel');
 }
 
-export function Tap({ children, onTap, label, className = '', style, disabled, squish = true, quiet = false, instant = false, ...data }: Props) {
+export function Tap({ children, onTap, label, className = '', style, disabled, squish = true, quiet = false, instant = false, multiTouch = false, ...data }: Props) {
   const [native] = useState(supportsSwitchHaptics);
   const [down, setDown] = useState(false);
   const ref = useRef<HTMLElement | null>(null);
@@ -50,11 +51,11 @@ export function Tap({ children, onTap, label, className = '', style, disabled, s
     onPointerDown: (e: React.PointerEvent) => {
       if (disabled) return;
       if (instant) {
-        if (!instantOk(e.clientX, e.clientY)) return;
+        if (e.button !== 0 || !instantOk(e.clientX, e.clientY)) return;
         const first = pressing.current.size === 0;
         pressing.current.add(e.pointerId);
         // a palm or a second finger on the same object is the same press
-        if (!first) return;
+        if (!first && !multiTouch) return;
         try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* ignore */ }
         sound.unlock();
         if (squish) setDown(true);
@@ -103,13 +104,15 @@ export function Tap({ children, onTap, label, className = '', style, disabled, s
 }
 
 /** Press-and-hold button. Fills a ring while held. */
-export function HoldButton({ children, onDone, label, ms, className = '', ...data }: {
-  children: ReactNode; onDone: () => void; label: string; ms: number; className?: string;
+export function HoldButton({ children, onDone, label, ms, className = '', onShort, ...data }: {
+  children: ReactNode; onDone: () => void; label: string; ms: number; className?: string; onShort?: () => void;
   [data: `data-${string}`]: string | number | boolean | undefined;
 }) {
   const [p, setP] = useState(0);
   const timer = useRef<number | undefined>(undefined);
   const start = useRef(0);
+  const done = useRef(onDone);
+  done.current = onDone;
   useEffect(() => () => { if (timer.current) cancelAnimationFrame(timer.current); }, []);
   const stop = () => {
     if (timer.current) cancelAnimationFrame(timer.current);
@@ -124,21 +127,24 @@ export function HoldButton({ children, onDone, label, ms, className = '', ...dat
     if (v >= 1) {
       timer.current = undefined;
       setP(0);
-      onDone();
+      done.current();
     } else timer.current = requestAnimationFrame(tick);
   };
   return (
     <button {...data} type="button" className={`hold ${className}`} aria-label={label}
       style={{ ['--p' as string]: p }}
       onPointerDown={(e) => {
-        if (!e.isPrimary || e.button !== 0 || timer.current) return;
+        if (!e.isPrimary || e.button !== 0 || timer.current || !instantOk(e.clientX, e.clientY)) return;
         sound.unlock();
         start.current = performance.now();
         try { (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId); } catch { /* ignore */ }
         guard.claimPress(e.currentTarget, e.pointerId);
         timer.current = requestAnimationFrame(tick);
       }}
-      onPointerUp={stop} onPointerCancel={stop} onLostPointerCapture={stop}
+      onPointerUp={() => {
+        if (timer.current && !guard.held) onShort?.();
+        stop();
+      }} onPointerCancel={stop} onLostPointerCapture={stop}
       onKeyDown={(e) => {
         if (e.key !== 'Enter' && e.key !== ' ') return;
         e.preventDefault();
@@ -157,7 +163,7 @@ export function HoldButton({ children, onDone, label, ms, className = '', ...dat
 }
 
 export function HomeButton({ className, ...props }: Omit<Parameters<typeof HoldButton>[0], 'children' | 'ms'>) {
-  return <HoldButton {...props} ms={700} className={`home-exit ${className ?? ''}`}><HouseIcon /></HoldButton>;
+  return <HoldButton {...props} onShort={() => sound.effect('soft')} ms={700} className={`home-exit ${className ?? ''}`}><HouseIcon /></HoldButton>;
 }
 
 /** A picture of bread that is not a button still answers a poke: it hops with a soft ぷに. */

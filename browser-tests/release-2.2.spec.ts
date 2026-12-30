@@ -59,7 +59,8 @@ test('plaza visits match, kitchen, wash and peek in order, with shelf copying an
     await tap(page, shelf.locator('.step-choice[data-target=true]'));
     await expect.poll(() => recordOf(page, 'match')).toBe(round + 1);
   }
-  await tap(page, page.locator('.dock').getByTestId('go-bake'));
+  await tap(page, page.getByTestId('go-bake'));
+  for (let i = 0; i < 3; i++) await tap(page, page.getByTestId('knead'));
   const kitchen = page.getByTestId('bake-pair');
   await expect(kitchen).toHaveAttribute('data-level', '5');
   await textFree(kitchen);
@@ -69,6 +70,7 @@ test('plaza visits match, kitchen, wash and peek in order, with shelf copying an
     await tap(page, kitchen.getByTestId(`pair-friend-${i}`));
   }
   await expect.poll(() => recordOf(page, 'bake')).toBe(1);
+  await tap(page, page.getByTestId('bake-done'));
   await tap(page, page.locator('.dock').getByTestId('go-wash'));
   const wash = page.getByTestId('game-wash');
   await expect(wash).toHaveAttribute('data-level', '5');
@@ -88,7 +90,7 @@ test('plaza visits match, kitchen, wash and peek in order, with shelf copying an
   expect(errors).toEqual([]);
 });
 
-test('both five-slot patterns advance to the numeral matching round', async ({ page }, info) => {
+test('both five-slot patterns finish with a meal before a parent can select quantity matching', async ({ page }, info) => {
   const errors = await boot(page, staged({ feed: at(5) }));
   await tap(page, page.getByTestId('go-feed'));
   const tray = page.getByTestId('five-case');
@@ -108,7 +110,10 @@ test('both five-slot patterns advance to the numeral matching round', async ({ p
     await tap(page, tray.getByTestId('case-deliver'));
   }
   await expect(page.getByTestId('go-feed')).toBeVisible();
-  expect(await page.evaluate(() => window.__iokun.save().zpd.feed.level)).toBe(6);
+  expect(await page.evaluate(() => window.__iokun.save().zpd.feed.level)).toBe(5);
+  await openParent(page);
+  await page.getByTestId('level-up-feed').click();
+  await page.getByTestId('parent-close').click();
   await tap(page, page.getByTestId('go-feed'));
   const game = page.getByTestId('game-feed');
   await expect(game.locator('.number-plate')).toBeVisible();
@@ -128,14 +133,14 @@ test('both five-slot patterns advance to the numeral matching round', async ({ p
   }
   for (let round = 0; round < 3; round++) {
     await expect.poll(() => roundsLeft(page)).toBe(4 - round);
-    await expect(game.locator('.number-plate ellipse')).toHaveCount(round >= 2 ? 0 :
+    await expect(game.locator('.number-plate circle')).toHaveCount(
       Number(await game.locator('[data-target=true]').getAttribute('data-count')));
     await tap(page, game.locator('[data-target=true]'));
   }
   expect(errors).toEqual([]);
 });
 
-test('size, ordering and length at L5 lead into the L6 shelf', async ({ page }) => {
+test('size, ordering and length stay at the manually selected level', async ({ page }) => {
   await boot(page, staged({ match: at(5) }, 0));
   await tap(page, page.getByTestId('go-match'));
   const game = page.getByTestId('game-match');
@@ -146,7 +151,7 @@ test('size, ordering and length at L5 lead into the L6 shelf', async ({ page }) 
     await tap(page, game.locator('.step-choice[data-target=true]'));
   }
   await expect.poll(() => recordOf(page, 'match')).toBe(4);
-  expect(await page.evaluate(() => window.__iokun.save().zpd.match.level)).toBe(6);
+  expect(await page.evaluate(() => window.__iokun.save().zpd.match.level)).toBe(5);
 });
 
 test('the two-word errand plays both voices and the three train cars connect in order', async ({ page }) => {
@@ -179,11 +184,15 @@ test('the two-word errand plays both voices and the three train cars connect in 
 test('parent sees the new version and can switch presets and all seven levels', async ({ page }, info) => {
   await boot(page, staged({}));
   await openParent(page);
-  await expect(page.getByTestId('app-version')).toHaveText('v2.5 サクサク反応');
-  await page.getByTestId('level-older').click();
+  await expect(page.getByTestId('app-version')).toHaveText('v3.0');
+  await page.getByTestId('level-big').click();
   const panel = page.getByTestId('parent-levels');
-  for (const kind of ['word', 'feed', 'peek', 'match', 'wash', 'bake', 'ride'])
-    await expect(page.getByTestId(`level-${kind}`)).toHaveText('Lv.5');
+  for (const kind of ['word', 'feed', 'peek', 'match', 'wash', 'bake', 'ride']) {
+    while ((await page.getByTestId(`level-${kind}`).textContent()) !== 'Lv.5') {
+      await expect(page.getByTestId(`level-up-${kind}`)).toBeEnabled();
+      await page.getByTestId(`level-up-${kind}`).click();
+    }
+  }
   await page.getByTestId('level-up-feed').click();
   await page.getByTestId('level-up-match').click();
   await expect(page.getByTestId('level-feed')).toHaveText('Lv.6');

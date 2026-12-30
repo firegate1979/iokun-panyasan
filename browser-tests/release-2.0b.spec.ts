@@ -125,8 +125,15 @@ test('four-area delivery, music, two-word choices, sharing and bedtime train', a
       await visit(vehicle, zone);
       await page.waitForTimeout(450);
       const {geometries, textures} = await debug(page);
-      if (cycle === 1) resourceCounts.set(zone, {geometries,textures});
-      if (cycle >= 2) {
+      if (cycle < 2) {
+        // Keep the high-water mark across both warmup visits. A geometry
+        // outside the camera on one warmup can first be rendered on the other.
+        const warmed = resourceCounts.get(zone);
+        resourceCounts.set(zone, {
+          geometries: Math.max(geometries, warmed?.geometries ?? 0),
+          textures: Math.max(textures, warmed?.textures ?? 0),
+        });
+      } else {
         const baseline = resourceCounts.get(zone)!;
         expect(geometries, `${zone} geometry count across returns`).toBeLessThanOrEqual(baseline.geometries);
         expect(textures, `${zone} texture count across returns`).toBeLessThanOrEqual(baseline.textures);

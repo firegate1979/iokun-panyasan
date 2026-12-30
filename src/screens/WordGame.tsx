@@ -36,6 +36,25 @@ export function WordPicture({ w, phrase }: { w: Word; phrase?: NonNullable<WordP
   if (['w_trex', 'w_trike', 'w_stego', 'w_ptera'].includes(w.id)) return <Dinosaur id={w.id} />;
   if (w.cat === 'work') return <VehicleCard id={w.id} />;
   if (w.id === 'w_steam' || w.id === 'w_truck') return <VehicleArt vehicle={w.id === 'w_steam' ? 'train' : 'truck'} />;
+  if (w.id === 'w_white') return <svg viewBox="0 0 100 100" aria-hidden="true">
+    <rect x="5" y="5" width="90" height="90" rx="23" fill="#447594" />
+    <path d="M21 63c0-10 8-17 17-17a16 16 0 0 1 31-1c17 0 19 23 3 26H35c-8 0-14-3-14-8Z" fill="#263b59" />
+    <path d="M20 58c0-9 8-15 17-15a16 16 0 0 1 31-1c17 0 19 23 3 26H34c-8 0-14-4-14-10Z" fill="#fff" />
+  </svg>;
+  if (w.id === 'w_short' || w.id === 'w_long') {
+    const short = w.id === 'w_short';
+    return <svg viewBox="0 0 110 100" aria-hidden="true">
+      <rect x="10" y="20" width="90" height="21" rx="7" fill={short ? '#ced9d7' : '#e48653'} />
+      <rect x="10" y="56" width="43" height="21" rx="7" fill={short ? '#e48653' : '#ced9d7'} />
+      <path d="M22 26v9m13-9v9m13-9v9m13-9v9m13-9v9m13-9v9M22 62v9m13-9v9m12-9v9" stroke="#674350" opacity=".62" strokeWidth="3" />
+    </svg>;
+  }
+  if (w.id === 'w_wipe') return <svg viewBox="0 0 110 100" aria-hidden="true">
+    <rect x="7" y="13" width="96" height="74" rx="17" fill="#9ac3bd" />
+    <path d="M13 67 78 24l14 13-65 46z" fill="#def8ee" />
+    <path d="m63 56 4-11 4 11 11 4-11 4-4 11-4-11-11-4zm19-35 3-8 3 8 8 3-8 3-3 8-3-8-8-3z" fill="#fff" />
+    <rect x="12" y="44" width="41" height="25" rx="8" transform="rotate(-31 32 56)" fill="#fea948" stroke="#865330" strokeWidth="3" />
+  </svg>;
   return w.cat === 'color' ? <Swatch color={w.pic} /> : <span className="emoji">{w.pic}</span>;
 }
 
@@ -92,7 +111,6 @@ function WordRoundScreen({ level, recent, first, assist, onRound, pool, known, c
   const partial = useRef(false);
   const root = useRef<HTMLDivElement>(null);
   const [ask] = useState(() => (round.phrase ? `phrase.${round.phrase.id}.ask` : round.target ? cues.ask(round.target.id) : cues.book()));
-  const lastTouch = useRef(performance.now());
 
   useEffect(() => {
     let live = true;
@@ -107,22 +125,13 @@ function WordRoundScreen({ level, recent, first, assist, onRound, pool, known, c
       if (!live || askStarted.current) return;
       askStarted.current = true;
       void sound.say([ask]);
-      lastTouch.current = performance.now();
     })();
     sound.prefetch(round.cards.flatMap((w) => [`word.${w.id}.name`, `word.${w.id}.that`, `word.${w.id}.here`]));
-    // the child's turn: if nothing happens for a while, ask once more in other words
-    const nudge = setInterval(() => {
-      if (!live || settled.current || !askStarted.current || playRef.current.done || !round.target || performance.now() - lastTouch.current < 9000) return;
-      lastTouch.current = performance.now();
-      anim(root.current?.querySelector('.guide') ?? null, 'hop');
-      void sound.say([round.phrase ? ask : cues.askAgain(round.target.id)]);
-    }, 1000);
-    return () => { live = false; clearInterval(nudge); };
+    return () => { live = false; };
   }, [ask, first, round]);
 
   const repeat = () => {
     askStarted.current = true;
-    lastTouch.current = performance.now();
     anim(root.current?.querySelector('.guide') ?? null, 'hop');
     void sound.say([round.phrase ? ask : round.target ? cues.askAgain(round.target.id) : cues.book()]);
   };
@@ -139,7 +148,6 @@ function WordRoundScreen({ level, recent, first, assist, onRound, pool, known, c
     // if they hit the right card, celebrate immediately; otherwise bounce, skip intro, and ask now without counting a miss.
     if (!askStarted.current && round.target && w.id !== round.target.id && !assisted) {
       askStarted.current = true;
-      lastTouch.current = performance.now();
       anim(el, 'wobble');
       sound.effect('puni');
       void sound.say([ask]);
@@ -151,7 +159,6 @@ function WordRoundScreen({ level, recent, first, assist, onRound, pool, known, c
     if (round.phrase && !assisted && playRef.current.misses === 0 && res.kind === 'teach') {
       partial.current = w.id === 'phrase-1' || w.id === 'phrase-2';
     }
-    lastTouch.current = performance.now();
     setPlay(next);
     if (res.kind === 'name') {
       anim(el, 'win');
@@ -159,7 +166,7 @@ function WordRoundScreen({ level, recent, first, assist, onRound, pool, known, c
         settled.current = true;
         burst(el);
         let done = false;
-        const result: RoundResult = { words: next.touched, firstTry: assisted ? undefined : true, level: round.level };
+        const result: RoundResult = { words: next.touched, firstTry: assisted ? undefined : true, assisted, level: round.level };
         const proceed = () => { if (!done) { done = true; onRound(result); } };
         const settledAt = performance.now();
         finishRound.current = () => { if (performance.now() - settledAt >= 300) proceed(); };
@@ -174,7 +181,7 @@ function WordRoundScreen({ level, recent, first, assist, onRound, pool, known, c
       anim(el, 'win');
       burst(el);
       let done = false;
-      const result: RoundResult = { firstTry: assisted ? undefined : res.firstTry, words: round.phrase?.words ?? [w.id], level: round.level,
+      const result: RoundResult = { firstTry: assisted ? undefined : res.firstTry, assisted, words: round.phrase?.words ?? [w.id], level: round.level,
         observation: round.phrase ? { key: 'twoWordPartial', hit: partial.current } : undefined };
       const proceed = () => { if (!done) { done = true; onRound(result); } };
       const settledAt = performance.now();
