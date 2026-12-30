@@ -9,7 +9,7 @@ export type Effect =
   | 'puni' | 'boing' | 'pop' | 'sparkle' | 'chomp' | 'crank' | 'roll' | 'open'
   | 'soft' | 'flutter' | 'whoosh' | 'chime' | 'land' | 'peek' | 'steam' | 'rail' | 'engine' | 'horn' | 'crossing' | 'propeller' | 'crackle';
 export const EFFECTS: readonly Effect[] = ['puni', 'boing', 'pop', 'sparkle', 'chomp', 'crank', 'roll', 'open', 'soft', 'flutter', 'whoosh', 'chime', 'land', 'peek', 'steam', 'rail', 'engine', 'horn', 'crossing', 'propeller', 'crackle'];
-export type Music = 'day' | 'night' | 'off';
+export type Music = 'morning' | 'day' | 'evening' | 'off';
 export type SoundSettings = { volume: number; voice: boolean; music: boolean };
 
 type Graph = { ctx: AudioContext; master: GainNode; music: GainNode; sfx: GainNode; voice: GainNode; noise: AudioBuffer };
@@ -80,13 +80,37 @@ function bell(g: Graph, out: AudioNode, f: number, t: number, v: number) {
 
 const hz = (midi: number) => 440 * 2 ** ((midi - 69) / 12);
 
-// F major lullaby-ish loop: F  Dm  Bb  C  (4 bars x 8 eighths)
-const CHORDS = [[53, 57, 60], [50, 53, 57], [46, 50, 53], [48, 52, 55]];
-// melody in scale steps (MIDI), 0 = rest; written for 8 eighths per bar
-const MELODY = [
-  [72, 0, 69, 0, 72, 74, 72, 0], [69, 0, 65, 0, 67, 69, 0, 0],
-  [70, 0, 69, 67, 65, 0, 67, 0], [67, 69, 67, 64, 65, 0, 0, 0],
-];
+const scores = {
+  morning: {
+    tempo: 106,
+    chords: [[60, 64, 67], [57, 60, 64], [53, 57, 60], [55, 59, 62]],
+    melody: [
+      [76, 79, 0, 84, 81, 0, 79, 0], [72, 76, 0, 81, 79, 0, 76, 0],
+      [77, 0, 76, 74, 72, 0, 69, 0], [74, 0, 79, 77, 74, 0, 72, 0],
+    ],
+  },
+  day: {
+    tempo: 88,
+    chords: [[53, 57, 60], [50, 53, 57], [46, 50, 53], [48, 52, 55]],
+    melody: [
+      [72, 0, 69, 0, 72, 74, 72, 0], [69, 0, 65, 0, 67, 69, 0, 0],
+      [70, 0, 69, 67, 65, 0, 67, 0], [67, 69, 67, 64, 65, 0, 0, 0],
+    ],
+  },
+  evening: {
+    tempo: 62,
+    chords: [[55, 59, 62], [52, 55, 59], [48, 52, 55], [50, 54, 57]],
+    melody: [
+      [79, 0, 0, 0, 74, 0, 71, 0], [76, 0, 0, 0, 71, 0, 67, 0],
+      [72, 0, 76, 0, 74, 0, 0, 0], [69, 0, 0, 0, 66, 0, 67, 0],
+    ],
+  },
+};
+
+/** Opening stays bright until the first finished activity. Bedtime takes priority. */
+export function bakeryMusic(evening: boolean, rounds: number): Exclude<Music, 'off'> {
+  return evening ? 'evening' : rounds > 0 ? 'day' : 'morning';
+}
 
 export class Sound {
   private g?: Graph;
@@ -103,6 +127,10 @@ export class Sound {
 
   constructor() {
     this.voice.onSpeaking = (on, hushed) => this.duck(on, hushed);
+  }
+
+  get musicMode() {
+    return this.music;
   }
 
   get context() {
@@ -151,7 +179,7 @@ export class Sound {
   }
 
   private musicLevel() {
-    return this.music === 'night' ? 0.12 : this.nap ? 0.085 : 0.16;
+    return this.music === 'evening' ? 0.12 : this.nap ? 0.085 : 0.16;
   }
 
   private mix() {
@@ -160,7 +188,7 @@ export class Sound {
     const v = this.settings.volume;
     const t = g.ctx.currentTime;
     g.master.gain.setTargetAtTime(this.hidden ? 0 : v, t, 0.02);
-    g.music.gain.setTargetAtTime(this.settings.music ? this.musicLevel() : 0, t, 0.05);
+    this.duck(this.voice.speaking);
     g.sfx.gain.setTargetAtTime(0.5, t, 0.02);
     g.voice.gain.setTargetAtTime(this.settings.voice ? 1 : 0, t, 0.02);
   }
@@ -169,7 +197,7 @@ export class Sound {
   private duck(on: boolean, hushed = false) {
     const g = this.g;
     if (!g) return;
-    const level = !this.settings.music ? 0 : on ? (hushed ? 0.025 : 0.07) : this.musicLevel();
+    const level = !this.settings.music || this.music === 'off' ? 0 : on ? (hushed ? 0.025 : 0.07) : this.musicLevel();
     g.music.gain.setTargetAtTime(level, g.ctx.currentTime, on ? 0.05 : 0.5);
   }
 
@@ -358,24 +386,30 @@ export class Sound {
   private tick() {
     const g = this.g;
     if (!g || g.ctx.state !== 'running' || this.music === 'off' || !this.settings.music) return;
-    const night = this.music === 'night';
-    const eighth = 60 / (night ? 64 : 88) / 2;
+    const mode = this.music;
+    const score = scores[mode];
+    const eighth = 60 / score.tempo / 2;
     if (this.nextAt < g.ctx.currentTime - 0.2) this.nextAt = g.ctx.currentTime + 0.05;
     while (this.nextAt < g.ctx.currentTime + 0.25) {
-      const bar = Math.floor(this.step / 8) % 4;
+      const bar = Math.floor(this.step / 8) % score.chords.length;
       const beat = this.step % 8;
-      const chord = CHORDS[bar];
+      const chord = score.chords[bar];
+      const m = score.melody[bar][beat];
       const t = this.nextAt;
-      if (night) {
+      if (mode === 'evening') {
         if (beat % 2 === 0) bell(g, g.music, hz(chord[(beat / 2) % 3] + 24), t, 0.22);
-        const m = MELODY[bar][beat];
         if (m && beat % 2 === 0) bell(g, g.music, hz(m + 12), t, 0.16);
         if (beat === 0) pluck(g, g.music, hz(chord[0] - 12), t, 0.3);
+      } else if (mode === 'morning') {
+        if (beat === 0 || beat === 4) marimba(g, g.music, hz(chord[beat === 0 ? 0 : 2] - 12), t, .24);
+        if (m) {
+          marimba(g, g.music, hz(m), t, .29);
+          if (beat === 0) bell(g, g.music, hz(m), t, .08);
+        }
       } else {
         // guitar: bass on 1, arpeggio on the off-beats
         if (beat === 0 || beat === 4) pluck(g, g.music, hz(chord[0] - 12), t, 0.42);
         if (beat % 2 === 1) pluck(g, g.music, hz(chord[(beat >> 1) % 3]), t, 0.22);
-        const m = MELODY[bar][beat];
         if (m) marimba(g, g.music, hz(m), t, 0.36);
       }
       this.step++;

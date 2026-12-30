@@ -165,7 +165,7 @@ test('four-area delivery, music, two-word choices, sharing and bedtime train', a
   expect(errors).toEqual([]);
 });
 
-test('the last capsule starts the finale and later capsules bake celebration bread', async ({page}, info) => {
+test('the last capsule starts the finale and a later delivery adds a special bread', async ({page}, info) => {
   const errors = await boot(page, seed(s => ({...s, zone:'camp', opened:62, legacyBase:11, v2Opened:51,
     pendingCapsule:true, basket:[{shape:'round'}], settings:{...s.settings,timeLimit:0,voice:false,music:false}})));
   const open = async (count: number) => {
@@ -185,9 +185,10 @@ test('the last capsule starts the finale and later capsules bake celebration bre
   await page.getByTestId('ride-load').click();
   await page.getByTestId('ride-depart').click();
   await page.getByTestId('ride-deliver').click();
-  await page.getByTestId('delivery-capsule').click();
-  await open(64);
-  await expect(page.getByTestId('band-finale')).toBeVisible();
-  expect(await progress(page)).toMatchObject({v2Opened:52,basket:[{shape:'round',topping:'celebration'}]});
+  await page.getByTestId('open-bread-shelf').click();
+  const shelf = page.getByTestId('bread-shelf');
+  await shelf.getByRole('button', { name: 'きょうの とくせいぱん' }).click();
+  await expect(shelf.getByRole('button', { name: 'うさぎの ぱん' })).toBeVisible();
+  expect(await progress(page)).toMatchObject({opened:64,v2Opened:52,specialBreads:{count:1}});
   expect(errors).toEqual([]);
 });

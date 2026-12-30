@@ -363,3 +363,19 @@
 @keyframes mouth-bite { 50% { opacity: 0; } }
 
 .route:has(.munch-scene) .route-vehicle { width: min(37vw, 300px); left: 9%; bottom: 17%; }
+
+.route-scenery { position: absolute; inset: 0; z-index: 2; pointer-events: none; }
+.tap.scenery-find { position: absolute; top: 22%; left: 29%; width: clamp(64px, 15vmin, 130px); aspect-ratio: 1;
+  pointer-events: auto; display: grid; place-items: center; border-radius: 27%; }
+.tap.scenery-find:nth-child(2) { top: 12%; left: 51%; }
+.tap.scenery-find:nth-child(3) { top: 31%; left: 71%; }
+.tap.scenery-fish { top: 38%; }
+.tap.scenery-fish:nth-child(3) { top: 38%; }
+.scenery-find svg { width: 100%; filter: drop-shadow(0 5px 4px #46596b28); }
+.scenery-react { animation: scenery-hop .75s cubic-bezier(.2,.7,.3,1); }
+@keyframes scenery-hop {
+  17% { transform: scale(1.10,.87) rotate(-8deg); }
+  46% { transform: translateY(-27%) scale(.96,1.13) rotate(10deg); }
+  74% { transform: translateY(2%) scale(1.07,.95) rotate(-5deg); }
+}
+@media (prefers-reduced-motion: reduce) { .scenery-react { animation: none; filter: drop-shadow(0 0 8px #fff1b9); } }

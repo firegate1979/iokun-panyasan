@@ -259,3 +259,22 @@ it('keeps the v3 bakery display and capsule queue device-local in both wire sche
     });
   }
 });
+
+
+it('keeps discovery and vocabulary local with a full v2 capsule counter', () => {
+  const local = { ...freshSave(), opened: 99999, legacyBase: 18, v2Opened: 52 };
+  const decorated = { ...local,
+    specialBreads: { day: local.today.day, count: 12 },
+    bakedCollection: [{ shape: 'flower' as const }],
+    vocabulary: { w_apple: { touched: true as const, firstDay: local.today.day, supported: true as const } },
+  };
+  for (const version of [1, 2]) {
+    const wire = toDoc(decorated, version);
+    expect(wire).toEqual(toDoc(local, version));
+    expect(wire.opened).toBe(99999);
+    expect(wire.v2Opened).toBe(version === 2 ? 52 : undefined);
+    expect(fromDoc(wire, decorated)).toMatchObject({
+      specialBreads: decorated.specialBreads, vocabulary: decorated.vocabulary, bakedCollection: decorated.bakedCollection,
+    });
+  }
+});

@@ -106,6 +106,7 @@ test('ことば session → capsule → new 3D friend → bedtime ritual → loc
   expect(await screen(page)).toBe('night');
   // the parent gate (long press + sum) wakes the bakery
   await openParent(page);
+  await page.getByTestId('parent-tab-play').click();
   await page.getByTestId('wake').click();
   await expect.poll(() => screen(page)).toBe('plaza');
   await expect.poll(async () => (await debug(page)).phase).toBe('day');
@@ -198,6 +199,7 @@ test('several fingers or a palm never advance a round', async ({ page }) => {
 test('photo slot: EXIF removed, IndexedDB only, appears as a 3D photo stand and a round badge', async ({ page }) => {
   const errors = await boot(page, unlimited());
   await openParent(page);
+  await page.getByTestId('parent-tab-settings').click();
   await expect(page.getByTestId('nickname')).toHaveText('いお');
   const jpeg = await jpegWithExif(page);
   expect(jpeg.includes(Buffer.from('GPSLatitude'))).toBe(true);
@@ -242,6 +244,7 @@ test('photo slot: EXIF removed, IndexedDB only, appears as a 3D photo stand and 
   // delete one slot
   await page.getByTestId('moon').isVisible();
   await openParent(page);
+  await page.getByTestId('parent-tab-settings').click();
   await page.getByTestId('slot-del-0').click();
   await expect(page.locator('.slot.filled')).toHaveCount(0);
   await page.getByTestId('parent-close').click();

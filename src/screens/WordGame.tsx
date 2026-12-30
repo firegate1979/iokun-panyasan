@@ -34,8 +34,8 @@ export function WordPicture({ w, phrase }: { w: Word; phrase?: NonNullable<WordP
   </span>;
   if (example) return <span className={`emoji phrase-picture${example.small ? ' small' : ''}`}>{example.pic}</span>;
   if (['w_trex', 'w_trike', 'w_stego', 'w_ptera'].includes(w.id)) return <Dinosaur id={w.id} />;
-  if (w.cat === 'work') return <VehicleCard id={w.id} />;
-  if (w.id === 'w_steam' || w.id === 'w_truck') return <VehicleArt vehicle={w.id === 'w_steam' ? 'train' : 'truck'} />;
+  if (w.cat === 'work' || ['w_bus', 'w_truck', 'w_firetruck'].includes(w.id)) return <VehicleCard id={w.id} />;
+  if (w.id === 'w_steam') return <VehicleArt vehicle="train" />;
   if (w.id === 'w_white') return <svg viewBox="0 0 100 100" aria-hidden="true">
     <rect x="5" y="5" width="90" height="90" rx="23" fill="#447594" />
     <path d="M21 63c0-10 8-17 17-17a16 16 0 0 1 31-1c17 0 19 23 3 26H35c-8 0-14-3-14-8Z" fill="#263b59" />
@@ -82,7 +82,10 @@ function Dinosaur({ id }: { id: string }) {
   </svg>;
 }
 
+export type RecordWord = (id: string, outcome: 'touch' | 'support' | 'independent') => void;
+
 type WordProps = {
+  onWord?: RecordWord;
   known?: ReadonlySet<string>; level: number; recent: readonly string[]; first: boolean; assist: boolean; onRound: (r: RoundResult) => void;
 };
 
@@ -101,7 +104,7 @@ export function WordGame(props: WordProps) {
   return navigator.onLine === false ? <OfflineRound {...props} /> : <WordRoundScreen {...props} />;
 }
 
-function WordRoundScreen({ level, recent, first, assist, onRound, pool, known, cachedPhrases }: WordProps & { pool?: readonly Word[]; cachedPhrases?: ReadonlySet<string> }) {
+function WordRoundScreen({ level, recent, first, assist, onRound, onWord, pool, known, cachedPhrases }: WordProps & { pool?: readonly Word[]; cachedPhrases?: ReadonlySet<string> }) {
   const [round] = useState(() => makeWordRound(level, recent, Math.random, pool, known, cachedPhrases));
   const [play, setPlayState] = useState<WordPlay>(() => startWord(round));
   const playRef = useRef(play);
@@ -156,6 +159,11 @@ function WordRoundScreen({ level, recent, first, assist, onRound, pool, known, c
     askStarted.current = true;
     const [next, res] = touchWord(playRef.current, w.id);
     if (res.kind === 'ignored') return;
+    if (res.kind === 'correct') {
+      for (const id of round.phrase?.words ?? [w.id]) {
+        onWord?.(id, assisted ? 'touch' : res.firstTry ? 'independent' : 'support');
+      }
+    } else if (!round.phrase) onWord?.(w.id, 'touch');
     if (round.phrase && !assisted && playRef.current.misses === 0 && res.kind === 'teach') {
       partial.current = w.id === 'phrase-1' || w.id === 'phrase-2';
     }

@@ -97,6 +97,10 @@ export class WorldHost {
   private stars: THREE.Mesh[] = [];
   private actors: Actor[] = [];
   private bench = new Map<string, Actor>(); // built rigs not currently in the plaza
+  private playground?: { toy: THREE.Group; actor: Actor; kind: 'swing' | 'seesaw' | 'nearby'; feature?: string; age: number };
+  private playgroundWait = 1.5;
+  private playgroundIndex = 0;
+  private playgroundPosition = new THREE.Vector3();
   private decos = new Map<DecoId, THREE.Group>();
   private plazaDecorations = new Map<DecoId, THREE.Group>();
   private drops: { g: THREE.Group; y: number; vy: number; b: number; rest: number; prize: Prize; x: number; z: number }[] = [];
@@ -197,6 +201,10 @@ export class WorldHost {
         this.inviteToDecoration(toy);
       }
       this.wave();
+    }
+    if (id === 'fountain' || id === 'windmill') {
+      const root = this.stage?.features.find(f => f.id === id)?.root;
+      if (root) this.inviteToDecoration(root, 'nearby', id);
     }
     if (id === 'stump' || id === 'picnic' || id === 'band') this.allJump();
   }
@@ -442,6 +450,7 @@ export class WorldHost {
       g.position.set(x, 0, z);
       g.scale.setScalar(s);
       g.userData.base = s;
+      g.userData.id = id;
       const zones: Zone[] = ['forest', 'harbor', 'plaza', 'camp'];
       const fixed: Partial<Record<DecoId, Zone>> = {
         swing:'camp', lantern:'camp', 'star-banner':'camp', 'airship-flag':'camp', 'snow-lamp':'camp',
@@ -466,13 +475,70 @@ export class WorldHost {
     this.refreshDecorations();
   }
 
-  private inviteToDecoration(toy: THREE.Group) {
-    const actor = this.ground().find(a => a.state === 'idle' || a.state === 'walk');
+  private inviteToDecoration(toy: THREE.Group, kind = (toy.userData.id === 'swing' || toy.userData.id === 'seesaw'
+    ? toy.userData.id : 'nearby') as 'swing' | 'seesaw' | 'nearby', feature?: string) {
+    if (this.playground || this.bedtime) return;
+    const { x, z } = toy.position;
+    const offset = kind === 'seesaw' ? -.62 * toy.scale.x : kind === 'nearby' ? -.78 : 0;
+    const tz = z + (kind === 'nearby' ? .58 : .38);
+    const tx = x + offset;
+    const actor = this.ground().filter(a => !a.board && a.grow >= 1 && (a.state === 'idle' || a.state === 'walk'))
+      .sort((a, b) => Math.hypot(a.x - tx, a.z - tz) - Math.hypot(b.x - tx, b.z - tz))[0];
     if (!actor) return;
     actor.state = 'walk';
-    actor.tx = toy.position.x + .55;
-    actor.tz = toy.position.z + .45;
-    actor.wave = 1.4;
+    actor.tx = tx;
+    actor.tz = tz;
+    this.playground = { toy, actor, kind, feature, age: 0 };
+  }
+
+  private updatePlayground(dt: number, time: number) {
+    const play = this.playground;
+    if (play) {
+      const { actor, toy, kind, feature } = play;
+      const seat = toy.getObjectByName('ride');
+      if (!toy.visible || !this.actors.includes(actor) || actor.state === 'bed' || actor.state === 'asleep' ||
+          actor.state === 'home' || actor.y > 0 || this.bedtime ||
+          (feature && !this.stage?.features.some(f => f.root === toy)) || play.age > 4.6) {
+        seat?.rotation.set(0, 0, 0);
+        this.playground = undefined;
+        this.playgroundWait = 4.5;
+        if (actor.state === 'idle') actor.idle = 1;
+        return;
+      }
+      if (actor.state === 'walk') return;
+      if (play.age === 0 && feature) this.stage?.play(feature, time * 1000);
+      play.age += dt;
+      actor.idle = 1.5;
+      const blend = Math.min(1, play.age * 2.7, Math.max(0, (4.6 - play.age) * 2.7));
+      const sway = this.reduced ? 0 : Math.sin(play.age * 2.7) * blend;
+      if (seat && kind !== 'nearby') {
+        if (kind === 'swing') seat.rotation.x = sway * .31;
+        else seat.rotation.z = sway * .22;
+        this.playgroundPosition.set(kind === 'swing' ? 0 : -.62, kind === 'swing' ? -1.08 : .16, .04);
+        seat.localToWorld(this.playgroundPosition);
+        actor.root.position.lerp(this.playgroundPosition, blend);
+        actor.legL.rotation.x = actor.legR.rotation.x = -1.08 * blend;
+        actor.armL.rotation.x = actor.armR.rotation.x = -.45 * blend;
+      } else if (!this.reduced) {
+        actor.root.position.y += Math.max(0, sway) * .18;
+        actor.head.rotation.z = sway * .12;
+      }
+      if (!this.reduced) actor.root.rotation.z = sway * .1;
+      return;
+    }
+    if (this.bedtime || (this.playgroundWait -= dt) > 0) return;
+    const toys = (['swing', 'seesaw'] as const).flatMap(id => {
+      const toy = this.zone === 'plaza' ? this.plazaDecorations.get(id) : this.decos.get(id);
+      return toy?.visible ? [toy] : [];
+    });
+    const features = this.stage?.features.filter(f => f.id === 'fountain' || f.id === 'windmill') ?? [];
+    const index = this.playgroundIndex++ % (toys.length + features.length);
+    if (index < toys.length) this.inviteToDecoration(toys[index]);
+    else {
+      const feature = features[index - toys.length];
+      if (feature) this.inviteToDecoration(feature.root, 'nearby', feature.id);
+    }
+    this.playgroundWait = 4.5;
   }
 
   /** Photo stands from the device-only photo slots (object URLs). */
@@ -933,6 +999,7 @@ export class WorldHost {
       const bob = walking ? Math.abs(Math.sin(c.ph)) * (c.board ? 0.28 : 0.08) : 0.015 * Math.sin(t * 2.2 + i);
       c.root.position.set(c.x, c.y + bob, c.z);
       c.root.rotation.y = (c.board ? 0 : c.h) + c.spin;
+      c.root.rotation.z = 0;
       c.shadow.position.y = 0.03 - (c.y + bob);
       const ss = 0.8 * c.scale * c.grow * (1 - 0.35 * Math.min(1, c.y / 2));
       c.shadow.scale.set(Math.max(0.001, ss), Math.max(0.001, ss), 1);
@@ -942,10 +1009,10 @@ export class WorldHost {
     for (let i = 0; i < g.length; i++) {
       const c = g[i];
       // sleepers stay put; friends walking home slip through so nobody gets stuck at the door
-      if (c.state === 'asleep' || c.state === 'bed' || c.state === 'home') continue;
+      if (c === this.playground?.actor || c.state === 'asleep' || c.state === 'bed' || c.state === 'home') continue;
       for (let j = i + 1; j < g.length; j++) {
         const o = g[j];
-        if (o.state === 'asleep' || o.state === 'bed' || o.state === 'home') continue;
+        if (o === this.playground?.actor || o.state === 'asleep' || o.state === 'bed' || o.state === 'home') continue;
         const ex = o.x - c.x;
         const ez = o.z - c.z;
         const ed = Math.hypot(ex, ez);
@@ -991,8 +1058,9 @@ export class WorldHost {
       g2.rotation.y = 0.15 * Math.sin(t * 0.7 + base * 9);
       const age = t - Number(g2.userData.played ?? -Infinity);
       const playing = age < 1.5 && age >= 0;
-      g2.rotation.z = playing && !this.reduced ? Math.sin(age * 9) * (1 - age / 1.5) * .31 : 0;
+      g2.rotation.z = playing && this.playground?.toy !== g2 && !this.reduced ? Math.sin(age * 9) * (1 - age / 1.5) * .31 : 0;
     }
+    this.updatePlayground(dt, t);
     for (const m of this.puffs) {
       const p = (m.userData.p = (m.userData.p + dt * 0.22) % 1);
       const s = (0.14 + 0.3 * p) * (1 - p * p * p);
@@ -1068,6 +1136,8 @@ export class WorldHost {
       grounded: this.actors.flatMap((a, i) => (!a.fly && a.state !== 'gone' && a.grow >= 1 ? [i] : [])),
       waitingForBed: this.awake,
       dropping: this.drops.length,
+      playground: this.playground && this.playground.age > 0
+        ? this.playground.feature ?? this.playground.kind : null,
       states: this.actors.map((a) => `${a.name}:${a.state}:${a.x.toFixed(1)},${a.z.toFixed(1)},${a.y.toFixed(1)}`),
     };
   }

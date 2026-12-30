@@ -46,13 +46,12 @@ export function MusicBand({ friends, finale }: { friends: FriendKey[]; finale: b
   const [beat, setBeat] = useState(0);
   const [hint, setHint] = useState(0);
   useEffect(() => {
-    sound.setMusic('off');
     void sound.say([finale ? 'gacha.parade' : 'camp.band']);
     const timer = finale ? instruments.map(({ id, note }, i) => setTimeout(() => {
       sound.band(id, note);
       setBeat(b => b + 1);
     }, 2200 + i * 290)) : [];
-    return () => { timer.forEach(clearTimeout); sound.hush(); sound.setMusic('day'); };
+    return () => { timer.forEach(clearTimeout); sound.hush(); };
   }, [finale]);
 
   return <section className="screen adventure camp-band" data-testid="music-band">

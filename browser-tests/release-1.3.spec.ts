@@ -125,6 +125,7 @@ test('JST timer, parent controls, sunset, shutter, tuck and wake', async ({ page
     document.dispatchEvent(new Event('visibilitychange'));
   });
   await openParent(page);
+  await page.getByTestId('parent-tab-play').click();
   for (const n of [20, 10, 30, 0, 20]) {
     await page.locator(`[data-choice="time:${n}"]`).click();
     await expect(page.locator(`[data-choice="time:${n}"]`)).toHaveAttribute('aria-checked', 'true');
@@ -165,6 +166,7 @@ test('JST timer, parent controls, sunset, shutter, tuck and wake', async ({ page
   await expect(page.getByTestId('next-up').locator('.emoji')).toHaveText(['🛁', '🍚', '🪥', '🛏️']);
   await checkChildScreen(page);
   await openParent(page);
+  await page.getByTestId('parent-tab-play').click();
   await page.getByTestId('wake').click();
   await expect(page.getByTestId('go-word')).toBeEnabled();
   expect((await save(page)).today.sessions).toBe(1);
@@ -196,6 +198,7 @@ test('moon confirmation expires, parent can lock, and closing survives reload', 
   await expect(page.getByTestId('moon-confirm')).toHaveCount(0, { timeout: 18000 });
   expect((await save(page)).today.asleep).toBe(false);
   await openParent(page);
+  await page.getByTestId('parent-tab-play').click();
   await page.getByTestId('sleep-now').click();
   await expect(app(page)).toHaveAttribute('data-closing', 'close');
   expect((await save(page)).today.asleep).toBe(true);

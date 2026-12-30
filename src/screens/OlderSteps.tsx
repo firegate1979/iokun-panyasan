@@ -11,7 +11,7 @@ import { Friend, type FriendKey } from '../ui/Friend';
 import { Tap } from '../ui/Tap';
 import { useIdleAssist } from './useIdleAssist';
 import { BreadArt, ComboShape, Munch, WashGame } from './Journey';
-import { WordPicture, type RoundResult } from './WordGame';
+import { WordPicture, type RecordWord, type RoundResult } from './WordGame';
 import { wait } from '../ui/fx';
 
 type RoundProps = { seed: number; assist: boolean; onRound: (result: RoundResult) => void };
@@ -227,13 +227,13 @@ function SortOlder({ seed, assist, onRound, wash }: RoundProps & { wash: () => v
   </section>;
 }
 
-function ErrandCards({ pool, assist, first, onRound }: Omit<RoundProps, 'seed'> & { pool: typeof WORDS; first: boolean }) {
+function ErrandCards({ pool, assist, first, onRound, onWord }: Omit<RoundProps, 'seed'> & { pool: typeof WORDS; first: boolean; onWord?: RecordWord }) {
   const [cards] = useState(() => shuffle(pool, Math.random).filter((word, index, all) =>
     all.findIndex(other => other.pic === word.pic) === index).slice(0, 4));
   const [order] = useState(() => shuffle(indices(cards.length), Math.random));
   const targets = [0, 1];
   const call = cards.slice(0, 2).map(w => `word.${w.id}.name`);
-  const play = useSteps(targets, assist, firstTry => onRound({ firstTry, words: cards.slice(0, 2).map(w => w.id) }),
+  const play = useSteps(targets, assist, firstTry => onRound({ firstTry, assisted: firstTry === undefined, words: cards.slice(0, 2).map(w => w.id) }),
     'praise.pittanko');
   const [preview, setPreview] = useState(false);
   const callStarted = useRef(false);
@@ -269,6 +269,7 @@ function ErrandCards({ pool, assist, first, onRound }: Omit<RoundProps, 'seed'> 
       void sound.say([call[0], 0.4, call[1]]);
       return;
     }
+    onWord?.(cards[i].id, i !== play.target ? 'touch' : play.misses || preview ? 'support' : 'independent');
     play.choose(i);
   };
   return <div className="game older-step word-step" data-level={5}>
@@ -289,7 +290,7 @@ function ErrandCards({ pool, assist, first, onRound }: Omit<RoundProps, 'seed'> 
   </div>;
 }
 
-export function WordOlder(props: Omit<RoundProps, 'seed'> & { first: boolean }) {
+export function WordOlder(props: Omit<RoundProps, 'seed'> & { first: boolean; onWord?: RecordWord }) {
   const [pool, setPool] = useState(navigator.onLine ? WORDS : undefined);
   useEffect(() => {
     if (pool) return;

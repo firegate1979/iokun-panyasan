@@ -301,17 +301,25 @@ export function decoration(kit: Kit, id: DecoId): THREE.Group {
       kit.part(g, 's', kit.gloss(0xfff1f5), [0.45, 0.32, 0.45], [0, 0.48, 0]);
       kit.part(g, 's', kit.gloss(0xff5a6a), [0.1, 0.1, 0.1], [0, 0.82, 0]);
       break;
-    case 'swing':
+    case 'swing': {
       for (const x of [-.64, .64]) kit.part(g, 'y', crust, [.09, 1.74, .09], [x, .87, 0]);
       kit.part(g, 'b', crust, [1.43, .11, .13], [0, 1.7, 0]);
-      for (const x of [-.28, .28]) kit.part(g, 'y', light, [.035, 1.16, .035], [x, 1.1, 0]);
-      kit.part(g, 'rb', kit.toon(0xffcb71), [.75, .14, .45], [0, .51, 0]);
+      const seat = group(g, [0, 1.68, 0]);
+      seat.name = 'ride';
+      for (const x of [-.28, .28]) kit.part(seat, 'y', light, [.035, 1.16, .035], [x, -.57, 0]);
+      kit.part(seat, 'rb', kit.toon(0xffcb71), [.75, .14, .45], [0, -1.17, 0]);
+      bake(seat);
       break;
-    case 'seesaw':
+    }
+    case 'seesaw': {
       kit.part(g, 'p', crust, [.49, .58, .49], [0, .31, 0]);
-      kit.part(g, 'rb', kit.toon(0xdb8f92), [1.65, .14, .34], [0, .57, 0], [0, 0, .16]);
-      for (const x of [-.62, .62]) kit.part(g, 'rb', light, [.34, .11, .38], [x, .66 + x * .17, 0]);
+      const seat = group(g, [0, .57, 0]);
+      seat.name = 'ride';
+      kit.part(seat, 'rb', kit.toon(0xdb8f92), [1.65, .14, .34], [0, 0, 0]);
+      for (const x of [-.62, .62]) kit.part(seat, 'rb', light, [.34, .11, .38], [x, .09, 0]);
+      bake(seat);
       break;
+    }
     case 'tunnel':
       kit.part(g, 't', kit.toon(0x7295c3), [.63, .63, 1.46], [0, .65, 0]);
       kit.part(g, 't', kit.toon(0xa8d6dd), [.67, .67, .55], [0, .65, .4]);

@@ -236,6 +236,7 @@ test('パンづくり L4: a big order card with dough colour, shape and topping'
 test('parents: every play’s level, one-tap step-up for all, and one play up or down', async ({ page }, info) => {
   const errors = await boot(page, quiet(s => at(s, { word: 0, feed: 1, peek: 2, match: 1, wash: 1, bake: 1, ride: 1 })));
   await openParent(page);
+  await page.getByTestId('parent-tab-play').click();
   const panel = page.getByTestId('parent-levels');
   await panel.scrollIntoViewIfNeeded();
   await expect(page.getByTestId('level-word')).toHaveText('Lv.0');

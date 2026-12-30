@@ -86,6 +86,7 @@ test('parent: photo slot, 3D photo stand and today record', async ({ page }, inf
   const errors = await boot(page, seed((s) => ({ ...s, opened: 3, settings: { ...s.settings, timeLimit: 0 },
     today: { ...s.today, sessions: 2, plays: { ...s.today.plays, word: 1, feed: 1, peek: 0 }, words: ['w_apple', 'w_dog', 'w_train', 'w_red'], counts: [1, 2, 2] } })));
   await openParent(page);
+  await page.getByTestId('parent-tab-settings').click();
   await page.getByTestId('photo-input').setInputFiles({ name: 'toy.jpg', mimeType: 'image/jpeg', buffer: await jpegWithExif(page) });
   await expect(page.locator('.slot.filled')).toHaveCount(1, { timeout: 15000 });
   await expect.poll(async () => (await debug(page)).photos).toBe(1);
@@ -151,6 +152,7 @@ test('v1.1 voices: every cue plays from real files, credits in the parent gate o
   await expect.poll(() => page.evaluate(() => window.__iokun.voiceStarted()), { timeout: 10000 }).toBeGreaterThan(before + 1);
   // parent gate: credits listed cleanly at the bottom
   await openParent(page);
+  await page.getByTestId('parent-tab-settings').click();
   const credits = page.getByTestId('voice-credits');
   await credits.scrollIntoViewIfNeeded();
   const text = await credits.innerText();

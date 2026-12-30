@@ -1,6 +1,6 @@
 // Big toddler button. Ordinary buttons squish the moment a finger lands and
 // confirm on release inside the button (the click). Play objects (`instant`:
-// bread, dough, trays) answer the moment a finger lands — any finger, even with
+// bread, dough, trays) answer the moment a finger lands, even with
 // a hand resting on the screen edge, and a finger that slips off afterwards
 // still counts. On iPhone it is a native switch control so each press gives a
 // light haptic tick.
@@ -51,11 +51,10 @@ export function Tap({ children, onTap, label, className = '', style, disabled, s
     onPointerDown: (e: React.PointerEvent) => {
       if (disabled) return;
       if (instant) {
-        if (e.button !== 0 || !instantOk(e.clientX, e.clientY)) return;
+        if (e.button !== 0 || !instantOk(e.clientX, e.clientY) || (!multiTouch && guard.held)) return;
         const first = pressing.current.size === 0;
-        pressing.current.add(e.pointerId);
-        // a palm or a second finger on the same object is the same press
         if (!first && !multiTouch) return;
+        pressing.current.add(e.pointerId);
         try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* ignore */ }
         sound.unlock();
         if (squish) setDown(true);

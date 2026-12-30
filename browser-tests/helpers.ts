@@ -4,7 +4,7 @@ import { freshSave, SAVE_KEY, WORK_SETS_KEY, type Save } from '../src/logic/save
 export type Debug = {
   geometries: number; textures: number; webgl2: boolean; gpu: string; calls: number; triangles: number; fps: number; phase: string; bedtime: boolean; shutterClosed: boolean;
   names: string[]; ids: string[]; photos: number; decos: string[]; sleeping: number; waitingForBed: number;
-  dropping: number; beds: number[]; grounded: number[]; states: string[];
+  playground: string | null; dropping: number; beds: number[]; grounded: number[]; states: string[];
 };
 
 declare global {
@@ -18,6 +18,7 @@ declare global {
       save: () => Save;
       spoken: () => string[];
       voiceStarted: () => number;
+      music: () => string;
       audio: () => string;
     };
   }

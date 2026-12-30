@@ -34,7 +34,7 @@ const { Gacha } = await import('./Gacha');
 const { FeedGame } = await import('./FeedGame');
 const { WordOlder, BakeOlder } = await import('./OlderSteps');
 const { WashGame } = await import('./Journey');
-const { HomeButton } = await import('../ui/Tap');
+const { HomeButton, Tap } = await import('../ui/Tap');
 const { guard } = await import('../input/guard');
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -153,6 +153,7 @@ describe('v2.4 instant response during narration', () => {
     const target = host.querySelector<HTMLElement>('.card[data-target]')!;
     // Tap wrong card while intro.word has NOT resolved yet
     touch(wrong, 100, 300, 1);
+    lift(wrong, 100, 300, 1);
     expect(wrong.classList.contains('wobble')).toBe(true);
     expect(effects).toContain('puni');
     // Immediately skips to ask
@@ -185,6 +186,7 @@ describe('v2.4 instant response during narration', () => {
     const target = host.querySelector<HTMLElement>('.card[data-target]')!;
     // First wrong tap starts teach narration (left unresolved!)
     touch(wrong, 100, 300, 1);
+    lift(wrong, 100, 300, 1);
     expect(wrong.classList.contains('wobble')).toBe(true);
     // Immediately tap target while teach narration is still pending
     touch(target, 200, 300, 2);
@@ -224,6 +226,7 @@ describe('v2.4 instant response during narration', () => {
     const target = host.querySelector<HTMLElement>('.hide-spot[data-target]')!;
     // Tap wrong bush — butterfly/other narration stays pending (unresolved!)
     touch(wrong, 100, 300, 1);
+    lift(wrong, 100, 300, 1);
     expect(wrong.classList.contains('wobble')).toBe(true);
     // Immediately tap target bush without waiting for narration
     touch(target, 300, 300, 2);
@@ -250,6 +253,7 @@ describe('v2.4 instant response during narration', () => {
     const right = trays.find(t => Number(t.dataset.count) === need)!;
     // Wrong tray narration stays unresolved!
     touch(wrong, 100, 400, 1);
+    lift(wrong, 100, 400, 1);
     expect(wrong.classList.contains('wobble')).toBe(true);
     // Immediately tap right tray without waiting for narration
     touch(right, 300, 400, 2);
@@ -299,4 +303,25 @@ it('the child home button holds for 700 ms, cancels a tap and renders only pictu
   frame(32);
   expect(close).toHaveBeenCalledTimes(1);
   lift(button);
+});
+
+
+it('allows simultaneous instrument taps while the same pointers activate only one ordinary play target', () => {
+  const taps = vi.fn();
+  const instruments = vi.fn();
+  const renderPair = (multiTouch: boolean) => render(createElement('div', {},
+    ...[1, 2].map(i => createElement(Tap, { key: i, instant: true, multiTouch, label: `tap ${i}`,
+      children: null, onTap: multiTouch ? instruments : taps }))));
+  renderPair(false);
+  const first = host.querySelectorAll('button');
+  touch(first[0], 100, 300, 1);
+  touch(first[1], 200, 300, 2);
+  expect(taps).toHaveBeenCalledTimes(1);
+  lift(first[0], 100, 300, 1);
+  lift(first[1], 200, 300, 2);
+  renderPair(true);
+  const second = host.querySelectorAll('button');
+  touch(second[0], 100, 300, 3);
+  touch(second[1], 200, 300, 4);
+  expect(instruments).toHaveBeenCalledTimes(2);
 });

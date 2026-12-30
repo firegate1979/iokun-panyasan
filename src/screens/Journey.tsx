@@ -186,6 +186,47 @@ export function Munch({ bread, guest, done }: { bread?: Bread; guest: string; do
 }
 
 export type RideState = Extract<Journey, { vehicle: Vehicle }>;
+const routeFinds = {
+  train: ['bird', 'cloud', 'butterfly'],
+  truck: ['gull', 'cloud', 'fish'],
+  airship: ['star', 'cloud', 'moon'],
+} as const;
+const sceneryNames = { bird: 'ことり', gull: 'かもめ', cloud: 'くも', butterfly: 'ちょうちょ', fish: 'さかな', star: 'ほし', moon: 'おつきさま' };
+
+function SceneryArt({ item }: { item: keyof typeof sceneryNames }) {
+  return <svg viewBox="0 0 120 92" aria-hidden="true">
+    {item === 'cloud' && <path d="M23 68a15 15 0 0 1-4-29q5-9 17-9a24 24 0 0 1 46-1q23-1 27 17 6 22-18 22Z" fill="#fff5df" stroke="#82b0c0" strokeWidth="4" />}
+    {item === 'fish' && <>
+      <path d="M80 48 106 32v34L80 55C67 80 25 75 13 51q13-28 43-23 14 2 24 20Z" fill="#f5a369" stroke="#a96352" strokeWidth="4" />
+      <path d="M50 63q13 3 20-9-11-4-20-2Z" fill="#f9ca88" />
+      <circle cx="31" cy="46" r="4" fill="#5a4350" />
+    </>}
+    {(item === 'bird' || item === 'gull') && <>
+      <path d="m22 53-13-15 25 4q15-12 33-5 5-23 25-17 12 4 13 17l12 5-16 8q-11 26-45 24-24-1-34-21Z"
+        fill={item === 'bird' ? '#f0bf6d' : '#fff2dc'} stroke="#806b81" strokeWidth="4" strokeLinejoin="round" />
+      <path d="M77 50Q56 74 30 43q34-10 47 7Z" fill={item === 'bird' ? '#dd8e64' : '#9ba9c7'} />
+      <circle cx="94" cy="34" r="4" fill="#50445a" />
+    </>}
+    {item === 'butterfly' && <>
+      <path d="M60 46Q37 7 18 22 1 39 35 53q-19 23 0 25 15 1 25-22 10 23 25 22 19-2 0-25 34-14 17-31-19-15-42 24Z" fill="#efb0d2" stroke="#ad6d9e" strokeWidth="4" />
+      <path d="M60 40v26m0-28-8-9m8 9 8-9" stroke="#75496e" strokeWidth="4" strokeLinecap="round" />
+    </>}
+    {item === 'star' && <path d="m60 8 13 24 28 5-20 20 3 28-24-12-24 12 3-28-20-20 28-5Z" fill="#ffe79a" stroke="#f5bc77" strokeWidth="4" strokeLinejoin="round" />}
+    {item === 'moon' && <path d="M75 11Q54 28 65 49q10 19 36 13A40 40 0 1 1 75 11Z" fill="#fff1b5" stroke="#e6b87b" strokeWidth="4" />}
+  </svg>;
+}
+
+function RouteScenery({ vehicle }: { vehicle: Vehicle }) {
+  const root = useRef<HTMLDivElement>(null);
+  return <div className="route-scenery" ref={root}>
+    {routeFinds[vehicle].map((item, i) => <Tap key={item} instant quiet className={`scenery-find scenery-${item}`}
+      data-testid={`scenery-${i}`} label={sceneryNames[item]} onTap={() => {
+        anim(root.current?.querySelector(`.scenery-${item} svg`) ?? null, 'scenery-react');
+        sound.effect(item === 'star' || item === 'moon' ? 'sparkle' : item === 'fish' ? 'pop' : 'flutter');
+      }}><SceneryArt item={item} /></Tap>)}
+  </div>;
+}
+
 export function Ride({ state, act, assist, close, deliver, level = 1, seed = 0, travelMs = 20_000, munching = false, onMunched = () => {} }: {
   state: RideState; act: (a: JourneyAction) => void; assist: boolean; close: () => void; deliver: () => void; level?: number; seed?: number; travelMs?: number; munching?: boolean; onMunched?: () => void;
 }) {
@@ -213,6 +254,7 @@ export function Ride({ state, act, assist, close, deliver, level = 1, seed = 0, 
       {Array.from({ length: 7 }, (_, i) => <i key={i} style={{ '--i': i } as CSSProperties} />)}
     </div>}
     <div className="route-lane" />
+    {stage === 'travel' && <RouteScenery vehicle={vehicle} />}
     {munching && <Munch bread={cargo} guest={ARRIVAL_GUEST[to]} done={onMunched} />}
     {stage === 'arrived' && !munching && <div className="route-friend"><Friend size={156} k={ARRIVAL_GUEST[to]} /></div>}
     <div className="route-vehicle"><VehicleArt vehicle={vehicle} />{cargo && stage !== 'load' && !munching && <Poke className="vehicle-load"><BreadArt bread={cargo} /></Poke>}</div>

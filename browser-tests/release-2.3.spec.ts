@@ -80,6 +80,7 @@ test('two feed sets visit all seven games and the delivery returns to the plaza'
   for (const k of ['match', 'wash', 'bake', 'ride'] as const) expect(final.zpd[k].hist).toEqual([]);
 
   await openParent(page);
+  await page.getByTestId('parent-tab-play').click();
   const balance = page.getByTestId('play-balance');
   await expect(balance.getByRole('listitem')).toHaveCount(7);
   await expect(balance.locator('[aria-label="直近7日 2問"]')).toHaveCount(1);

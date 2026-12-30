@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  canDiscoverBread, discoverBread, learnWord, sanitizeSave, showcaseBread, specialBreadProgress,
   dayKey, finishSession, freshSave, loadSave, noteRound, noteWord, openCapsule, recordOutcome, rollDay,
   SAVE_KEY, sleep, storeSave, wake,
 } from './save';
@@ -193,4 +194,56 @@ it('v2.2 boosts a 338-round save once and caps later automatic advances at level
   const restored = loadSave(st, day);
   expect(restored.zpd.word.level).toBe(1);
   expect(restored.zpd.feed.level).toBe(4);
+});
+
+
+describe('bakery collection and vocabulary', () => {
+  it('preserves the legacy opening base and discovers at most one special bread per day', () => {
+    const complete = { ...freshSave(day), opened: 70, legacyBase: 18, v2Opened: 52, pendingCapsule: true, queuedCapsules: 1 };
+    expect(specialBreadProgress(complete)).toBe(0);
+    expect(canDiscoverBread({ ...complete, v2Opened: 51 })).toBe(false);
+    const first = discoverBread(complete);
+    expect(first).toMatchObject({ opened: 71, v2Opened: 52, specialBreads: { count: 1, day }, pendingCapsule: true });
+    expect(specialBreadProgress(first)).toBe(1);
+    const reloaded = sanitizeSave(JSON.parse(JSON.stringify(first)), day);
+    expect(discoverBread(reloaded)).toBe(reloaded);
+    const nextDay = rollDay(reloaded, '2026-12-21');
+    expect(discoverBread(nextDay)).toMatchObject({ opened: 72, v2Opened: 52, specialBreads: { count: 2 } });
+  });
+
+  it('uses excess openings already in the save and keeps baked bread when a day rolls over', () => {
+    const s = showcaseBread({ ...freshSave(day), opened: 66, v2Opened: 52 }, { shape: 'star', topping: 'melon' });
+    expect(specialBreadProgress(s)).toBe(3);
+    const first = discoverBread(s);
+    expect(first.opened).toBe(66);
+    const tomorrow = sanitizeSave(first, '2026-12-21');
+    expect(tomorrow.todayShowcase).toBeUndefined();
+    expect(tomorrow.bakedCollection).toEqual(s.todayShowcase);
+    expect(discoverBread(tomorrow).specialBreads?.count).toBe(2);
+  });
+
+  it('keeps an old word count, records manual support and requires a later day for recall', () => {
+    const old = noteWord(freshSave(day), 'w_apple');
+    let save = sanitizeSave(JSON.parse(JSON.stringify(old)), day);
+    expect(save.vocabulary?.w_apple).toEqual({ touched: true, firstDay: day });
+    save = learnWord(save, 'w_apple', 'support');
+    save = learnWord(save, 'w_apple', 'independent');
+    expect(save.vocabulary?.w_apple).toEqual({ touched: true, firstDay: day, supported: true });
+    const tomorrow = '2026-12-21';
+    save = learnWord(rollDay(save, tomorrow), 'w_apple', 'independent');
+    save = learnWord(save, 'w_bus', 'independent');
+    const reload = sanitizeSave(JSON.parse(JSON.stringify(save)), tomorrow);
+    expect(reload.vocabulary).toEqual({
+      w_apple: { touched: true, firstDay: day, supported: true, retained: true },
+      w_bus: { touched: true, firstDay: tomorrow },
+    });
+    expect(reload.stats?.words).toEqual(old.stats?.words);
+  });
+
+  it('migrates existing showcase bread into the permanent shelf', () => {
+    const old = { ...freshSave(day), todayShowcase: [{ shape: 'round', color: 'pink' }] };
+    const next = sanitizeSave(old, '2026-12-21');
+    expect(next.bakedCollection).toEqual(old.todayShowcase);
+    expect(next.todayShowcase).toBeUndefined();
+  });
 });

@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { cues } from './audio/lines';
-import { sound } from './audio/sound';
+import { bakeryMusic, sound } from './audio/sound';
 import { CHIBI, STARTERS, type CastId, type ChibiId } from './characters';
 import { decosUnlocked, friendsUnlocked, prizeAt, PRIZES, type Prize } from './logic/gacha';
 import {
-  addBread, dayKey, finishSession, loadSave, loadWorkSets, noteCount, noteFound, noteWord, openCapsule,
+  addBread, canDiscoverBread, dayKey, discoverBread, learnWord, finishSession, loadSave, loadWorkSets, noteCount, noteFound, noteWord, openCapsule,
   nextPlazaPickup, PLAZA_PICKUPS, plazaPickupIndex, replenishBasket, showcaseBread, noteRound, prizeProgress, recordOutcome, rollDay, ROUNDS_PER_SESSION, SAVE_KEY, sleep, storeSave, storeWorkSets, visitZone, wake, KINDS, type Save, type Settings,
 } from './logic/save';
 import { completeCourseRound, courseWarmup, deliveryStop, favorite, planCourse, playedLevel, roundSeed } from './logic/course';
@@ -12,6 +12,7 @@ import { advanceTime, CHECKPOINT_MS, remainingMs, WARNING_MS } from './logic/pla
 import { adaptiveBaseline, clampLevel, type GameKind } from './logic/zpd';
 import { processPhoto } from './photo/process';
 import { firstFreeSlot, PhotoStore } from './photo/photoStore';
+import { BreadShelf, BreadShelfIcon, BreadTouch } from './screens/BreadShelf';
 import { Gacha } from './screens/Gacha';
 import { FeedGame } from './screens/FeedGame';
 import { MathGate, Parent, type PhotoSlot } from './screens/Parent';
@@ -34,7 +35,7 @@ import { eligiblePicnic, finishPicnic, observeRound, picnicForm, skipPicnic } fr
 import { useIdleBeckon } from './screens/useIdleAssist';
 import type { Form, Probe } from './picnic/protocol';
 
-type Screen = 'plaza' | GameKind | 'gacha' | 'night' | 'music' | 'picnic' | 'serve';
+type Screen = 'plaza' | GameKind | 'gacha' | 'night' | 'music' | 'picnic' | 'serve' | 'shelf';
 type NightStage = 'close' | 'train' | 'tuck' | 'asleep';
 type Closing = 'open' | 'yokoku' | 'last';
 type Gate = 'none' | 'math' | 'parent';
@@ -75,7 +76,7 @@ export default function App() {
 
   const [screen, setScreenState] = useState<Screen>(() => {
     if (save.today.asleep) return 'night';
-    return save.pendingCapsule && !save.capsuleDeferred && remainingMs(save.playTime, save.settings.timeLimit) > 0
+    return prizeProgress(save) < PRIZES.length && save.pendingCapsule && !save.capsuleDeferred && remainingMs(save.playTime, save.settings.timeLimit) > 0
       ? 'gacha' : 'plaza';
   });
   const screenRef = useRef(screen);
@@ -171,7 +172,6 @@ export default function App() {
     setScreen('night');
     setNight('close');
     setConfirmMoon(false);
-    sound.setMusic('night');
     return true;
   }, [advance, endNap, setSave]);
 
@@ -209,8 +209,7 @@ export default function App() {
     setNight(null);
     endNap();
     plaza.current?.wake();
-    if (screenRef.current === 'night') setScreen(saveRef.current.pendingCapsule && !saveRef.current.capsuleDeferred ? 'gacha' : 'plaza');
-    sound.setMusic('day');
+    if (screenRef.current === 'night') setScreen(prizeProgress(saveRef.current) < PRIZES.length && saveRef.current.pendingCapsule && !saveRef.current.capsuleDeferred ? 'gacha' : 'plaza');
   }, [endNap]);
 
   const wakeUp = (extra = false) => {
@@ -321,9 +320,11 @@ export default function App() {
     plaza.current?.setActive(on);
   }, [screen, night, gate]);
 
+  const playedToday = KINDS.some(k => (save.today.rounds?.[k] ?? 0) > 0);
   useEffect(() => {
-    if (screen === 'plaza') sound.setMusic(zone === 'camp' ? 'night' : 'day');
-  }, [screen, zone]);
+    sound.setMusic(screen === 'music' || night === 'asleep'
+      ? 'off' : bakeryMusic(sky !== 'day', Number(playedToday || screen !== 'plaza' && screen !== 'shelf')));
+  }, [screen, sky, night, playedToday]);
 
   // ---------------------------------------------------------------- family cloud
   // Opening the app (and coming back to it) pulls the latest progress from the
@@ -450,7 +451,6 @@ export default function App() {
   }, [confirmMoon]);
 
   useEffect(() => {
-    sound.setMusic(saveRef.current.today.asleep ? 'off' : 'day');
     const input = () => {
       sound.unlock();
       if (!greeted.current) {
@@ -546,9 +546,11 @@ export default function App() {
   const recordRound = (s: Save, kind: GameKind, result: RoundResult, trackFirstTry = true) => {
     const level = playedLevel(s, kind, position);
     const played = result.level ?? level;
-    const practiced = result.assisted || courseWarmup(s, kind, position) || played !== level
+    const assisted = result.assisted || grace.current !== null || request.current;
+    const firstTry = assisted ? undefined : result.firstTry;
+    const practiced = assisted || courseWarmup(s, kind, position) || played !== level
       ? s : recordOutcome(s, kind, result.firstTry);
-    return noteRound(practiced, kind, trackFirstTry ? result.firstTry : undefined, played);
+    return noteRound(practiced, kind, trackFirstTry ? firstTry : undefined, played);
   };
 
   const exitTrip = () => {
@@ -564,7 +566,7 @@ export default function App() {
     if (!lastRound && !request.current && remainingMs(saveRef.current.playTime, saveRef.current.settings.timeLimit) > 0) {
       const s = saveRef.current;
       let next = course?.[round + 1] ?? kind;
-      if (next === 'ride' && (!s.basket.length || s.pendingCapsule)) next = favorite(s, course!.slice(0, round + 1));
+      if (next === 'ride' && (!s.basket.length || s.pendingCapsule && prizeProgress(s) < PRIZES.length)) next = favorite(s, course!.slice(0, round + 1));
       advance({ type: 'yard' });
       startRound(next, round + 1);
     } else exitTrip();
@@ -601,9 +603,9 @@ export default function App() {
     if (screenRef.current !== kind || sessionRef.current !== sessionId) return;
     tickRef.current(false);
     setSave((s) => {
-      observeRound(s.cloudEpoch, kind, r.level ?? playedLevel(s, kind, position), r.assisted ? undefined : r.firstTry, r.observation);
+      observeRound(s.cloudEpoch, kind, r.level ?? playedLevel(s, kind, position), r.assisted || grace.current !== null || request.current ? undefined : r.firstTry, r.assisted || grace.current !== null || request.current ? undefined : r.observation);
       let n = recordRound(s, kind, r);
-      for (const w of r.words ?? []) n = noteWord(n, w);
+      for (const w of r.words ?? []) n = learnWord(noteWord(n, w), w, 'touch');
       if (r.count) n = noteCount(n, r.count);
       if (kind === 'peek') n = noteFound(n);
       if (kind === 'feed' && Object.hasOwn(CHIBI, eater)) n = { ...n, lastGuest: eater as ChibiId };
@@ -616,7 +618,7 @@ export default function App() {
   };
 
   const finishBake = (breads: Bread[], firstTry?: boolean, observed = firstTry) => setSave(s => {
-    observeRound(s.cloudEpoch, 'bake', playedLevel(s, 'bake', position), observed);
+    if (grace.current === null && !request.current) observeRound(s.cloudEpoch, 'bake', playedLevel(s, 'bake', position), observed);
     const n = recordRound(s, 'bake', { firstTry });
     const baked = breads.reduce(showcaseBread, course ? completeCourseRound(n, course, round) : finishSession(n, 'bake', false));
     if (!course) return baked;
@@ -632,7 +634,7 @@ export default function App() {
   };
 
   const onOpened = () => {
-    if (screenRef.current !== 'gacha' || request.current || remainingMs(saveRef.current.playTime, saveRef.current.settings.timeLimit) === 0 || !saveRef.current.pendingCapsule) return;
+    if (screenRef.current !== 'gacha' || prizeProgress(saveRef.current) >= PRIZES.length || request.current || remainingMs(saveRef.current.playTime, saveRef.current.settings.timeLimit) === 0 || !saveRef.current.pendingCapsule) return;
     const prize = prizeAt(prizeProgress(saveRef.current));
     delivery.current = !!plaza.current;
     setDelivering(delivery.current);
@@ -654,7 +656,7 @@ export default function App() {
     const s = saveRef.current;
     endNap();
     sound.hush();
-    advance({ type: 'board', from: s.zone, vehicle, cargo: s.pendingCapsule ? undefined : s.basket[0] });
+    advance({ type: 'board', from: s.zone, vehicle, cargo: s.pendingCapsule && prizeProgress(s) < PRIZES.length ? undefined : s.basket[0] });
     setScreen('ride');
   };
 
@@ -668,7 +670,7 @@ export default function App() {
       // L0 counts the trip itself; L1/L2 a horn or crossing on the way; L3/L4 packing the marked boxes right away
       const firstTry = level <= 0 ? true : level >= 3 ? (state.packed ? state.packMisses === 0 : undefined) :
         state.signals >= 1 ? true : undefined;
-      observeRound(s.cloudEpoch, 'ride', level, firstTry);
+      if (grace.current === null && !request.current) observeRound(s.cloudEpoch, 'ride', level, firstTry);
       const n = recordRound(s, 'ride', { firstTry }, false);
       const practiced = course ? completeCourseRound(n, course, round) : finishSession(n, 'ride', false);
       const visited = visitZone(delivered ? { ...practiced, lastGuest: ARRIVAL_GUEST[state.to] } : practiced, state.to, delivered);
@@ -679,9 +681,20 @@ export default function App() {
     else exitTrip();
   };
 
+  const openShelf = () => {
+    if (screenRef.current !== 'plaza' || !playable || request.current) return;
+    endNap();
+    sound.hush();
+    setScreen('shelf');
+  };
+
   const showCapsule = () => {
     if (!saveRef.current.pendingCapsule || screenRef.current !== 'plaza' || closing === 'last' || request.current || remainingMs(saveRef.current.playTime, saveRef.current.settings.timeLimit) === 0) return;
     endNap();
+    if (prizeProgress(saveRef.current) >= PRIZES.length) {
+      if (canDiscoverBread(saveRef.current)) openShelf();
+      return;
+    }
     setGachaPrize(prizeAt(prizeProgress(saveRef.current)));
     setScreen('gacha');
   };
@@ -691,7 +704,7 @@ export default function App() {
     const delivered = deliveryDone.current;
     exitTrip();
     plaza.current?.wave();
-    if (delivered && !request.current && closing !== 'last') void sound.say(cues.gachaOut(), 'pop');
+    if (delivered && !request.current && closing !== 'last' && prizeProgress(saveRef.current) < PRIZES.length) void sound.say(cues.gachaOut(), 'pop');
   };
 
   const nightStep = useRef(shutShop);
@@ -752,6 +765,7 @@ export default function App() {
       save: () => saveRef.current,
       spoken: () => [...sound.spoken],
       voiceStarted: () => sound.voice.started,
+      music: () => sound.musicMode,
       audio: () => sound.context?.state ?? 'none',
     };
   }, []);
@@ -768,6 +782,10 @@ export default function App() {
   const stepAssist = assist && gate === 'none';
   const guest = guests[Math.floor(Date.parse(save.today.day) / 86_400_000) % guests.length] ?? 'rabbit';
   const eater = friends[(round + sessionId * 3) % friends.length] ?? 'bear';
+  const recordWord = (id: string, outcome: Parameters<typeof learnWord>[2]) => {
+    if (screenRef.current !== 'word' || sessionRef.current !== sessionId) return;
+    setSave(s => learnWord(s, id, request.current || grace.current !== null ? 'touch' : outcome), false);
+  };
   const playable = closing !== 'last' && !cloudLoading && !delivering;
   const openBand = (isFinale = false) => {
     if (!playable || screenRef.current !== 'plaza' || request.current) return;
@@ -778,7 +796,7 @@ export default function App() {
     setScreen('music');
   };
   useEffect(() => {
-    if ((screen === 'music' || screen === 'gacha') && closing === 'last') setScreen('plaza');
+    if ((screen === 'music' || screen === 'gacha' || screen === 'shelf') && closing === 'last') setScreen('plaza');
     if (screen === 'picnic' && closing === 'last') leavePicnic();
   }, [screen, closing, leavePicnic]);
   const targetStyle = (point?: [number, number]) => point ? { left: point[0], top: point[1] } : undefined;
@@ -848,7 +866,7 @@ export default function App() {
                   label={playLabel[k]} onTap={() => k === 'music' ? openBand() : startGame(k)} disabled={!playable} data-testid={`go-${k}`}>{playArt[k]}</Tap>)}
               </nav>
               {playable && <>
-                <StopButtons zone={zone} basket={save.basket} earnedCapsule={save.pendingCapsule === true} onKitchen={() => startGame('bake', false)} onBoard={board} />
+                <StopButtons zone={zone} basket={save.basket} earnedCapsule={save.pendingCapsule === true && prizeProgress(save) < PRIZES.length} onKitchen={() => startGame('bake', false)} onBoard={board} />
                 {zoneTargets.map(target => <Tap className="scene-target zone-target" key={target.id} quiet label={target.label} style={targetStyle(target.point)}
                   data-testid={`feature-${target.id}`} onTap={() => {
                     plaza.current?.playFeature(target.id);
@@ -860,7 +878,9 @@ export default function App() {
                   }}><span className="zone-dot" aria-hidden="true" /></Tap>)}
                 {finale && <Tap className="band-finale invite" label="おいわいの おんがくたい" data-testid="band-finale"
                   onTap={() => openBand(true)}><span className="emoji" aria-hidden="true">🎺</span></Tap>}
-                {save.pendingCapsule && <Tap className="delivery-capsule invite" label="かぷせる" data-testid="delivery-capsule" onTap={showCapsule}><span aria-hidden="true" /></Tap>}
+                {(zone === 'plaza' || canDiscoverBread(save)) && <Tap className="shelf-entry" label="ぱんずかん"
+                  data-testid="open-bread-shelf" onTap={openShelf}><BreadShelfIcon /></Tap>}
+                {save.pendingCapsule && prizeProgress(save) < PRIZES.length && <Tap className="delivery-capsule invite" label="かぷせる" data-testid="delivery-capsule" onTap={showCapsule}><span aria-hidden="true" /></Tap>}
               </>}
             </>
           )}
@@ -872,15 +892,20 @@ export default function App() {
           {Array.from({ length: roundLimit }, (_, i) => <span key={i} className={i < roundLimit - round ? '' : 'used'}><Bun /></span>)}
         </div>
       )}
-      {home && zone === 'plaza' && !!save.todayShowcase?.length && <div className="bread-showcase" aria-hidden="true"
+      {home && zone === 'plaza' && !!save.todayShowcase?.length && <div className="bread-showcase"
         style={targetStyle(targets.showcase)} data-testid="bread-showcase">
-        {save.todayShowcase.map((bread, i) => <BreadArt key={i} bread={bread} />)}
+        {save.todayShowcase.map((bread, i) => <BreadTouch key={i} label="やきたての ぱん"><BreadArt bread={bread} /></BreadTouch>)}
       </div>}
+      {screen === 'shelf' && <BreadShelf save={save} onDiscover={() => {
+        if (request.current || screenRef.current !== 'shelf' || !canDiscoverBread(saveRef.current)) return;
+        setSave(discoverBread);
+        void sound.say(['bake.done'], 'sparkle');
+      }} />}
       {inGame && (
         <section className="screen game-screen" data-testid={`game-${screen}`}>
           {screen === 'word' && (level('word') >= 5
-            ? <WordOlder key={roundKey} first={first} assist={stepAssist} onRound={r => onRound('word', r)} />
-            : <WordGame key={roundKey} level={level('word')} known={knownWords} recent={save.recentWords} first={first} assist={stepAssist} onRound={r => onRound('word', r)} />)}
+            ? <WordOlder key={roundKey} onWord={recordWord} first={first} assist={stepAssist} onRound={r => onRound('word', r)} />
+            : <WordGame key={roundKey} onWord={recordWord} level={level('word')} known={knownWords} recent={save.recentWords} first={first} assist={stepAssist} onRound={r => onRound('word', r)} />)}
           {screen === 'feed' && (level('feed') === 6
             ? <NumberFeed key={roundKey} seed={roundSeed(save, 'feed')} first={first} bread={save.basket[0]} eater={eater} assist={stepAssist} onRound={r => onRound('feed', r)} />
             : level('feed') === 5

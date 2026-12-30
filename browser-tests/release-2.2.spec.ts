@@ -112,6 +112,7 @@ test('both five-slot patterns finish with a meal before a parent can select quan
   await expect(page.getByTestId('go-feed')).toBeVisible();
   expect(await page.evaluate(() => window.__iokun.save().zpd.feed.level)).toBe(5);
   await openParent(page);
+  await page.getByTestId('parent-tab-play').click();
   await page.getByTestId('level-up-feed').click();
   await page.getByTestId('parent-close').click();
   await tap(page, page.getByTestId('go-feed'));
@@ -184,7 +185,8 @@ test('the two-word errand plays both voices and the three train cars connect in 
 test('parent sees the new version and can switch presets and all seven levels', async ({ page }, info) => {
   await boot(page, staged({}));
   await openParent(page);
-  await expect(page.getByTestId('app-version')).toHaveText('v3.0');
+  await page.getByTestId('parent-tab-play').click();
+  await expect(page.getByTestId('app-version')).toHaveText('v3.1');
   await page.getByTestId('level-big').click();
   const panel = page.getByTestId('parent-levels');
   for (const kind of ['word', 'feed', 'peek', 'match', 'wash', 'bake', 'ride']) {

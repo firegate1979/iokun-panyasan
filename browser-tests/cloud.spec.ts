@@ -28,6 +28,7 @@ async function ipad(browser: Browser, cloud: ReturnType<typeof fakeCloud>, baseU
 }
 async function login(page: Page, cloud: ReturnType<typeof fakeCloud>) {
   await openParent(page);
+  await page.getByTestId('parent-tab-settings').click();
   const panel = page.getByTestId('cloud-panel');
   await expect(panel).toHaveAttribute('data-cloud-status', 'none');
   await expect(page.getByTestId('cloud-login')).toHaveText(/LINE WORKS で家族クラウドにログイン/);
