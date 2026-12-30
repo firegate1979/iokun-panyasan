@@ -1,12 +1,13 @@
 // 見える カプセル ガチャ: the prize is already visible in the window. One big
 // handle tap = one turn; the capsule rolls out; a tap opens it.
 import { useIdleAssist } from './useIdleAssist';
+import { useResult } from './useResult';
 import { useEffect, useRef, useState } from 'react';
 import { cues } from '../audio/lines';
 import { sound } from '../audio/sound';
 import type { Prize } from '../logic/gacha';
 import { DecoArt, FaceArt } from '../ui/art';
-import { anim, burst, speak } from '../ui/fx';
+import { anim, burst } from '../ui/fx';
 import { Tap } from '../ui/Tap';
 
 export function PrizeArt({ prize }: { prize: Prize }) {
@@ -19,28 +20,33 @@ export function Gacha({ prize, assist, onOpened }: { prize: Prize; assist: boole
   const [stage, setStage] = useState<'ready' | 'turning' | 'out' | 'open'>('ready');
   const busy = useRef(false);
   const root = useRef<HTMLDivElement>(null);
+  const result = useResult();
+  const finish = useRef(onOpened);
+  finish.current = onOpened;
 
   useEffect(() => {
     void sound.say(cues.gachaStart());
   }, []);
 
-  const turn = async () => {
+  const turn = () => {
     if (busy.current || stage !== 'ready') return;
     busy.current = true;
     setStage('turning');
-    await speak(cues.gachaTurn(), 1150, 'crank');
-    setStage('out');
-    busy.current = false;
-    void sound.say(cues.gachaOut(), 'roll');
+    void sound.say(cues.gachaTurn(), 'crank');
+    result.start(1150, () => {
+      setStage('out');
+      busy.current = false;
+      void sound.say(cues.gachaOut(), 'roll');
+    });
   };
 
-  const open = async () => {
+  const open = () => {
     if (busy.current || stage !== 'out') return;
     busy.current = true;
     setStage('open');
     burst(root.current?.querySelector('.prize-pop') ?? null);
-    await speak(cues.gachaOpen(), 1500, 'open');
-    onOpened();
+    void sound.say(cues.gachaOpen(), 'open');
+    result.start(1500, () => finish.current());
   };
 
   useIdleAssist(assist, () => {
@@ -53,7 +59,8 @@ export function Gacha({ prize, assist, onOpened }: { prize: Prize; assist: boole
   }, [stage]);
 
   return (
-    <div className={`game gacha stage-${stage}`} ref={root}>
+    <div className={`game gacha stage-${stage}`} ref={root}
+      onPointerDownCapture={e => result.poke(e, root.current?.querySelector(stage === 'open' ? '.prize-pop' : '.dome') ?? null)}>
       <div className="machine">
         <div className="dome">
           <div className="dome-balls" aria-hidden="true">
@@ -64,7 +71,7 @@ export function Gacha({ prize, assist, onOpened }: { prize: Prize; assist: boole
           <div className="window" data-testid="gacha-window"><PrizeArt prize={prize} /></div>
         </div>
         <div className="body">
-          <Tap className="handle" label="はんどるを まわす" onTap={() => void turn()} disabled={stage !== 'ready'} data-testid="gacha-handle">
+          <Tap className="handle" label="はんどるを まわす" onTap={turn} disabled={stage === 'out' || stage === 'open'} data-testid="gacha-handle">
             <span className="knob" aria-hidden="true"><i /></span>
           </Tap>
           <div className="chute" aria-hidden="true" />

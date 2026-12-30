@@ -2,6 +2,7 @@
 import { VehicleCard } from '../ui/VehicleCard';
 import { VehicleArt } from './Journey';
 import { useIdleAssist } from './useIdleAssist';
+import { useResult } from './useResult';
 import { useEffect, useRef, useState } from 'react';
 import { cues } from '../audio/lines';
 import { sound } from '../audio/sound';
@@ -10,7 +11,7 @@ import type { Word } from '../logic/catalog';
 import { makeWordRound, startWord, touchWord, type WordPlay } from '../logic/word';
 import { Swatch } from '../ui/art';
 import { Friend } from '../ui/Friend';
-import { anim, burst, speak } from '../ui/fx';
+import { anim, burst } from '../ui/fx';
 import { Tap } from '../ui/Tap';
 
 import type { Observation } from '../picnic/protocol';
@@ -139,13 +140,10 @@ function WordRoundScreen({ level, recent, first, assist, onRound, onWord, pool, 
     void sound.say([round.phrase ? ask : round.target ? cues.askAgain(round.target.id) : cues.book()]);
   };
 
-  const finishRound = useRef<() => void>(() => {});
+  const result = useResult();
 
   const touch = async (w: Word, assisted = false) => {
-    if (settled.current) {
-      finishRound.current();
-      return;
-    }
+    if (settled.current) return;
     const el = root.current?.querySelector(`[data-word="${w.id}"]`) ?? null;
     // Before the target word has started playing (e.g. during intro), never stay silent:
     // if they hit the right card, celebrate immediately; otherwise bounce, skip intro, and ask now without counting a miss.
@@ -173,14 +171,8 @@ function WordRoundScreen({ level, recent, first, assist, onRound, onWord, pool, 
       if (next.done) {
         settled.current = true;
         burst(el);
-        let done = false;
-        const result: RoundResult = { words: next.touched, firstTry: assisted ? undefined : true, assisted, level: round.level };
-        const proceed = () => { if (!done) { done = true; onRound(result); } };
-        const settledAt = performance.now();
-        finishRound.current = () => { if (performance.now() - settledAt >= 300) proceed(); };
-        await speak(cues.bookDone(w.id), 1600, 'sparkle');
-        // a finished picture book counts: two of them bring the questions (L1) back
-        proceed();
+        void sound.say(cues.bookDone(w.id), 'sparkle');
+        result.start(1600, () => onRound({ words: next.touched, firstTry: assisted ? undefined : true, assisted, level: round.level }));
       } else void sound.say(cues.named(w.id), 'pop');
       return;
     }
@@ -188,14 +180,10 @@ function WordRoundScreen({ level, recent, first, assist, onRound, onWord, pool, 
       settled.current = true;
       anim(el, 'win');
       burst(el);
-      let done = false;
-      const result: RoundResult = { firstTry: assisted ? undefined : res.firstTry, assisted, words: round.phrase?.words ?? [w.id], level: round.level,
+      const outcome: RoundResult = { firstTry: assisted ? undefined : res.firstTry, assisted, words: round.phrase?.words ?? [w.id], level: round.level,
         observation: round.phrase ? { key: 'twoWordPartial', hit: partial.current } : undefined };
-      const proceed = () => { if (!done) { done = true; onRound(result); } };
-      const settledAt = performance.now();
-      finishRound.current = () => { if (performance.now() - settledAt >= 300) proceed(); };
-      await speak(round.phrase ? [`phrase.${round.phrase.id}.done`] : cues.correct(w.id), 1800, 'sparkle');
-      proceed();
+      void sound.say(round.phrase ? [`phrase.${round.phrase.id}.done`] : cues.correct(w.id), 'sparkle');
+      result.start(1800, () => onRound(outcome));
       return;
     }
     // teach: name what was touched, then show where the asked word is — never lock input during the narration
@@ -210,7 +198,8 @@ function WordRoundScreen({ level, recent, first, assist, onRound, onWord, pool, 
 
   const cols = round.cards.length >= 4 ? 'four' : round.cards.length === 3 ? 'three' : 'two';
   return (
-    <div className="game word" ref={root} data-level={round.level}>
+    <div className="game word" ref={root} data-level={round.level}
+      onPointerDownCapture={e => result.poke(e, root.current?.querySelector('.card.win > :first-child') ?? null)}>
       <div className="game-top">
         <Tap className="guide" label="もういちど きく" onTap={repeat} data-testid="guide">
           <Friend k="bear" size={96} className="bob" />

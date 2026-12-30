@@ -84,7 +84,7 @@ test('three reward loops, reloads around a reward and repeatable daytime naps', 
     expect((await save(page)).today.asleep).toBe(false);
   }
   for (let i = 0; i < 2; i++) {
-    await expectBigAndVisible(page, '[data-testid=daybed]');
+    await expectBigAndVisible(page, '[data-testid=daybed]', 54);
     await page.getByTestId('daybed').click();
     await expect(app(page)).toHaveAttribute('data-nap', 'waiting');
     await expect.poll(async () => (await debug(page)).beds.length).toBe(1);
@@ -152,6 +152,8 @@ test('JST timer, parent controls, sunset, shutter, tuck and wake', async ({ page
   await expect(app(page)).toHaveAttribute('data-closing', 'last');
   await checkChildScreen(page);
 
+  await expect(page.getByTestId('journey-back')).toBeVisible();
+  await answerRound(page, 1);
   await expect(page.getByTestId('shutter')).toBeVisible();
   await expectBigAndVisible(page, '[data-testid=shutter]');
   await expect(page.locator('.dock')).toHaveCount(0);
@@ -180,6 +182,10 @@ test('time expiry reaches the closing lock without starting another round', asyn
   await page.getByTestId('go-word').click();
   await advance(page, 10 * 60_000);
   await expect(app(page)).toHaveAttribute('data-closing', 'last');
+  await expect(app(page)).toHaveAttribute('data-screen', 'word');
+  await advance(page, 4000);
+  await page.getByTestId('journey-back').tap();
+  await expect(app(page)).toHaveAttribute('data-screen', 'word');
   await advance(page, 91_000);
   await expect(page.getByTestId('shutter')).toBeVisible();
   expect((await save(page)).today.rounds?.word ?? 0).toBeLessThanOrEqual(1);

@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { boot, debug, deliverCapsule, hold, jpegWithExif, openParent, roundsLeft, screen, seed, spoken, tapActor, tapUntil } from './helpers';
 
 const SHOT_DIR = process.env.SHOT_DIR;
-const review = (name: string) => join('test-results', 'review', name);
+const review = (name: string) => test.info().outputPath('review', name);
 const save = (name: string) => (SHOT_DIR ? join(SHOT_DIR, name) : review(name));
 const crowded = () => seed((s) => ({ ...s, opened: 11, settings: { ...s.settings, crowd: 12, timeLimit: 0 } }));
 

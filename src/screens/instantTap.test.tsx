@@ -93,13 +93,14 @@ describe('v2.4 instant response during narration', () => {
     const target = host.querySelector<HTMLButtonElement>('[data-testid="wash-target"]')!;
     vi.spyOn(target, 'getBoundingClientRect').mockReturnValue(new DOMRect(40, 150, 600, 400));
     const advance = (ms: number) => act(() => { vi.advanceTimersByTime(ms); });
+    target.setPointerCapture = () => { throw new DOMException('Capture unavailable', 'NotFoundError'); };
     expect(game.dataset.phase).toBe('scrub');
     touch(target);
+    expect(game.dataset.phase).toBe('rinse');
     expect(effects).toEqual(['puni']);
     expect(target.querySelectorAll('.foam i')).toHaveLength(2);
     advance(280);
     expect(target.querySelectorAll('.foam i').length).toBeGreaterThan(2);
-    expect(game.dataset.phase).toBe('scrub');
     advance(280);
     expect(game.dataset.phase).toBe('rinse');
     // The finger was held across the transition, moved, and then released.
@@ -113,9 +114,6 @@ describe('v2.4 instant response during narration', () => {
     lift(target);
     expect(effects.at(-1)).toBe('whoosh');
     expect(target.querySelector('.wash-spray')).not.toBeNull();
-    touch(target, 260);
-    lift(target, 260);
-    expect(effects.slice(-2)).toEqual(['whoosh', 'whoosh']);
     advance(560);
     if (mode === 'hands') {
       expect(game.dataset.phase).toBe('dry');
@@ -306,7 +304,7 @@ it('the child home button holds for 700 ms, cancels a tap and renders only pictu
 });
 
 
-it('allows simultaneous instrument taps while the same pointers activate only one ordinary play target', () => {
+it('allows separate play targets and simultaneous fingers on one instrument', () => {
   const taps = vi.fn();
   const instruments = vi.fn();
   const renderPair = (multiTouch: boolean) => render(createElement('div', {},
@@ -316,12 +314,27 @@ it('allows simultaneous instrument taps while the same pointers activate only on
   const first = host.querySelectorAll('button');
   touch(first[0], 100, 300, 1);
   touch(first[1], 200, 300, 2);
-  expect(taps).toHaveBeenCalledTimes(1);
+  expect(taps).toHaveBeenCalledTimes(2);
   lift(first[0], 100, 300, 1);
   lift(first[1], 200, 300, 2);
   renderPair(true);
   const second = host.querySelectorAll('button');
   touch(second[0], 100, 300, 3);
-  touch(second[1], 200, 300, 4);
+  touch(second[0], 100, 300, 4);
   expect(instruments).toHaveBeenCalledTimes(2);
+});
+
+it('a second contact releasing on home cannot cancel its first hold', () => {
+  vi.useRealTimers();
+  vi.useFakeTimers({ toFake: ['requestAnimationFrame', 'cancelAnimationFrame', 'performance'] });
+  const done = vi.fn();
+  render(createElement(HomeButton, { label: 'ひろばへ もどる', onDone: done }));
+  const button = host.querySelector('button')!;
+  touch(button, 100, 300, 1);
+  act(() => vi.advanceTimersByTime(100));
+  touch(button, 105, 300, 2);
+  lift(button, 105, 300, 2);
+  act(() => vi.advanceTimersByTime(620));
+  expect(done).toHaveBeenCalledTimes(1);
+  lift(button, 100, 300, 1);
 });

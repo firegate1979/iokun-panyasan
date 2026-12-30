@@ -186,7 +186,7 @@ test('parent sees the new version and can switch presets and all seven levels', 
   await boot(page, staged({}));
   await openParent(page);
   await page.getByTestId('parent-tab-play').click();
-  await expect(page.getByTestId('app-version')).toHaveText('v3.1');
+  await expect(page.getByTestId('app-version')).toHaveText('v3.1.1');
   await page.getByTestId('level-big').click();
   const panel = page.getByTestId('parent-levels');
   for (const kind of ['word', 'feed', 'peek', 'match', 'wash', 'bake', 'ride']) {

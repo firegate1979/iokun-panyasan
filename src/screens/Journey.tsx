@@ -11,6 +11,7 @@ import { Friend } from '../ui/Friend';
 import { Poke, Tap } from '../ui/Tap';
 import { anim } from '../ui/fx';
 import { useIdleAssist } from './useIdleAssist';
+import { useResult } from './useResult';
 import { CoupleCars } from './OlderSteps';
 
 const shapes = ['まる', 'さんかく', 'しかく', 'ほし', 'つき', 'おはな'];
@@ -98,6 +99,13 @@ export function Kitchen({ state, level, visit, act, assist, close, unlocked, gue
   const [request] = useState(() => bakeOrder(level, visit, bakingToppings(unlocked)));
   const [orderLevel] = useState(level);
   const [stretch, setStretch] = useState<{ x: number; y: number }>();
+  const result = useResult();
+  const kneading = useRef<number | undefined>(undefined);
+  const stopKneading = (e: PointerEvent) => {
+    if (kneading.current !== e.pointerId) return;
+    kneading.current = undefined;
+    setStretch(undefined);
+  };
   const matched = stage === 'baked' && orderLevel >= 2 && orderMatched(orderLevel, state.bread, request);
   useEffect(() => {
     if (stage === 'knead') void sound.say(['bake.knead']);
@@ -105,8 +113,8 @@ export function Kitchen({ state, level, visit, act, assist, close, unlocked, gue
     // just like the order: ぴったんこ! (anything else is simply a lovely bread too)
     if (stage === 'baked') void sound.say(matched ? ['praise.pittanko', 'bake.done'] : ['bake.done'], 'sparkle');
     if (stage !== 'oven') return;
-    const timer = setTimeout(() => act({ type: 'baked' }), 1600);
-    return () => clearTimeout(timer);
+    result.start(1600, () => act({ type: 'baked' }));
+    return result.stop;
   }, [stage, act, matched]);
   useIdleAssist(assist, () => { if (stage !== 'oven') close(); });
   const shapeItems = SHAPES.map((shape, i) => ({ shape, i })).filter(({ shape, i }) => i < 3 || unlocked.includes(`${shape}-pan`));
@@ -116,14 +124,19 @@ export function Kitchen({ state, level, visit, act, assist, close, unlocked, gue
     aria-label="なかまの おねがい" data-testid="bake-request" data-level={orderLevel}>
     <Friend k={guest} size={72} /><Poke><BreadArt bread={request} /></Poke>
   </div>;
-  return <section className="screen adventure kitchen" data-testid="kitchen" data-stage={stage}>
+  return <section className="screen adventure kitchen" data-testid="kitchen" data-stage={stage}
+    onPointerDownCapture={e => result.poke(e, e.currentTarget.querySelector('.oven-frame'))}>
     <div className="kitchen-wall" aria-hidden="true"><i/><i/><i/></div>
     <div className={`worktable${arrangingThree ? ' order-four' : ''}`}>
       <div className="oven-frame" data-stage={stage}><i/><i/><i/></div>
       {stage === 'knead' && <div className="dough-follow" onPointerMove={e => {
-        if (e.buttons && !guard.held) setStretch(fingerPoint(e));
-      }} onPointerDown={e => { if (instantOk(e.clientX, e.clientY)) setStretch(fingerPoint(e)); }}
-        onPointerUp={() => setStretch(undefined)} onPointerCancel={() => setStretch(undefined)}>
+        if (kneading.current === e.pointerId && guard.isActive(e.pointerId)) setStretch(fingerPoint(e));
+      }} onPointerDown={e => {
+        if (e.button !== 0 || !instantOk(e.clientX, e.clientY) ||
+          (kneading.current !== undefined && kneading.current !== e.pointerId && guard.isActive(kneading.current))) return;
+        kneading.current = e.pointerId;
+        setStretch(fingerPoint(e));
+      }} onPointerUp={stopKneading} onPointerCancel={stopKneading} onLostPointerCapture={stopKneading}>
         <Tap instant className="adventure-action dough" label="きじを こねる" data-testid="knead" onTap={() => act({ type: 'knead' })}>
           <span className="dough-ball" style={{ '--presses': state.presses,
             '--dx': `${((stretch?.x ?? 50) - 50) * .38}px`,
@@ -169,19 +182,22 @@ export function Munch({ bread, guest, done }: { bread?: Bread; guest: string; do
   const finish = useRef(done);
   finish.current = done;
   const [happy, setHappy] = useState(false);
+  const result = useResult();
   useEffect(() => {
     void sound.say(cues.bite(guest, 1, true), 'chomp');
     const smile = setTimeout(() => {
       setHappy(true);
       void sound.say(cues.fed(guest, false), 'sparkle');
     }, 1200);
-    const end = setTimeout(() => finish.current(), 1850);
-    return () => { clearTimeout(smile); clearTimeout(end); };
+    result.start(1850, () => finish.current());
+    return () => { clearTimeout(smile); result.stop(); };
   }, [guest]);
-  return <div className="munch-scene" data-testid="bread-munch" data-happy={happy}>
+  return <div className="munch-touch" onPointerDownCapture={e => result.poke(e, e.currentTarget.querySelector('.friend'))}>
+    <div className="munch-scene" data-testid="bread-munch" data-happy={happy}>
     <Friend k={guest} size={164} className={happy ? 'munch-happy' : 'munch-chew'} />
     {!happy && <span className="munch-bread"><BreadArt bread={bread} /></span>}
     {happy && <span className="emoji munch-spark" aria-hidden="true">✨</span>}
+    </div>
   </div>;
 }
 
@@ -297,13 +313,8 @@ export function MatchGame({ level, round, assist, done }: { level: number; round
   const root = useRef<HTMLElement>(null);
   const finish = useRef(done);
   finish.current = done;
+  const result = useResult();
   useEffect(() => { void sound.say(['match.start']); }, []);
-  useEffect(() => {
-    if (!landed) return;
-    const timer = setTimeout(() => finish.current(assistedRound.current ? undefined : missed.current === 0,
-      options ? { key: 'crossDimSlide', hit: partial.current } : undefined), 1100);
-    return () => clearTimeout(timer);
-  }, [landed]);
   const choose = (index: number, assisted = false) => {
     if (busy.current) return;
     if (index !== target) {
@@ -322,35 +333,45 @@ export function MatchGame({ level, round, assist, done }: { level: number; round
     busy.current = true;
     setLanded(true);
     void sound.say(['match.done'], 'sparkle');
+    result.start(1100, () => finish.current(assistedRound.current ? undefined : missed.current === 0,
+      options ? { key: 'crossDimSlide', hit: partial.current } : undefined));
   };
   useIdleAssist(assist, () => choose(target, true));
-  const drag = useRef<{x: number; y: number} | null>(null);
-  return <section ref={root} className="screen adventure matching" data-testid="game-match" data-axis={axis} data-count={count}>
+  const drag = useRef<{id: number; x: number; y: number} | null>(null);
+  const stopDrag = (e: PointerEvent<HTMLDivElement>) => {
+    if (drag.current?.id !== e.pointerId) return;
+    drag.current = null;
+    e.currentTarget.style.transform = '';
+  };
+  return <section ref={root} className="screen adventure matching" data-testid="game-match" data-axis={axis} data-count={count}
+    onPointerDownCapture={e => result.poke(e, root.current?.querySelector('.matched > *') ?? null)}>
     {!landed && <div className="match-sample" data-testid="match-sample" data-target={target}
       onPointerDown={e => {
-        if (drag.current || !instantOk(e.clientX, e.clientY)) return;
+        if (e.button !== 0 || !instantOk(e.clientX, e.clientY) ||
+          (drag.current && drag.current.id !== e.pointerId && guard.isActive(drag.current.id))) return;
         sound.unlock();
         sound.effect('puni');
-        drag.current = { x: e.clientX, y: e.clientY };
+        e.currentTarget.style.transform = '';
+        drag.current = { id: e.pointerId, x: e.clientX, y: e.clientY };
+        guard.claimPress(e.pointerId);
         try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* ignore */ }
       }} onPointerMove={e => {
-        if (!drag.current) return;
+        if (drag.current?.id !== e.pointerId || !guard.isActive(e.pointerId)) return;
         e.currentTarget.style.transform = `translate(${e.clientX - drag.current.x}px, ${e.clientY - drag.current.y}px)`;
       }} onPointerUp={e => {
-        if (!drag.current) return;
-        drag.current = null;
-        e.currentTarget.style.transform = '';
+        if (drag.current?.id !== e.pointerId) return;
+        stopDrag(e);
         // a deliberate carry onto a tray counts even with a hand resting on the edge
         const item = document.elementsFromPoint(e.clientX, e.clientY).map(el => el.closest<HTMLElement>('[data-option]')).find(Boolean);
         if (item) choose(Number(item.dataset.option));
-      }} onPointerCancel={e => { drag.current = null; e.currentTarget.style.transform = ''; }}>
+      }} onPointerCancel={stopDrag} onLostPointerCapture={stopDrag}>
       <MatchPiece axis={axis} index={target} combo={options?.[target]} item={group?.sample} />
     </div>}
     <div className={`match-options n-${count}`}>{Array.from({ length: count }, (_, i) =>
       <Tap key={i} instant squish={false} quiet className={`match-tray${helps >= 2 ? i === target ? ' invite' : ' faded' : ''}${landed && i === target ? ' matched' : ''}`}
         data-option={i} label={group ? wordById(group.items[i])!.name :
           options ? `${COMBO_NAMES.color[options[i].color]} ${COMBO_NAMES.shape[options[i].shape]}` : MATCH_NAMES[axis as keyof typeof MATCH_NAMES][i]}
-        onTap={() => choose(i)} disabled={landed || (helps >= 2 && i !== target)}>
+        onTap={() => choose(i)} disabled={!landed && helps >= 2 && i !== target}>
         <MatchPiece axis={axis} index={i} combo={options?.[i]} item={group?.items[i]} />
       </Tap>)}</div>
   </section>;
@@ -362,8 +383,16 @@ export function WashGame({ level, index, firstToday, assist, done }: { level: nu
   const live = useRef(state);
   const burst = useRef<ReturnType<typeof setInterval> | undefined>(undefined);
   const [beat, setBeat] = useState(0);
+  const [brushPhase, setBrushPhase] = useState(state.phase);
   const [aim, setAim] = useState<{ x: number; y: number }>();
+  const washing = useRef<number | undefined>(undefined);
+  const stopWashing = (e: PointerEvent) => {
+    if (washing.current !== e.pointerId) return;
+    washing.current = undefined;
+    setAim(undefined);
+  };
   const finish = useRef(done);
+  const result = useResult();
   const [sorting] = useState(() => sortRound(level, index));
   const helped = useRef(false);
   const assisted = useRef(false);
@@ -376,8 +405,7 @@ export function WashGame({ level, index, firstToday, assist, done }: { level: nu
     void sound.say([`wash.${id}`], state.phase === 'done' ? 'sparkle' : undefined);
     if (state.phase !== 'done') return;
     // washing, hand washing and tidying all count: first try unless a wrong box needed a hint
-    const timer = setTimeout(() => finish.current(assisted.current ? undefined : !helped.current), 1150);
-    return () => clearTimeout(timer);
+    result.start(1150, () => finish.current(assisted.current ? undefined : !helped.current));
   }, [state.phase, mode]);
   const step = (n: number) => {
     const current = live.current;
@@ -393,7 +421,8 @@ export function WashGame({ level, index, firstToday, assist, done }: { level: nu
     const effect = phase === 'rinse' ? 'whoosh' : 'puni';
     sound.unlock();
     sound.effect(effect);
-    if (burst.current !== undefined) return;
+    clearInterval(burst.current);
+    setBrushPhase(phase);
     let frame = 1;
     setBeat(frame);
     burst.current = setInterval(() => {
@@ -402,12 +431,12 @@ export function WashGame({ level, index, firstToday, assist, done }: { level: nu
         clearInterval(burst.current);
         burst.current = undefined;
         setBeat(0);
-        step(1);
         return;
       }
       setBeat(frame);
       if (frame === 4 || frame === 7) sound.effect(effect);
     }, 70);
+    step(1);
   };
   useIdleAssist(assist, () => {
     if (burst.current !== undefined || live.current.phase === 'done') return;
@@ -438,10 +467,12 @@ export function WashGame({ level, index, firstToday, assist, done }: { level: nu
     step(1);
   };
   const current = sorting.items[state.amount];
-  const brush = state.phase === 'scrub' ? '🧽' : state.phase === 'rinse' ? '🚿' : state.phase === 'dry' ? '🧻' : '✨';
-  const mud = state.phase === 'scrub' ? 1 - beat / 10 : state.phase === 'rinse' ? (8 - beat) / 36 : 0;
-  const bubbles = state.phase === 'scrub' ? beat * 2 : state.phase === 'rinse' ? (8 - beat) * 2 : 0;
-  return <section className="screen adventure washing" data-testid="game-wash" data-phase={state.phase} data-mode={mode}>
+  const phase = beat ? brushPhase : state.phase;
+  const brush = phase === 'scrub' ? '🧽' : phase === 'rinse' ? '🚿' : phase === 'dry' ? '🧻' : '✨';
+  const mud = phase === 'scrub' ? 1 - beat / 10 : phase === 'rinse' ? (beat ? (8 - beat) / 36 : .2) : 0;
+  const bubbles = phase === 'scrub' ? beat * 2 : phase === 'rinse' && beat ? (8 - beat) * 2 : 0;
+  return <section className="screen adventure washing" data-testid="game-wash" data-phase={state.phase} data-mode={mode}
+    onPointerDownCapture={e => result.poke(e, e.currentTarget.querySelector('.wash-target > :first-child'))}>
     <div className="wash-picker">
       <Tap className="ingredient" label="せんしゃ" data-testid="wash-truck" onTap={() => select('truck')}><VehicleArt vehicle="truck" /></Tap>
       <Tap className="ingredient" label="てあらい" data-testid="wash-hands" onTap={() => select('hands')}><span aria-hidden="true" className="emoji">👐</span></Tap>
@@ -453,26 +484,26 @@ export function WashGame({ level, index, firstToday, assist, done }: { level: nu
       {Array.from({ length: sorting.boxes }, (_, box) => <Tap key={box} instant quiet className={`adventure-action sort-box${hint && box === current.box ? ' invite' : ''}`}
         label={['どうぶつの はこ', 'のりものの はこ', 'たべものの はこ'][box]} data-testid={`sort-box-${box}`} onTap={() => sort(box)}>
         <span className="emoji" aria-hidden="true">{SORT_ICONS[box]}</span></Tap>)}
-    </div> : <button type="button" className={`wash-target${beat ? ' washing-active' : ''}`} disabled={state.phase === 'done'} aria-label={state.phase === 'tidy' ? 'はこへ ぽん' : 'ごしごし'} data-testid="wash-target"
+    </div> : <button type="button" className={`wash-target${beat ? ' washing-active' : ''}`} aria-label={state.phase === 'tidy' ? 'はこへ ぽん' : 'ごしごし'} data-testid="wash-target"
       onPointerDown={e => {
         if (mode === 'toys' || e.button !== 0 || !instantOk(e.clientX, e.clientY)) return;
+        guard.claimPress(e.pointerId);
+        if (washing.current !== undefined && washing.current !== e.pointerId && guard.isActive(washing.current)) return;
+        washing.current = e.pointerId;
         setAim(fingerPoint(e));
-        e.currentTarget.setPointerCapture?.(e.pointerId);
-        guard.claimPress(e.currentTarget, e.pointerId);
         wash();
+        try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* Washing counts without capture. */ }
       }} onPointerMove={e => {
-        if (e.buttons && burst.current !== undefined && !guard.held) setAim(fingerPoint(e));
-      }} onClick={e => {
-        if (mode === 'toys') {
-          if (guard.allow(performance.now())) step(1);
-        // The release of a held tap or swipe may land in the next phase.
-        } else if (e.detail === 0) wash();
+        if (washing.current === e.pointerId && guard.isActive(e.pointerId)) setAim(fingerPoint(e));
+      }} onPointerUp={stopWashing} onPointerCancel={stopWashing} onLostPointerCapture={stopWashing} onClick={e => {
+        if (mode === 'toys') step(1);
+        else if (e.detail === 0) wash();
       }}>
       {mode === 'truck' ? <VehicleArt vehicle="truck" muddy={mud} /> : <span aria-hidden="true" className="emoji wash-picture">{mode === 'hands' ? '👐' : '🧺'}</span>}
       {bubbles > 0 && <div className="foam" aria-hidden="true">
         {Array.from({ length: bubbles }, (_, i) => <i key={i} style={{ '--i': i } as CSSProperties} />)}
       </div>}
-      {beat > 0 && state.phase === 'rinse' && <div className="wash-spray" aria-hidden="true">
+      {beat > 0 && phase === 'rinse' && <div className="wash-spray" aria-hidden="true">
         {Array.from({ length: 9 }, (_, i) => <i key={i} style={{ '--i': i } as CSSProperties} />)}
       </div>}
       {beat > 0 && aim && <span className="wash-contact" aria-hidden="true"
@@ -506,6 +537,7 @@ function PackBoxes({ level, seed, done }: { level: number; seed: number; done: (
   const misses = useRef(0);
   const finished = useRef(false);
   const root = useRef<HTMLDivElement>(null);
+  const result = useResult();
   useEffect(() => { void sound.say(['ride.load', 'match.start']); }, []);
   const take = (box: number) => {
     if (finished.current || stays.includes(box)) return;
@@ -525,11 +557,12 @@ function PackBoxes({ level, seed, done }: { level: number; seed: number; done: (
     if (next.length === round.slots.length) {
       finished.current = true;
       void sound.say(['match.done'], 'sparkle');
-      setTimeout(() => done(misses.current), 900);
+      result.start(900, () => done(misses.current));
     }
   };
   const loaded = (box: number) => filled.some(i => samePiece(round.slots[i], round.boxes[box]));
-  return <div className="pack" ref={root} data-testid="pack" data-slots={round.slots.length}>
+  return <div className="pack" ref={root} data-testid="pack" data-slots={round.slots.length}
+    onPointerDownCapture={e => result.poke(e, root.current?.querySelector('.pack-slots') ?? null)}>
     <div className="pack-slots" aria-hidden="true">
       {round.slots.map((s, i) => <span key={i} className={`pack-slot${filled.includes(i) ? ' on' : ''}`} data-slot={i}>
         <ComboShape piece={s} outline={!filled.includes(i)} />

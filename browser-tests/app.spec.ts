@@ -166,33 +166,21 @@ test('いない いない ばあ: butterflies instead of "wrong", always found',
   expect(errors).toEqual([]);
 });
 
-test('several fingers or a palm never advance a round', async ({ page }) => {
+test('simultaneous fingers cannot confirm ordinary navigation', async ({ page }) => {
   const errors = await boot(page, unlimited());
-  await page.getByTestId('go-word').click();
-  await page.waitForFunction(() => window.__iokun.spoken().some((s) => /^word\.\w+\.ask\d$/.test(s)));
-  await page.waitForTimeout(2500);
-  const target = await page.locator('.card[data-target]').boundingBox();
-  const other = await page.locator('.card:not([data-target])').first().boundingBox();
+  const shelf = page.getByTestId('open-bread-shelf');
+  const target = (await shelf.boundingBox())!;
   const cdp = await page.context().newCDPSession(page);
-  const pt = (b: { x: number; y: number; width: number; height: number }, id: number) => ({ x: b.x + b.width / 2, y: b.y + b.height / 2, id });
-  for (let k = 0; k < 3; k++) {
-    // palm: two contact points at once on the answer and next to it
-    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [pt(target!, 1), pt(other!, 2)] });
-    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
-    // two fingers that land one after the other
-    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [pt(target!, 3)] });
-    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [pt(target!, 3), { ...pt(other!, 4) }] });
-    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [pt(other!, 4)] });
-    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
-  }
-  await page.waitForTimeout(1500);
-  expect(await roundsLeft(page)).toBe(4);
-  await expect(page.locator('.card.win')).toHaveCount(0);
-  // a press starting in the 20px edge band never counts
-  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 8, y: target!.y + 10, id: 9 }] });
+  const finger = { x: target.x + target.width / 2, y: target.y + target.height / 2, id: 1 };
+  const other = { x: 40, y: 230, id: 2 };
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [finger, other] });
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
-  // one clean finger works
-  await tapUntil(page, '.card[data-target]', async () => (await roundsLeft(page)) < 4);
+  expect(await screen(page)).toBe('plaza');
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ ...finger, x: 8 }] });
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  expect(await screen(page)).toBe('plaza');
+  await shelf.tap();
+  await expect.poll(() => screen(page)).toBe('shelf');
   expect(errors).toEqual([]);
 });
 

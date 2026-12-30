@@ -150,7 +150,7 @@ export function Parent({ save, photos, onSettings, onWake, onExtra, onSleep, mig
     <div ref={root} className="parent screen" data-adult="" role="dialog" aria-label="保護者メニュー" data-testid="parent">
       <header className="p-head">
         <div>
-          <p className="p-kicker">保護者メニュー　<span data-testid="app-version">v3.1</span></p>
+          <p className="p-kicker">保護者メニュー　<span data-testid="app-version">v3.1.1</span></p>
           <h1><span data-testid="nickname">{label}</span> くんの きょう</h1>
         </div>
         <button type="button" className="p-close" onClick={onClose} data-testid="parent-close">とじる</button>

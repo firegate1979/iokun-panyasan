@@ -207,12 +207,14 @@ describe('<Tap instant>: play objects answer on touch-down', () => {
     expect(onTap).toHaveBeenCalledTimes(1);
     // the finger slides far off and lifts there (pointer capture keeps it ours); the click is the same press
     lift(btn, 600, 100, 1);
-    act(() => { btn.click(); });
+    expect(guard.blocksClick(1, performance.now())).toBe(true);
     expect(onTap).toHaveBeenCalledTimes(1);
+    act(() => { btn.click(); }); // independent keyboard/assistive click
+    expect(onTap).toHaveBeenCalledTimes(2);
     // a palm on the same object while it is pressed is the same press
     touch(btn, 300, 300, 2);
     touch(btn, 320, 330, 3);
-    expect(onTap).toHaveBeenCalledTimes(2);
+    expect(onTap).toHaveBeenCalledTimes(3);
   });
 
   it('ordinary buttons (exits) still wait for the release', () => {

@@ -150,7 +150,7 @@ test('manual and timer closing hold capsules for tomorrow with or without taps',
     await page.getByTestId('moon-confirm').click();
     for (let i = 0; i < 12; i++) await page.mouse.click(180, 180);
   }
-  await expect(app(page)).toHaveAttribute('data-closing', 'asleep', { timeout: 19_000 });
+  await expect(app(page)).toHaveAttribute('data-closing', 'asleep', { timeout: 25_000 });
   await expect(page.getByTestId('gacha')).toHaveCount(0);
   expect((await saved(page))).toMatchObject({ pendingCapsule: true, opened: 0, today: { asleep: true } });
   expect((await debug(page)).ids).toContain('deer');

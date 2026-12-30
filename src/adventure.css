@@ -12,7 +12,7 @@
 .bread-basket .bread-art { width:30px; }
 .sky-day[data-zone=forest] .sky { background:linear-gradient(#8bdfdd,#e8f7ca); }
 .sky-day[data-zone=harbor] .sky { background:linear-gradient(#65c6eb,#fff0c9); }
-.zone-target { width:96px; height:96px; display:grid; place-items:end center; }
+.scene-target.zone-target { width:44px; height:44px; display:grid; place-items:center; }
 .zone-dot { border:2px solid #fff6de; background:#fffbe056; border-radius:50%; width:16px; height:16px; box-shadow:0 0 10px #fff998; }
 .delivery-capsule { position:absolute; z-index:4; bottom:calc(var(--dock) + 24px); right:22px; width:96px; height:96px; background:#ffefd1; }
 .landscape .delivery-capsule { bottom:24px; right:calc(var(--dock) + 22px); }
@@ -336,11 +336,13 @@
 .portrait .kitchen .oven-frame { right: 24%; }
 .dough-ball { translate: var(--dx, 0) var(--dy, 0); transition: translate .12s ease-out, transform .18s ease-out; }
 .bake-destinations { position: absolute; z-index: 3; bottom: max(26px, env(safe-area-inset-bottom));
-  left: calc(var(--safe-l) + 94px); right: var(--safe-r); display: flex; justify-content: center; gap: 10px; }
+  left: calc(var(--safe-l) + 94px); right: var(--safe-r); display: flex; justify-content: center; gap: 10px; pointer-events: none; }
+.bake-destinations > .tap { pointer-events: auto; }
 .bake-destinations .adventure-action { width: clamp(72px, 14vmin, 122px); height: clamp(78px, 15vmin, 126px); }
 .bake-destinations .basket-action { width: clamp(84px, 17vmin, 130px); }
 .bake-destinations .friend { max-width: 100%; max-height: 100%; }
 .serving { display: grid; place-items: center; }
+.munch-touch { position: absolute; inset: 0; z-index: 3; touch-action: none; }
 .munch-scene { position: absolute; z-index: 3; display: grid; place-items: center; left: 50%; top: 44%;
   translate: -50% -50%; width: clamp(180px, 40vmin, 270px); height: clamp(180px, 40vmin, 270px);
   border-radius: 42%; background: radial-gradient(ellipse, #fff8dc 44%, #ffebb98c 69%, transparent 73%); }

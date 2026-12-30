@@ -34,69 +34,67 @@ export function supportsSwitchHaptics() {
 export function Tap({ children, onTap, label, className = '', style, disabled, squish = true, quiet = false, instant = false, multiTouch = false, ...data }: Props) {
   const [native] = useState(supportsSwitchHaptics);
   const [down, setDown] = useState(false);
-  const ref = useRef<HTMLElement | null>(null);
-  // fingers currently pressing this object, and "the click of this press was already answered"
   const pressing = useRef(new Set<number>());
-  const answered = useRef(false);
   const fire = () => {
     if (disabled) return;
     if (!quiet) sound.buzz();
     onTap();
   };
   const release = (e: React.PointerEvent) => {
+    if (!instant && e.type === 'pointerup' && e.pointerType === 'touch' && pressing.current.has(e.pointerId)) {
+      const r = e.currentTarget.getBoundingClientRect();
+      const slop = 8;
+      const inside = e.clientX >= r.left - slop && e.clientX <= r.right + slop &&
+        e.clientY >= r.top - slop && e.clientY <= r.bottom + slop;
+      if (!inside) guard.claimPress(e.pointerId);
+      else if (!e.isPrimary && guard.canConfirm(e.pointerId)) {
+        // Browsers need not synthesize a click for a secondary touch.
+        guard.claimPress(e.pointerId);
+        fire();
+      }
+    }
     pressing.current.delete(e.pointerId);
     if (!pressing.current.size) setDown(false);
   };
   const press = {
     onPointerDown: (e: React.PointerEvent) => {
-      if (disabled) return;
+      if (disabled || e.button !== 0 || !instantOk(e.clientX, e.clientY)) return;
+      for (const id of pressing.current) if (id === e.pointerId || !guard.isActive(id)) pressing.current.delete(id);
+      const nativeInput = native && e.target instanceof HTMLInputElement ? e.target : undefined;
       if (instant) {
-        if (e.button !== 0 || !instantOk(e.clientX, e.clientY) || (!multiTouch && guard.held)) return;
-        const first = pressing.current.size === 0;
-        if (!first && !multiTouch) return;
-        pressing.current.add(e.pointerId);
-        try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* ignore */ }
-        sound.unlock();
-        if (squish) setDown(true);
-        if (!quiet) sound.effect('puni');
-        answered.current = true;
-        guard.claimPress(e.currentTarget, e.pointerId);
-        fire();
-        return;
+        if (pressing.current.size && !multiTouch) {
+          guard.claimPress(e.pointerId);
+          return;
+        }
+        guard.claimPress(e.pointerId, nativeInput);
       }
-      if (!e.isPrimary) return;
+      pressing.current.add(e.pointerId);
+      if (instant) try { (nativeInput ?? e.currentTarget).setPointerCapture(e.pointerId); } catch { /* The press still counts. */ }
       sound.unlock();
       if (squish) setDown(true);
       if (!quiet) sound.effect('puni');
+      if (instant) fire();
     },
     onPointerUp: release,
     onPointerCancel: release,
     onLostPointerCapture: release,
     onPointerLeave: (e: React.PointerEvent) => { if (!instant) setDown(false); else if (e.pointerType === 'mouse') release(e); },
-    // keyboard activation is always its own press
-    onKeyDown: () => { answered.current = false; },
   };
   const cls = `tap ${className}${down ? ' is-down' : ''}`;
-  const click = () => {
-    if (answered.current) {
-      answered.current = false;
-      return;
-    }
-    fire();
-  };
   if (native) {
     return (
-      <label {...data} ref={ref as React.Ref<HTMLLabelElement>} className={`${cls} haptic`} style={style}
+      <label {...data} className={`${cls} haptic`} style={style}
         aria-disabled={disabled || undefined} {...press}
         onClick={(e) => { if (disabled) e.preventDefault(); }}>
-        <input type="checkbox" {...{ switch: '' }} aria-label={label} disabled={disabled} onInput={click} />
+        <input type="checkbox" {...{ switch: '' }} aria-label={label} disabled={disabled}
+          onClick={e => { if (!instant || e.detail === 0) fire(); }} />
         {children}
       </label>
     );
   }
   return (
-    <button {...data} ref={ref as React.Ref<HTMLButtonElement>} type="button" className={cls} style={style}
-      aria-label={label} disabled={disabled} {...press} onClick={click}>
+    <button {...data} type="button" className={cls} style={style}
+      aria-label={label} disabled={disabled} {...press} onClick={fire}>
       {children}
     </button>
   );
@@ -108,19 +106,37 @@ export function HoldButton({ children, onDone, label, ms, className = '', onShor
   [data: `data-${string}`]: string | number | boolean | undefined;
 }) {
   const [p, setP] = useState(0);
+  const owner = useRef<number | 'key' | undefined>(undefined);
   const timer = useRef<number | undefined>(undefined);
   const start = useRef(0);
   const done = useRef(onDone);
   done.current = onDone;
-  useEffect(() => () => { if (timer.current) cancelAnimationFrame(timer.current); }, []);
   const stop = () => {
     if (timer.current) cancelAnimationFrame(timer.current);
     timer.current = undefined;
+    owner.current = undefined;
     setP(0);
   };
+  useEffect(() => {
+    const end = (e: PointerEvent) => {
+      if (owner.current === e.pointerId) stop();
+    };
+    window.addEventListener('pointerup', end);
+    window.addEventListener('pointercancel', end);
+    window.addEventListener('blur', stop);
+    window.addEventListener('pagehide', stop);
+    document.addEventListener('visibilitychange', stop);
+    return () => {
+      if (timer.current) cancelAnimationFrame(timer.current);
+      window.removeEventListener('pointerup', end);
+      window.removeEventListener('pointercancel', end);
+      window.removeEventListener('blur', stop);
+      window.removeEventListener('pagehide', stop);
+      document.removeEventListener('visibilitychange', stop);
+    };
+  }, []);
   const tick = () => {
-    // a second finger or a palm cancels the hold
-    if (guard.held || document.hidden) return stop();
+    if (document.hidden || (typeof owner.current === 'number' && !guard.isActive(owner.current))) return stop();
     const v = Math.min(1, (performance.now() - start.current) / ms);
     setP(v);
     if (v >= 1) {
@@ -133,27 +149,36 @@ export function HoldButton({ children, onDone, label, ms, className = '', onShor
     <button {...data} type="button" className={`hold ${className}`} aria-label={label}
       style={{ ['--p' as string]: p }}
       onPointerDown={(e) => {
-        if (!e.isPrimary || e.button !== 0 || timer.current || !instantOk(e.clientX, e.clientY)) return;
+        if (e.button !== 0 || !instantOk(e.clientX, e.clientY)) return;
+        guard.claimPress(e.pointerId);
+        if (owner.current === 'key' || (owner.current !== undefined && owner.current !== e.pointerId && guard.isActive(owner.current))) return;
+        stop();
+        owner.current = e.pointerId;
         sound.unlock();
+        sound.effect('soft');
+        setP(.04);
         start.current = performance.now();
         try { (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId); } catch { /* ignore */ }
-        guard.claimPress(e.currentTarget, e.pointerId);
         timer.current = requestAnimationFrame(tick);
       }}
-      onPointerUp={() => {
-        if (timer.current && !guard.held) onShort?.();
+      onPointerUp={e => {
+        if (owner.current !== e.pointerId) return;
+        if (timer.current) onShort?.();
         stop();
-      }} onPointerCancel={stop} onLostPointerCapture={stop}
+      }} onLostPointerCapture={e => { if (owner.current === e.pointerId) stop(); }}
       onKeyDown={(e) => {
         if (e.key !== 'Enter' && e.key !== ' ') return;
         e.preventDefault();
-        if (e.repeat || timer.current) return;
+        if (e.repeat || owner.current !== undefined) return;
+        owner.current = 'key';
         sound.unlock();
+        sound.effect('soft');
+        setP(.04);
         start.current = performance.now();
         timer.current = requestAnimationFrame(tick);
       }}
-      onKeyUp={(e) => { if (e.key === 'Enter' || e.key === ' ') stop(); }}
-      onBlur={stop}
+      onKeyUp={(e) => { if (owner.current === 'key' && (e.key === 'Enter' || e.key === ' ')) stop(); }}
+      onBlur={() => { if (owner.current === 'key') stop(); }}
       onContextMenu={(e) => e.preventDefault()}>
       <span className="hold-ring" aria-hidden="true" />
       {children}

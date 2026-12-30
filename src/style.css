@@ -45,7 +45,7 @@ svg { display: block; width: 100%; height: 100%; }
     radial-gradient(1.5px 1.5px at 86% 30%, #fff8c8 50%, transparent 51%), radial-gradient(2px 2px at 40% 40%, #fff 50%, transparent 51%); }
 .sky-night .sky .stars { opacity: .9; }
 
-.plaza-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+.plaza-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: pointer; }
 .no3d { position: absolute; left: 50%; top: 40%; width: 40vmin; height: 40vmin; transform: translate(-50%, -50%); }
 
 /* ---------- toddler buttons ---------- */
@@ -314,7 +314,7 @@ label.haptic { display: inline-grid; place-items: center; }
 /* The buttons follow the projected 3D objects and enlarge their touch targets. */
 .scene-target { position: absolute; z-index: 4; width: 96px; height: 96px; translate: -50% -50%; border-radius: 32px; }
 .scene-target .emoji { font-size: 60px; }
-.daybed-target { left: 26%; top: 62%; }
+.scene-target.daybed-target { left: 26%; top: 62%; width: 70px; height: 54px; }
 .shutter-target { left: 50%; top: 40%; }
 .nap-sun, .moon-confirm { position: absolute; z-index: 9; width: 96px; height: 96px; border-radius: 50%; display: grid; place-items: center; }
 .nap-sun { top: var(--safe-t); left: 50%; translate: -50%; background: #ffedac; box-shadow: 0 5px 0 #deb268, 0 0 28px #ffed9c; }
@@ -367,16 +367,20 @@ label.haptic { display: inline-grid; place-items: center; }
 .hider-box { position: absolute; left: -25%; right: -25%; top: -80%; bottom: 0; overflow: hidden; pointer-events: none; z-index: 1; }
 .hider-box > .hider { bottom: 5.6%; }
 
-.hold.play-home { z-index: 28; left: var(--safe-l); bottom: var(--safe-b); }
-.play-home::after { content: ""; position: absolute; inset: -10px; border-radius: 50%; }
+.hold.play-home { z-index: 28; left: max(20px, var(--safe-l)); bottom: max(20px, var(--safe-b)); }
 .p-work-switch { min-height: 48px; }
 .p-row button, .p-presets button { min-height: 48px; }
 .idle-beckon { animation: idle-beckon .85s ease-in-out; }
 @keyframes idle-beckon { 40% { rotate: -5deg; translate: 0 -7px; } 70% { rotate: 4deg; } }
+.result-poke { animation: result-poke .34s ease-out !important; }
+@keyframes result-poke { 25% { scale: 1.08 .92; } 65% { scale: .97 1.05; } }
+@media (prefers-reduced-motion: reduce) { .result-poke { animation-name: result-glow !important; } }
+@keyframes result-glow { 40% { filter: brightness(1.15); } }
 @media (prefers-reduced-motion: reduce) { .idle-beckon { animation: none; outline: 3px solid #f3cf83; } }
 .bread-showcase { position: absolute; z-index: 2; display: flex; width: max-content; padding: 3px 6px;
   gap: 4px; background: #c08259; border: 2px solid #ffddaf; border-radius: 7px;
-  left: 59%; top: 42%; translate: -50% -50%; }
+  left: 59%; top: 42%; translate: -50% -50%; pointer-events: none; }
+.bread-showcase .bread-touch { pointer-events: auto; }
 .bread-showcase .bread-art { width: clamp(19px, 3.5vmin, 34px); }
 
 .routine .bedtime-hands { display: grid; place-items: center; width: 62px; height: 62px; border-radius: 18px; font-size: 40px; background: #ffe0b0; }

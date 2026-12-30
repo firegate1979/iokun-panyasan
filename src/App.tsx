@@ -25,7 +25,6 @@ import { ARRIVAL_GUEST, bakeOrder, journey, orderMatched, type Bread, type Journ
 import { prefetchVoicePack } from './audio/packs';
 import { WorldHost, type Phase } from './three/plaza';
 import { Bun, HouseIcon, Moon, PeekIcon, PickupIcon, WordCardIcon } from './ui/art';
-import { speak } from './ui/fx';
 import { HoldButton, HomeButton, Tap } from './ui/Tap';
 import { bindIoCloud, ioCloud } from './cloud/ioCloud';
 import { CloudLoading, CloudPanel } from './cloud/ui';
@@ -33,10 +32,11 @@ import { usePwaUpdate } from './pwaUpdate';
 import { Picnic, PicnicInvite } from './screens/Picnic';
 import { eligiblePicnic, finishPicnic, observeRound, picnicForm, skipPicnic } from './picnic/local';
 import { useIdleBeckon } from './screens/useIdleAssist';
+import { instantOk } from './input/guard';
 import type { Form, Probe } from './picnic/protocol';
 
 type Screen = 'plaza' | GameKind | 'gacha' | 'night' | 'music' | 'picnic' | 'serve' | 'shelf';
-type NightStage = 'close' | 'train' | 'tuck' | 'asleep';
+type NightStage = 'close' | 'shutting' | 'train' | 'tuck' | 'asleep';
 type Closing = 'open' | 'yokoku' | 'last';
 type Gate = 'none' | 'math' | 'parent';
 const sampleClock = () => ({ wall: Date.now(), mono: performance.now() });
@@ -113,18 +113,17 @@ export default function App() {
   const [nap, setNap] = useState<'none' | 'waiting' | 'sleeping'>('none');
   const [confirmMoon, setConfirmMoon] = useState(false);
   const [migrated, setMigrated] = useState(false);
-  const [assist, setAssist] = useState(false);
   const [finale, setFinale] = useState(false);
   const [bandFinale, setBandFinale] = useState(false);
   const [delivering, setDelivering] = useState(false);
   const delivery = useRef(false);
   const request = useRef(false);
   const grace = useRef<number | null>(null);
-  const nightRun = useRef(0);
+  const lastInput = useRef(performance.now());
   const clock = useRef({ sample: sampleClock(), eligible: !document.hidden && screen !== 'night', checkpoint: performance.now() });
   const [zoneTargets, setZoneTargets] = useState<ReturnType<WorldHost['zoneTargets']>>([]);
   const [targets, setTargets] = useState<{ daybed?: [number, number]; shutter?: [number, number]; showcase?: [number, number] }>({});
-  const sky: Phase = night === 'tuck' || night === 'asleep' || night === 'train' || (save.zone === 'camp' && !night) ? 'night' : night === 'close' || closing !== 'open' ? 'evening' : 'day';
+  const sky: Phase = night === 'tuck' || night === 'asleep' || night === 'train' || (save.zone === 'camp' && !night) ? 'night' : night || closing !== 'open' ? 'evening' : 'day';
   const [photos, setPhotos] = useState<PhotoSlot[]>([]);
   const [photoError, setPhotoError] = useState<string>();
   const [no3d, setNo3d] = useState(false);
@@ -133,6 +132,7 @@ export default function App() {
   const canvas = useRef<HTMLCanvasElement>(null);
   const plaza = useRef<WorldHost | null>(null);
   const nightBusy = useRef(false);
+  const cancelNightTimers = useRef(() => {});
   const greeted = useRef(false);
   const vp = useViewport();
   const landscape = vp.w > vp.h * 1.1;
@@ -144,21 +144,15 @@ export default function App() {
     sound.setNap(false);
   }, []);
 
-  const finishNight = useCallback(async (lastFriend?: string) => {
-    const run = nightRun.current;
+  const finishNight = useCallback((lastFriend?: string) => {
     setNight('asleep');
-    if (lastFriend) await speak(cues.goodnight(lastFriend, true), 900, 'whoosh');
-    if (run !== nightRun.current) return;
-    await speak(cues.allAsleep(), 1500, 'chime');
-    if (run !== nightRun.current) return;
     const next = saveRef.current.settings.nextUp;
-    if (next !== 'none') await speak(cues.nextUp(next), 1200);
-    if (run === nightRun.current) sound.setMusic('off');
+    void sound.say([...(lastFriend ? cues.goodnight(lastFriend, true) : []), ...cues.allAsleep(),
+      ...(next !== 'none' ? cues.nextUp(next) : [])], 'chime');
   }, []);
 
   const beginClose = useCallback(() => {
     if (screenRef.current === 'night' || delivery.current) return false;
-    nightRun.current++;
     endNap();
     sound.hush();
     advance({ type: 'yard' });
@@ -175,20 +169,22 @@ export default function App() {
     return true;
   }, [advance, endNap, setSave]);
 
-  const shutShop = async () => {
+  const shutShop = () => {
     if (nightBusy.current) return;
     if (screenRef.current !== 'night' && !beginClose()) return;
     nightBusy.current = true;
-    const run = nightRun.current;
     plaza.current?.setShutter(false, true);
-    await speak(cues.closing(), 820, 'crank', 2000);
-    if (run !== nightRun.current) return;
+    setNight('shutting');
+    void sound.say(cues.closing(), 'crank');
+  };
+
+  const startNightTrain = () => {
     prefetchVoicePack('camp');
     setNight('train');
-    const speech = speak(['night.train'], 2500, 'chime', 3300);
-    const rails = setInterval(() => sound.effect('rail'), 1300);
-    try { await speech; } finally { clearInterval(rails); }
-    if (run !== nightRun.current) return;
+    void sound.say(['night.train'], 'chime');
+  };
+
+  const arriveAtBed = () => {
     plaza.current?.setZone('camp');
     const guest = saveRef.current.lastGuest;
     const names = plaza.current?.startBedtime(4, guest) ?? [];
@@ -199,11 +195,11 @@ export default function App() {
   };
 
   const resetNight = useCallback(() => {
-    nightRun.current++;
+    cancelNightTimers.current();
+    sound.hush();
     nightBusy.current = false;
     request.current = false;
     grace.current = null;
-    setAssist(false);
     setConfirmMoon(false);
     setClosing('open');
     setNight(null);
@@ -226,7 +222,7 @@ export default function App() {
     request.current = true;
     if (screenRef.current === 'night') return;
     setClosing('last');
-    if (!deliveryDone.current) beginClose();
+    if (!deliveryDone.current && screenRef.current !== 'serve') beginClose();
   };
 
   // ---------------------------------------------------------------- plaza
@@ -302,7 +298,7 @@ export default function App() {
   const shutterReady = screen === 'plaza' && closing === 'last' && !delivering;
   useEffect(() => {
     plaza.current?.setPhase(sky);
-    if (!nightBusy.current) plaza.current?.setShutter(shutterReady || night === 'close', night === 'tuck' || night === 'asleep');
+    plaza.current?.setShutter(shutterReady || night === 'close', night === 'shutting' || night === 'train' || night === 'tuck' || night === 'asleep');
   }, [sky, shutterReady, night]);
 
   const roster = useMemo<CastId[]>(() => {
@@ -316,7 +312,7 @@ export default function App() {
     plaza.current?.setPhotos(photos.map((p) => p.url));
   }, [photos]);
   useEffect(() => {
-    const on = (screen === 'plaza' || (screen === 'night' && (night === 'close' || night === 'tuck'))) && gate === 'none';
+    const on = (screen === 'plaza' || (screen === 'night' && (night === 'close' || night === 'shutting' || night === 'tuck'))) && gate === 'none';
     plaza.current?.setActive(on);
   }, [screen, night, gate]);
 
@@ -411,10 +407,7 @@ export default function App() {
       storeSave(saveRef.current);
       if (flush || !document.hidden) ioCloud.committed('io');
     }
-    if (!eligible) {
-      setAssist(false);
-      return;
-    }
+    if (!eligible) return;
 
     const left = remainingMs(time, local.settings.timeLimit);
     const phase = request.current || left === 0 ? 'last' : left <= WARNING_MS ? 'yokoku' : 'open';
@@ -428,12 +421,12 @@ export default function App() {
     }
     if (phase === 'last') {
       const started = grace.current ??= next.mono;
-      setAssist(next.mono - started >= 900);
-      if (!deliveryDone.current && (request.current || next.mono - started >= 3200)) beginClose();
-    } else {
-      grace.current = null;
-      setAssist(false);
-    }
+      const inPlaza = screenRef.current === 'plaza';
+      const inMeal = deliveryDone.current || screenRef.current === 'serve';
+      const inMotion = tripRef.current.stage === 'travel' || tripRef.current.stage === 'oven';
+      const idle = next.mono - Math.max(started, lastInput.current) >= 8000;
+      if (!inMeal && (request.current || (inPlaza ? next.mono - started >= 3200 : idle && !inMotion))) beginClose();
+    } else grace.current = null;
   };
   const tickRef = useRef(tick);
   tickRef.current = tick;
@@ -452,6 +445,7 @@ export default function App() {
 
   useEffect(() => {
     const input = () => {
+      lastInput.current = performance.now();
       sound.unlock();
       if (!greeted.current) {
         greeted.current = true;
@@ -466,6 +460,9 @@ export default function App() {
       if (document.hidden) setConfirmMoon(false);
       tickRef.current(true);
     };
+    const moving = (e: PointerEvent) => {
+      if (e.buttons && instantOk(e.clientX, e.clientY)) lastInput.current = performance.now();
+    };
     const hide = () => {
       tickRef.current(true);
       clock.current.eligible = false;
@@ -473,6 +470,7 @@ export default function App() {
     const show = () => tickRef.current(true);
     const timer = setInterval(() => tickRef.current(), 250);
     window.addEventListener('pointerdown', input, true);
+    window.addEventListener('pointermove', moving, true);
     window.addEventListener('keydown', input, true);
     window.addEventListener('pagehide', hide);
     window.addEventListener('pageshow', show);
@@ -480,6 +478,7 @@ export default function App() {
     return () => {
       clearInterval(timer);
       window.removeEventListener('pointerdown', input, true);
+      window.removeEventListener('pointermove', moving, true);
       window.removeEventListener('keydown', input, true);
       window.removeEventListener('pagehide', hide);
       window.removeEventListener('pageshow', show);
@@ -546,7 +545,7 @@ export default function App() {
   const recordRound = (s: Save, kind: GameKind, result: RoundResult, trackFirstTry = true) => {
     const level = playedLevel(s, kind, position);
     const played = result.level ?? level;
-    const assisted = result.assisted || grace.current !== null || request.current;
+    const assisted = result.assisted || request.current;
     const firstTry = assisted ? undefined : result.firstTry;
     const practiced = assisted || courseWarmup(s, kind, position) || played !== level
       ? s : recordOutcome(s, kind, result.firstTry);
@@ -603,7 +602,8 @@ export default function App() {
     if (screenRef.current !== kind || sessionRef.current !== sessionId) return;
     tickRef.current(false);
     setSave((s) => {
-      observeRound(s.cloudEpoch, kind, r.level ?? playedLevel(s, kind, position), r.assisted || grace.current !== null || request.current ? undefined : r.firstTry, r.assisted || grace.current !== null || request.current ? undefined : r.observation);
+      const assisted = r.assisted || request.current;
+      observeRound(s.cloudEpoch, kind, r.level ?? playedLevel(s, kind, position), assisted ? undefined : r.firstTry, assisted ? undefined : r.observation);
       let n = recordRound(s, kind, r);
       for (const w of r.words ?? []) n = learnWord(noteWord(n, w), w, 'touch');
       if (r.count) n = noteCount(n, r.count);
@@ -618,7 +618,7 @@ export default function App() {
   };
 
   const finishBake = (breads: Bread[], firstTry?: boolean, observed = firstTry) => setSave(s => {
-    if (grace.current === null && !request.current) observeRound(s.cloudEpoch, 'bake', playedLevel(s, 'bake', position), observed);
+    if (!request.current) observeRound(s.cloudEpoch, 'bake', playedLevel(s, 'bake', position), observed);
     const n = recordRound(s, 'bake', { firstTry });
     const baked = breads.reduce(showcaseBread, course ? completeCourseRound(n, course, round) : finishSession(n, 'bake', false));
     if (!course) return baked;
@@ -634,7 +634,7 @@ export default function App() {
   };
 
   const onOpened = () => {
-    if (screenRef.current !== 'gacha' || prizeProgress(saveRef.current) >= PRIZES.length || request.current || remainingMs(saveRef.current.playTime, saveRef.current.settings.timeLimit) === 0 || !saveRef.current.pendingCapsule) return;
+    if (screenRef.current !== 'gacha' || prizeProgress(saveRef.current) >= PRIZES.length || request.current || !saveRef.current.pendingCapsule) return;
     const prize = prizeAt(prizeProgress(saveRef.current));
     delivery.current = !!plaza.current;
     setDelivering(delivery.current);
@@ -670,7 +670,7 @@ export default function App() {
       // L0 counts the trip itself; L1/L2 a horn or crossing on the way; L3/L4 packing the marked boxes right away
       const firstTry = level <= 0 ? true : level >= 3 ? (state.packed ? state.packMisses === 0 : undefined) :
         state.signals >= 1 ? true : undefined;
-      if (grace.current === null && !request.current) observeRound(s.cloudEpoch, 'ride', level, firstTry);
+      if (!request.current) observeRound(s.cloudEpoch, 'ride', level, firstTry);
       const n = recordRound(s, 'ride', { firstTry }, false);
       const practiced = course ? completeCourseRound(n, course, round) : finishSession(n, 'ride', false);
       const visited = visitZone(delivered ? { ...practiced, lastGuest: ARRIVAL_GUEST[state.to] } : practiced, state.to, delivered);
@@ -710,17 +710,24 @@ export default function App() {
   const nightStep = useRef(shutShop);
   nightStep.current = shutShop;
   useEffect(() => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let rails: ReturnType<typeof setInterval> | undefined;
     if (night === 'close') {
-      const timer = setTimeout(() => void nightStep.current(), 2200);
-      return () => clearTimeout(timer);
-    }
-    if (night === 'tuck') {
-      const timer = setTimeout(() => {
+      timer = setTimeout(() => nightStep.current(), 2200);
+    } else if (night === 'shutting') {
+      timer = setTimeout(startNightTrain, 820);
+    } else if (night === 'train') {
+      rails = setInterval(() => sound.effect('rail'), 1300);
+      timer = setTimeout(arriveAtBed, 2500);
+    } else if (night === 'tuck') {
+      timer = setTimeout(() => {
         plaza.current?.sleepAll();
-        void finishNight();
+        finishNight();
       }, 6200);
-      return () => clearTimeout(timer);
     }
+    const cancel = () => { clearInterval(rails); clearTimeout(timer); };
+    cancelNightTimers.current = cancel;
+    return cancel;
   }, [night, finishNight]);
 
   const friends = useMemo(() => [
@@ -779,12 +786,12 @@ export default function App() {
     bake: <PickupIcon play="bake" />, music: <BandIcon /> };
   const roundKey = `${sessionId}-${round}`;
   const first = round === 0 || !!course && course[round - 1] !== screen;
-  const stepAssist = assist && gate === 'none';
+  const stepAssist = false;
   const guest = guests[Math.floor(Date.parse(save.today.day) / 86_400_000) % guests.length] ?? 'rabbit';
   const eater = friends[(round + sessionId * 3) % friends.length] ?? 'bear';
   const recordWord = (id: string, outcome: Parameters<typeof learnWord>[2]) => {
     if (screenRef.current !== 'word' || sessionRef.current !== sessionId) return;
-    setSave(s => learnWord(s, id, request.current || grace.current !== null ? 'touch' : outcome), false);
+    setSave(s => learnWord(s, id, request.current ? 'touch' : outcome), false);
   };
   const playable = closing !== 'last' && !cloudLoading && !delivering;
   const openBand = (isFinale = false) => {
@@ -795,10 +802,6 @@ export default function App() {
     if (isFinale) setFinale(false);
     setScreen('music');
   };
-  useEffect(() => {
-    if ((screen === 'music' || screen === 'gacha' || screen === 'shelf') && closing === 'last') setScreen('plaza');
-    if (screen === 'picnic' && closing === 'last') leavePicnic();
-  }, [screen, closing, leavePicnic]);
   const targetStyle = (point?: [number, number]) => point ? { left: point[0], top: point[1] } : undefined;
 
   const returnHome = () => {
@@ -809,6 +812,7 @@ export default function App() {
   };
   const chooseBreadTrip = () => {
     if (tripRef.current.stage !== 'baked' || screenRef.current !== 'bake' || request.current) return;
+    if (remainingMs(saveRef.current.playTime, saveRef.current.settings.timeLimit) === 0) return;
     const bread = tripRef.current.bread;
     const to = deliveryStop(saveRef.current);
     setSave(s => {
@@ -833,7 +837,7 @@ export default function App() {
     setScreen('serve');
   };
   const appRef = useRef<HTMLDivElement>(null);
-  useIdleBeckon(appRef, `${screen}-${roundKey}-${trip.stage}`, gate === 'none' && screen !== 'night' && closing === 'open');
+  useIdleBeckon(appRef, `${screen}-${roundKey}-${trip.stage}`, gate === 'none' && screen !== 'night' && (screen !== 'plaza' || closing === 'open'));
 
   return (
     <div ref={appRef} className={`app sky-${sky}${landscape ? ' landscape' : ' portrait'}`} style={{ ['--dock' as string]: `${dock}px` }} data-screen={screen} data-zone={zone} data-closing={night ?? closing} data-nap={nap}>
@@ -926,14 +930,14 @@ export default function App() {
           setTrip(finished);
         }} />}
       {screen === 'bake' && (trip.stage === 'knead' || (trip.stage === 'top' && level('bake') < 5) || trip.stage === 'oven' || trip.stage === 'baked') &&
-        <Kitchen state={trip} unlocked={decosUnlocked(shownOpened)} level={level('bake')} visit={roundSeed(save, 'bake')} act={advance} guest={guest} onServe={serveBread} onDeliver={chooseBreadTrip}
+        <Kitchen state={trip} unlocked={decosUnlocked(shownOpened)} level={level('bake')} visit={roundSeed(save, 'bake')} act={advance} guest={guest} onServe={serveBread} onDeliver={closing === 'last' ? undefined : chooseBreadTrip}
           close={() => course && trip.stage === 'baked' ? nextRound('bake') : exitTrip()} assist={stepAssist} />}
       {screen === 'ride' && 'vehicle' in trip &&
         <Ride state={trip} level={level('ride')} seed={roundSeed(save, 'ride')} travelMs={course ? 8000 : undefined} act={advance} close={exitTrip} deliver={deliverBread} assist={stepAssist} munching={munching} onMunched={() => afterMeal.current()} />}
       {screen === 'serve' && serving && <section className="screen game-screen serving">
         <Munch {...serving} done={() => afterMeal.current()} />
       </section>}
-      {gate === 'none' && closing !== 'last' && screen !== 'plaza' && screen !== 'night' &&
+      {gate === 'none' && screen !== 'plaza' && screen !== 'night' &&
         <HomeButton className="play-home" label="ひろばへ もどる"
           data-testid={screen === 'music' || screen === 'gacha' ? 'adventure-exit' : 'journey-back'} onDone={returnHome} />}
       {screen === 'match' && (level('match') >= 5

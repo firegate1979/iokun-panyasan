@@ -1,6 +1,7 @@
 // 🌿 いない いない ばあ・どこかな？ — the hiding moment is always shown; a wrong
 // bush gives a butterfly, then the friend's ears pop up. Always ends in "ばあ！".
 import { useIdleAssist } from './useIdleAssist';
+import { useResult } from './useResult';
 import { useEffect, useRef, useState } from 'react';
 import { BAA_HOLD, calleeOf, cues } from '../audio/lines';
 import { sound } from '../audio/sound';
@@ -32,6 +33,10 @@ export function PeekGame({ level, friends, first, assist, onRound, tent = false 
   const oldSpot = round.swap ? slotsAfterSwap(round)[round.targetSpot] : undefined;
   const oldSpotTap = useRef(false);
   const root = useRef<HTMLDivElement>(null);
+  const result = useResult();
+  const revealTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const butterflyTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(() => () => { clearTimeout(revealTimer.current); clearTimeout(butterflyTimer.current); }, []);
   const [where] = useState(() => cues.where(round.target));
 
   useEffect(() => {
@@ -87,8 +92,11 @@ export function PeekGame({ level, friends, first, assist, onRound, tent = false 
   }, [first, round.level, round.target, round.swap, round.secondSwap, where]);
 
   const touch = async (spot: number, assisted = false) => {
-    if (settled.current) return;
     const el = root.current?.querySelector(`[data-spot="${spot}"]`) ?? null;
+    if (settled.current) {
+      anim(el, 'wobble');
+      return;
+    }
     if (!hidingDone.current) {
       // During the brief hiding/swap animation, rustle the bush so taps always feel alive.
       anim(el, 'wobble');
@@ -101,17 +109,17 @@ export function PeekGame({ level, friends, first, assist, onRound, tent = false 
     setPlay(next);
     if (res.kind === 'found') {
       settled.current = true;
+      const reveal = () => {
+        setShown((s) => [...s, spot]);
+        burst(el);
+        void sound.say(cues.baa(round.target), 'peek');
+        result.start(1700, () => onRound({ firstTry: assisted ? undefined : round.spots === 1 ? true : res.firstTry,
+          observation: oldSpot === undefined ? undefined : { key: 'preSwapTap', hit: oldSpotTap.current } }));
+      };
       if (round.level <= 0) {
-        // the classic: いなーい、いなーい…… (hold) → the friend's own ばあっ！ → みーつけた！
-        await speak(cues.inai(), 600);
-        // the hold: silence, then the reveal chime lands just before the friend's voice
-        await wait((BAA_HOLD - EFFECT_LEAD.peek) * 1000);
-      }
-      setShown((s) => [...s, spot]);
-      burst(el);
-      await speak(cues.baa(round.target), 1700, 'peek');
-      onRound({ firstTry: assisted ? undefined : round.spots === 1 ? true : res.firstTry,
-        observation: oldSpot === undefined ? undefined : { key: 'preSwapTap', hit: oldSpotTap.current } });
+        void sound.say(cues.inai());
+        revealTimer.current = setTimeout(reveal, 600 + (BAA_HOLD - EFFECT_LEAD.peek) * 1000);
+      } else reveal();
       return;
     }
     // Never lock other bushes while the wrong-bush narration plays.
@@ -123,7 +131,8 @@ export function PeekGame({ level, friends, first, assist, onRound, tent = false 
       });
     } else {
       setFly(spot);
-      setTimeout(() => setFly(null), 1600);
+      clearTimeout(butterflyTimer.current);
+      butterflyTimer.current = setTimeout(() => setFly(null), 1600);
       void sound.say(cues.butterfly(), 'flutter');
     }
   };
@@ -133,6 +142,7 @@ export function PeekGame({ level, friends, first, assist, onRound, tent = false 
   const spots = Array.from({ length: round.spots }, (_, i) => i);
   return (
     <div className={`game peek spots-${round.spots}${round.swap ? ' shuffle' : ''}`} ref={root} data-level={round.level}
+      onPointerDownCapture={e => result.poke(e, root.current?.querySelector('[data-target] .hider') ?? null)}
       data-swapped={shuffles > 0 || undefined} data-shuffles={shuffles}>
       <div className="bushes">
         {spots.map((i) => {

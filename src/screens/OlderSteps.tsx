@@ -1,5 +1,5 @@
 import { sharesOne } from '../picnic/protocol';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type PointerEvent, type ReactNode } from 'react';
 import type { Step } from '../audio/lines';
 import { sound } from '../audio/sound';
 import { coreWords, offlineWordContent } from '../audio/packs';
@@ -10,6 +10,7 @@ import { Bun } from '../ui/art';
 import { Friend, type FriendKey } from '../ui/Friend';
 import { Tap } from '../ui/Tap';
 import { useIdleAssist } from './useIdleAssist';
+import { useResult } from './useResult';
 import { BreadArt, ComboShape, Munch, WashGame } from './Journey';
 import { WordPicture, type RecordWord, type RoundResult } from './WordGame';
 import { wait } from '../ui/fx';
@@ -24,11 +25,11 @@ function useSteps(targets: readonly number[], assist: boolean, done: (firstTry?:
   const finish = useRef(done);
   finish.current = done;
   const complete = state.step === targets.length;
+  const result = useResult();
   useEffect(() => {
     if (!complete) return;
     void sound.say([reward], 'sparkle');
-    const timer = setTimeout(() => finish.current(state.assisted ? undefined : !state.helped), 850);
-    return () => clearTimeout(timer);
+    result.start(850, () => finish.current(state.assisted ? undefined : !state.helped));
   }, [complete, reward, state.assisted, state.helped]);
   const choose = (index: number, assisted = false) => {
     const prev = current.current;
@@ -44,7 +45,8 @@ function useSteps(targets: readonly number[], assist: boolean, done: (firstTry?:
   };
   useIdleAssist(assist, () => choose(targets[current.current.step], true));
   const target = targets[state.step];
-  return { ...state, complete, choose, target, faded: (index: number) => state.misses >= 2 && index !== target };
+  const poke = (e: PointerEvent) => result.poke(e, e.currentTarget.querySelector('.chosen, .step-example, .step-options'));
+  return { ...state, complete, choose, target, poke, faded: (index: number) => state.misses >= 2 && index !== target };
 }
 
 function Options({ children, label, pictures }: { children: ReactNode; label: string; pictures?: boolean }) {
@@ -68,7 +70,7 @@ export function NumberFeed({ seed, assist, eater, bread, first, onRound }: Round
   const play = useSteps([count], assist, firstTry => { result.current = { firstTry }; setMeal(true); }, 'praise.pittanko', [say]);
   useEffect(() => { void sound.say([...(first ? ['intro.feed'] : []), say]); }, [first, say]);
   if (meal) return <Munch bread={bread} guest={eater} done={() => onRound({ count, ...result.current })} />;
-  return <div className="game older-step count-step" data-level={6}>
+  return <div className="game older-step count-step" data-level={6} onPointerDownCapture={play.poke}>
     <div className="step-example number-example">
       <Friend k={eater} size={118} />
       <NumberPlate count={count} />
@@ -149,7 +151,7 @@ export function MatchOlder({ level, seed, assist, first, onRound }: RoundProps &
     <path d={`M4 52h${51 + size * 35}V29H30V16H15v13H4Z`} fill="#58ac99" stroke="#27645a" strokeWidth="3" />
     <circle cx="19" cy="53" r="10" fill="#573746" /><circle cx={41 + size * 34} cy="53" r="10" fill="#573746" />
   </svg> : <span className="size-bun" style={{ width: `${43 + size * 18}%` }}><Bun /></span>;
-  return <section className="screen older-step match-step" data-testid="game-match" data-level={level}>
+  return <section className="screen older-step match-step" data-testid="game-match" data-level={level} onPointerDownCapture={play.poke}>
     {shelf ? <div className="shelf-pair">
       <div className="step-shelf model" aria-label="おてほん">
         {indices(4).map(i => <span className="shelf-cell" key={i}>{i === target && <ComboShape piece={piece} />}</span>)}
@@ -207,7 +209,7 @@ function SortOlder({ seed, assist, onRound, wash }: RoundProps & { wash: () => v
     if (!item) return;
     void sound.say([...(play.step === 0 ? ['wash.tidy'] : []), `word.${item.id}.name`]);
   }, [item, play.step]);
-  return <section className="screen older-step wash-step" data-testid="game-wash" data-level={5}>
+  return <section className="screen older-step wash-step" data-testid="game-wash" data-level={5} onPointerDownCapture={play.poke}>
     <div className="step-example">
       <Tap className="older-wash-switch" label="あわあわ ごしごし" data-testid="wash-sensory" onTap={wash}>
         <span className="emoji" aria-hidden="true">🫧</span>
@@ -272,7 +274,7 @@ function ErrandCards({ pool, assist, first, onRound, onWord }: Omit<RoundProps, 
     onWord?.(cards[i].id, i !== play.target ? 'touch' : play.misses || preview ? 'support' : 'independent');
     play.choose(i);
   };
-  return <div className="game older-step word-step" data-level={5}>
+  return <div className="game older-step word-step" data-level={5} onPointerDownCapture={play.poke}>
     <div className="step-example">
       <Tap instant quiet label="もういちど きく" className="step-choice step-listen" data-picture="🔊"
         disabled={play.complete} onTap={() => void startCall()}>{null}</Tap>
@@ -319,7 +321,7 @@ export function BakeOlder({ seed, assist, onRound, guest }: Omit<RoundProps, 'on
     show(false);
   };
   useEffect(() => { void replay(true); }, []);
-  return <section className="screen older-step bake-step" data-testid="bake-pair" data-level={5}>
+  return <section className="screen older-step bake-step" data-testid="bake-pair" data-level={5} onPointerDownCapture={play.poke}>
     <div className="step-example bake-pair">
       {order.map((i, step) => <Tap instant quiet className="order-friend" key={i} data-active={step === requested}
         label="やきたてを どうぞ" data-testid={`pair-friend-${step}`}
@@ -353,7 +355,7 @@ export function CoupleCars({ seed, done }: { seed: number; done: (misses: number
   const targets = [0, 1, 2];
   const play = useSteps(targets, false, firstTry => done(firstTry ? 0 : 1), 'match.done', ['match.help']);
   useEffect(() => { void sound.say(['match.start']); }, []);
-  return <div className="older-step coupling-step" data-testid="couple-cars" data-level={5}>
+  return <div className="older-step coupling-step" data-testid="couple-cars" data-level={5} onPointerDownCapture={play.poke}>
     <div className="carriage-model" aria-label="おてほん">{cars.map((c, i) => <Carriage key={i} piece={c} />)}</div>
     <div className="carriage-track" aria-label="つなぐ ところ">{targets.map(i =>
       <span key={i} data-active={play.step === i}>{i < play.step && <Carriage piece={cars[i]} />}</span>)}</div>

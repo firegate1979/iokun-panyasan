@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { chibiIds, type CastId, type ChibiId } from '../characters';
 import { DECO_NAME, type DecoId, type Prize } from '../logic/gacha';
 import { ZoneStage } from './zones';
-import { instantOk } from '../input/guard';
+import { guard, instantOk } from '../input/guard';
 import type { Zone } from '../logic/journey';
 import { bake, group, Kit } from './kit';
 import { airshipOrbit } from '../logic/heading';
@@ -117,7 +117,8 @@ export class WorldHost {
   private fps = 0;
   private parade = 18;
   private halfW = 4;
-  private pressed?: Actor;
+  private pressed = new Map<number, Actor>();
+  private mouseRelease?: { actor: Actor; id: number; x: number; y: number; at: number };
   private zzzTex = zzzTexture();
   private reduced = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
   private ray = new THREE.Raycaster();
@@ -156,6 +157,12 @@ export class WorldHost {
     this.actors.push(ship);
     canvas.addEventListener('pointerdown', this.onDown);
     canvas.addEventListener('click', this.onClick);
+    window.addEventListener('pointerup', this.onRelease);
+    window.addEventListener('pointercancel', this.onCancel);
+    canvas.addEventListener('lostpointercapture', this.onCancel);
+    window.addEventListener('blur', this.clearPresses);
+    window.addEventListener('pagehide', this.clearPresses);
+    document.addEventListener('visibilitychange', this.clearPresses);
     document.addEventListener('visibilitychange', this.visibility);
     this.setZone('plaza');
     this.visibility();
@@ -763,12 +770,13 @@ export class WorldHost {
 
   private onDown = (e: PointerEvent) => {
     // any finger counts (a hand may rest on the screen edge); the edge itself does not
-    if (!this.active) return;
-    this.pressed = undefined;
-    if (!instantOk(e.clientX, e.clientY)) return;
+    if (!this.active || e.button !== 0 || !instantOk(e.clientX, e.clientY)) return;
+    if (e.pointerType === 'mouse') this.mouseRelease = undefined;
+    for (const id of this.pressed.keys()) if (id === e.pointerId || !guard.isActive(id)) this.pressed.delete(id);
     const a = this.pick(e);
-    this.pressed = a;
     if (!a || a.state === 'asleep' || a.state === 'gone') return;
+    this.pressed.set(e.pointerId, a);
+    if (e.pointerType !== 'mouse') guard.claimPress(e.pointerId);
     // instant squish on press; the jump comes on release
     if (!a.fly) {
       a.sqx = 0.72;
@@ -777,13 +785,37 @@ export class WorldHost {
     this.events.press?.(a.name);
   };
 
-  private onClick = () => {
+  private onCancel = (e: PointerEvent) => { this.pressed.delete(e.pointerId); };
+  private clearPresses = () => {
+    this.pressed.clear();
+    this.mouseRelease = undefined;
+  };
+
+  private onRelease = (e: PointerEvent) => {
     if (!this.active) return;
     // The friend the finger landed on answers even if it walked on (or the finger
     // slid) before the release.
-    const a = this.pressed;
+    const a = this.pressed.get(e.pointerId);
     if (!a) return;
-    this.pressed = undefined;
+    this.pressed.delete(e.pointerId);
+    if (e.pointerType === 'mouse') {
+      this.mouseRelease = { actor: a, id: e.pointerId, x: e.clientX, y: e.clientY, at: performance.now() };
+    } else this.answer(a);
+  };
+
+  private onClick = (e: MouseEvent) => {
+    const release = this.mouseRelease;
+    this.mouseRelease = undefined;
+    if (!this.active || !release || performance.now() - release.at >= 450) return;
+    const id = (e as PointerEvent).pointerId;
+    const samePress = id > 0 ? id === release.id :
+      Math.abs(e.clientX - release.x) <= 2 && Math.abs(e.clientY - release.y) <= 2;
+    if (samePress) {
+      this.answer(release.actor);
+    }
+  };
+
+  private answer(a: Actor) {
     if (this.bedtime) {
       if (a.state === 'bed' && a.y === 0) this.tuck(a);
       return;
@@ -791,7 +823,7 @@ export class WorldHost {
     if (a.state === 'gone' || a.state === 'home') return;
     this.jump(a);
     this.events.tap?.(a);
-  };
+  }
 
   tapIndex(i: number) {
     const a = this.actors[i];
@@ -833,6 +865,7 @@ export class WorldHost {
 
   setActive(on: boolean) {
     if (!on && this.active) this.renderer.render(this.scene, this.cam);
+    if (!on) this.clearPresses();
     this.active = on;
     this.visibility();
   }
@@ -1173,6 +1206,12 @@ export class WorldHost {
     cancelAnimationFrame(this.raf);
     this.canvas.removeEventListener('pointerdown', this.onDown);
     this.canvas.removeEventListener('click', this.onClick);
+    window.removeEventListener('pointerup', this.onRelease);
+    window.removeEventListener('pointercancel', this.onCancel);
+    this.canvas.removeEventListener('lostpointercapture', this.onCancel);
+    window.removeEventListener('blur', this.clearPresses);
+    window.removeEventListener('pagehide', this.clearPresses);
+    document.removeEventListener('visibilitychange', this.clearPresses);
     this.renderer.dispose();
   }
 }
